@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+<title>Just do</title>
+<link rel="icon" href="logo-square.png">
+<link rel="stylesheet" href="style.css?v=0.5.0">
+<link rel="stylesheet" href="methodes.css?v=0.5.0">
+</head>
+<body>
+
+
+<div id="lang-screen" class="lang-screen hidden">
+<div class="logo logo-lg"></div>
+<h1>Just do</h1>
+<p>Choisis ta langue · Choose your language</p>
+<div class="lang-btns">
+<button class="primary" data-lang="fr">Français</button>
+<button class="primary" data-lang="en">English</button>
+</div>
+<small>Ce choix est définitif · This choice is final</small>
+</div>
+
+
+<div id="app" class="hidden">
+<div id="scrim"></div>
+
+
+<aside id="drawer">
+<div class="brand">
+<div class="logo logo-md"></div>
+<div class="brand-name">Just do</div>
+</div>
+
+
+<nav>
+<div class="grp" data-g="habit">
+<button class="grp-head" data-grp="habit">
+<span data-t="habit"></span>
+<i class="chev"></i>
+</button>
+<div class="grp-body"><div class="grp-in">
+<button class="nav-item" data-view="sleep"></button>
+<button class="nav-item" data-view="gym"></button>
+<button class="nav-item" data-view="prod"></button>
+</div></div>
+</div>
+
+
+<div class="grp" data-g="work">
+<button class="grp-head" data-grp="work">
+<span data-t="work"></span>
+<i class="chev"></i>
+</button>
+<div class="grp-body"><div class="grp-in">
+<button class="nav-item" id="nav-pomo"
+data-view="pomo"></button>
+<button class="nav-item" id="nav-meth"
+data-view="meth"></button>
+</div></div>
+</div>
+</nav>
+
+
+<div class="ver">v0.5.0</div>
+</aside>
+
+
+<main>
+<header class="topbar">
+<button id="menu-btn" class="ghost"
+aria-label="Menu">Menu</button>
+<h2 id="page-title"></h2>
+<span id="day-badge" class="badge"></span>
+</header>
+
+
+<section id="habit-view">
+<div class="toolbar">
+<div id="period" class="seg-group"></div>
+<div class="pager">
+<button id="prev" class="ghost sq">‹</button>
+<span id="range"></span>
+<button id="next" class="ghost sq">›</button>
+</div>
+</div>
+<div id="filters" class="chips"></div>
+<div id="stats" class="stats"></div>
+<div class="card"><div id="heat"></div></div>
+<div id="legend" class="legend"></div>
+<div id="info" class="info hidden"></div>
+</section>
+
+
+<section id="pomo-view" class="hidden"></section>
+<section id="meth-view" class="hidden"></section>
+</main>
+
+
+<button id="fab" class="fab primary" data-t="fab"></button>
+
+
+<dialog id="entry-dlg">
+<div class="dlg-in">
+<div class="dlg-head">
+<h3 id="e-title"></h3>
+<span id="e-date"></span>
+</div>
+<div id="e-val-wrap" class="e-val-wrap">
+<button class="step" data-d="-1">−</button>
+<div id="e-val"></div>
+<button class="step" data-d="1">+</button>
+</div>
+<div id="e-cats" class="chips"></div>
+<div class="dlg-actions">
+<button id="e-del" class="ghost danger"
+data-t="del"></button>
+<span class="sp"></span>
+<button id="e-cancel" class="ghost"
+data-t="cancel"></button>
+<button id="e-save" class="primary"
+data-t="save"></button>
+</div>
+</div>
+</dialog>
+
+
+<div id="tip"></div>
+</div>
+
+
+<script src="app.js?v=0.5.0"></script>
+<script src="pomodoro.js?v=0.5.0"></script>
+<script src="methodes.js?v=0.5.0"></script>
+</body>
+</html>

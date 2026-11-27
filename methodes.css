@@ -1,0 +1,159 @@
+/* Just do - methodes.css - v0.5.0 */
+.meth-wrap{
+  max-width:720px;
+  margin:0 auto;
+  animation:fade .5s var(--ease);
+}
+.m-tabs{margin-bottom:14px}
+.m-chips{margin-bottom:18px}
+.m-body{display:block}
+
+/* Principe */
+.m-prin{
+  margin-bottom:14px;
+  padding:16px 18px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:var(--rad);
+}
+.m-lab{
+  margin-bottom:6px;
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:.14em;
+  color:var(--mut);
+}
+.m-prin p{
+  font-size:16px;
+  font-weight:600;
+  line-height:1.5;
+}
+
+/* Liste */
+.m-list{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.m-note{
+  margin-top:18px;
+  font-size:12px;
+  line-height:1.5;
+  color:var(--mut);
+}
+
+/* Methode repliable */
+.mi{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:var(--rad-m);
+  transition:border-color .2s;
+}
+.mi:hover{border-color:var(--line2)}
+.mi.open{border-color:var(--line2)}
+.mi-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  padding:14px 16px;
+  text-align:left;
+  font-weight:600;
+}
+.mi .chev{
+  flex:none;
+  color:var(--mut);
+  transform:rotate(-45deg);
+}
+.mi.open .chev{transform:rotate(45deg)}
+.mi-body{
+  display:grid;
+  grid-template-rows:0fr;
+  opacity:0;
+  visibility:hidden;
+  transition:
+    grid-template-rows .35s var(--ease),
+    opacity .3s,
+    visibility 0s .35s;
+}
+.mi.open .mi-body{
+  grid-template-rows:1fr;
+  opacity:1;
+  visibility:visible;
+  transition:
+    grid-template-rows .35s var(--ease),
+    opacity .3s,
+    visibility 0s 0s;
+}
+.mi-in{
+  min-height:0;
+  overflow:hidden;
+}
+.mi-in p,
+.mi-in li{
+  font-size:14px;
+  line-height:1.6;
+  color:#c4c4c4;
+}
+.mi-in p{padding:0 16px 16px}
+.mi-in ul{
+  padding:0 16px 16px 34px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+
+/* Ressources */
+.rl{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px 16px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:var(--rad-m);
+  color:var(--txt);
+  text-decoration:none;
+  transition:
+    border-color .2s,
+    background .2s,
+    transform .2s var(--ease);
+}
+.rl:hover{
+  border-color:var(--line2);
+  background:#111;
+  transform:translateY(-1px);
+}
+.rl-t{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+}
+.rl-n{font-weight:600}
+.rl-d{
+  font-size:13px;
+  color:#c4c4c4;
+}
+.rl-h{
+  font-size:12px;
+  color:var(--mut);
+  overflow-wrap:anywhere;
+}
+.rl-a{
+  flex:none;
+  width:8px;
+  height:8px;
+  margin-right:4px;
+  border-top:1.5px solid var(--mut);
+  border-right:1.5px solid var(--mut);
+  transform:rotate(45deg);
+  transition:transform .25s var(--ease);
+}
+.rl:hover .rl-a{transform:translateX(3px) rotate(45deg)}
+
+@media (max-width:899px){
+  .m-prin p{font-size:15px}
+}
