@@ -1,5 +1,6 @@
 'use strict';
 
+
 /* ===== Utilitaires ===== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) =>
@@ -39,6 +40,7 @@ function fmtH(v) {
   return m ? `${h} h ${pad(m)}` : `${h} h`;
 }
 
+
 /* ===== Textes FR / EN ===== */
 const I18N = {
   fr: {
@@ -59,7 +61,32 @@ const I18N = {
       'fatigue et le stress, et fait moins bien consolider ce ' +
       'que tu as révisé (la mémoire se fixe pendant le ' +
       'sommeil). À ton âge, viser 8 à 10 h par nuit est ' +
-      "recommandé. Ce n'est pas un avis médical."
+      "recommandé. Ce n'est pas un avis médical.",
+    tabHabit: 'Suivi', tabPomo: 'Pomodoro',
+    tabMeth: 'Méthodes', tabMenu: 'Menu',
+    trkNew: '+ Nouveau tableau', trkSoon: 'Bientôt plus',
+    trkTitleNew: 'Nouveau tableau',
+    trkTitleEdit: 'Modifier le tableau',
+    trkName: 'Nom du tableau', trkNamePh: 'Ex. Lecture',
+    trkDefault: 'Mon tableau',
+    trkType: 'Type', typeHours: 'En heures',
+    typeYes: 'Oui / non',
+    trkGoal: 'Objectif par jour', trkColor: 'Couleur',
+    hintHours:
+      "Vert à l'objectif, jaune à la moitié, rouge en dessous.",
+    hintYes: 'Une case colorée pour chaque jour fait.',
+    trkDel: 'Supprimer le tableau',
+    trkSure: 'Confirmer la suppression',
+    create: 'Créer', edit: 'Modifier',
+    daysDone: 'Jours faits',
+    sessEdit: 'Mes séances', sessTitle: 'Mes séances',
+    sessNew: '+ Nouvelle séance',
+    sessName: 'Nom de la séance',
+    sessDefault: 'Nouvelle séance',
+    sessHint:
+      'Une séance supprimée laisse ses anciennes cases en gris.',
+    sessNone: 'Crée une séance pour pouvoir la choisir.',
+    oldSession: 'Ancienne séance'
   },
   en: {
     habit: 'Habit Tracker',
@@ -79,7 +106,32 @@ const I18N = {
       'and weakens how well you retain what you studied ' +
       '(memory is consolidated during sleep). At your age, ' +
       '8 to 10 hours a night is recommended. ' +
-      'This is not medical advice.'
+      'This is not medical advice.',
+    tabHabit: 'Track', tabPomo: 'Pomodoro',
+    tabMeth: 'Methods', tabMenu: 'Menu',
+    trkNew: '+ New tracker', trkSoon: 'More soon',
+    trkTitleNew: 'New tracker',
+    trkTitleEdit: 'Edit tracker',
+    trkName: 'Tracker name', trkNamePh: 'E.g. Reading',
+    trkDefault: 'My tracker',
+    trkType: 'Type', typeHours: 'In hours',
+    typeYes: 'Yes / no',
+    trkGoal: 'Daily goal', trkColor: 'Colour',
+    hintHours:
+      'Green at the goal, yellow at half, red below.',
+    hintYes: 'One coloured square for each day done.',
+    trkDel: 'Delete tracker',
+    trkSure: 'Confirm deletion',
+    create: 'Create', edit: 'Edit',
+    daysDone: 'Days done',
+    sessEdit: 'My workouts', sessTitle: 'My workouts',
+    sessNew: '+ New workout',
+    sessName: 'Workout name',
+    sessDefault: 'New workout',
+    sessHint:
+      'A deleted workout leaves its old squares in grey.',
+    sessNone: 'Create a workout to be able to pick it.',
+    oldSession: 'Old workout'
   }
 };
 const t = k => I18N[lang][k];
@@ -91,6 +143,7 @@ const locale = () => (lang === 'fr' ? 'fr-FR' : 'en-GB');
 const longDate = d => d.toLocaleDateString(locale(), {
   weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
 });
+
 
 /* ===== Configuration des tableaux ===== */
 const TRACKERS = {
@@ -114,28 +167,16 @@ const TRACKERS = {
   },
   gym: {
     name: { fr: 'Sport', en: 'Workout' },
-    kind: 'binary', def: 1,
-    cats: [
-      ['push', { fr: 'Push', en: 'Push' }],
-      ['pull', { fr: 'Pull', en: 'Pull' }],
-      ['legs', { fr: 'Jambes', en: 'Legs' }],
-      ['cardio', { fr: 'Cardio', en: 'Cardio' }],
-      ['other', { fr: 'Autre', en: 'Other' }]
-    ],
+    kind: 'binary', def: 1, cnt: 'sessions',
+    cats: [],
     rate: () => 'r',
-    legend: [['r', { fr: 'Séance', en: 'Workout' }]],
+    legend: [],
     empty: { fr: 'Pas de séance', en: 'No workout' }
   },
   prod: {
     name: { fr: 'Productivité', en: 'Productivity' },
     kind: 'hours', max: 12, step: 0.25, def: 2,
-    cats: [
-      ['maths', { fr: 'Maths', en: 'Maths' }],
-      ['phys', { fr: 'Physique', en: 'Physics' }],
-      ['cs', { fr: 'Informatique', en: 'Computer science' }],
-      ['fr', { fr: 'Français', en: 'French' }],
-      ['other', { fr: 'Autre', en: 'Other' }]
-    ],
+    cats: null,
     rate: v => (v >= 2 ? 'g' : v >= 1 ? 'y' : 'r'),
     legend: [
       ['g', { fr: '2 h +', en: '2 h +' }],
@@ -150,14 +191,111 @@ const catLabel = (tr, id) => {
   return c ? c[1][lang] : '';
 };
 const valueText = (tr, r) => {
-  if (tr.kind === 'binary') return catLabel(tr, r.cat);
-  const extra = r.cat && tr.cats ? ' · ' + catLabel(tr, r.cat) : '';
-  return fmtH(r.value) + extra;
+  if (tr.kind === 'binary') {
+    if (tr === TRACKERS.gym) {
+      return catLabel(tr, r.cat) || t('oldSession');
+    }
+    return tr.name[lang];
+  }
+  return fmtH(r.value);
 };
+
+
+/* ===== Configuration personnelle (justdo-cfg) ===== */
+const KCFG = 'justdo-cfg';
+const PAL = [
+  '#ff6b6b', '#ff9f5a', '#f2c14e', '#4fd1a1', '#4cc3e8',
+  '#6c8cff', '#b07cff', '#ff7ab8', '#9aa4b2', '#f2f2f2'
+];
+const safeColor = c =>
+  (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : '#8b8b8b');
+let cfg = null;
+const saveCfg = () => store.set(KCFG, cfg);
+
+
+function defaultSessions() {
+  const fr = lang === 'fr';
+  return [
+    ['push', 'Push', '#ff6b6b'],
+    ['pull', 'Pull', '#6c8cff'],
+    ['legs', fr ? 'Jambes' : 'Legs', '#4fd1a1'],
+    ['cardio', 'Cardio', '#f2c14e'],
+    ['other', fr ? 'Autre' : 'Other', '#b07cff']
+  ].map(([id, name, color]) => ({ id, name, color }));
+}
+
+function loadCfg() {
+  let c = store.get(KCFG, null);
+  if (!c || typeof c !== 'object') c = {};
+  if (!Array.isArray(c.sessions)) c.sessions = defaultSessions();
+  c.sessions = c.sessions
+    .filter(s => s && typeof s.id === 'string')
+    .map(s => ({
+      id: s.id,
+      name: String(s.name || s.id).slice(0, 24),
+      color: safeColor(s.color)
+    }));
+  const u = c.custom;
+  if (u && typeof u === 'object' && u.name) {
+    c.custom = {
+      name: String(u.name).slice(0, 24),
+      type: u.type === 'binary' ? 'binary' : 'hours',
+      goal: Math.min(16, Math.max(0.5, Number(u.goal) || 2)),
+      color: safeColor(u.color)
+    };
+  } else {
+    c.custom = null;
+  }
+  cfg = c;
+  if (cfg.custom && (!data.custom || typeof data.custom !== 'object')) {
+    data.custom = {};
+  }
+  saveCfg();
+  syncTrackers();
+}
+
+const sessionColor = id => {
+  const s = cfg.sessions.find(x => x.id === id);
+  return s ? s.color : null;
+};
+
+/* Met TRACKERS à jour d'après la config */
+function syncTrackers() {
+  TRACKERS.gym.cats = cfg.sessions.map(
+    s => [s.id, { fr: s.name, en: s.name }]
+  );
+  const c = cfg.custom;
+  if (!c) { delete TRACKERS.custom; return; }
+  const nm = { fr: c.name, en: c.name };
+  const none = { fr: 'Aucun enregistrement', en: 'No entry' };
+  if (c.type === 'hours') {
+    const g = c.goal, h = g / 2;
+    const L = s => ({ fr: s, en: s });
+    TRACKERS.custom = {
+      name: nm, kind: 'hours', max: 16, step: 0.25, def: g,
+      cats: null, goal: g, color: c.color,
+      rate: v => (v >= g ? 'g' : v >= h ? 'y' : 'r'),
+      legend: [
+        ['g', L(`${fmtH(g)} +`)],
+        ['y', L(`${fmtH(h)} – ${fmtH(g)}`)],
+        ['r', L(`< ${fmtH(h)}`)]
+      ],
+      empty: none
+    };
+  } else {
+    TRACKERS.custom = {
+      name: nm, kind: 'binary', def: 1, cats: null,
+      color: c.color, cnt: 'daysDone',
+      rate: () => 'g', legend: [], empty: none
+    };
+  }
+}
+
 
 /* ===== État ===== */
 let lang = localStorage.getItem('justdo-lang');
 if (lang !== 'fr' && lang !== 'en') lang = null;
+
 
 let data = store.get('justdo-data', {});
 ['sleep', 'gym', 'prod'].forEach(k => {
@@ -165,12 +303,21 @@ let data = store.get('justdo-data', {});
 });
 const saveData = () => store.set('justdo-data', data);
 
+
+const small = () =>
+  !!(window.matchMedia && matchMedia('(max-width: 700px)').matches);
+
+
 let start = null, visits = null;
-let cur = 'sleep', periodW = 26, page = 0, filter = 'all';
+let cur = 'sleep', page = 0, filter = 'all';
+let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
-let pulseKey = null;
+let pulseKey = null, animHeat = false, lastHabit = 'sleep';
+
 
 const KLAST = 'justdo-last-view';
+const TABSEL = '#tabbar [data-go]';
+
 
 /* Pages hors tableaux : Pomodoro ici, les autres outils
    s'enregistrent dans window.EXTRA_VIEWS (voir methodes.js) */
@@ -186,15 +333,19 @@ const extras = () =>
 const isView = v =>
   typeof v === 'string' && (!!TRACKERS[v] || !!extras()[v]);
 
+
 const todayIdx = () => diffDays(today0(), start);
 const defaultPage = () =>
   Math.max(0, Math.floor(todayIdx() / (periodW * 7)));
+
 
 /* ===== Démarrage ===== */
 function startApp() {
   $('#lang-screen').classList.add('hidden');
   $('#app').classList.remove('hidden');
   document.documentElement.lang = lang;
+
+  loadCfg();
 
   let s = (localStorage.getItem('justdo-start') || '')
     .replace(/"/g, '');
@@ -203,6 +354,7 @@ function startApp() {
     localStorage.setItem('justdo-start', s);
   }
   start = parseISO(s);
+
 
   const ti = iso(today0());
   let firstToday = false;
@@ -217,7 +369,11 @@ function startApp() {
   }
   store.set('justdo-visits', visits);
 
+
   applyStatic();
+  tickRing();
+  setInterval(tickRing, 60000);
+
 
   let v = 'sleep';
   if (!firstToday) {
@@ -227,6 +383,14 @@ function startApp() {
   setView(v);
 }
 
+/* Anneau autour du badge : part de la journée écoulée */
+function tickRing() {
+  const n = new Date();
+  const p = (n.getHours() * 60 + n.getMinutes()) / 14.4;
+  $('#day-badge').style.setProperty('--p', p.toFixed(1));
+}
+
+
 function navLabel(v) {
   if (v === 'pomo') return 'Pomodoro';
   if (v === 'meth') return t('study');
@@ -234,6 +398,7 @@ function navLabel(v) {
   const ex = extras()[v];
   return ex ? ex.title() : v;
 }
+
 
 function applyStatic() {
   $$('[data-t]').forEach(e => {
@@ -243,7 +408,25 @@ function applyStatic() {
     b.textContent = navLabel(b.dataset.view);
   });
   $('#day-badge').textContent = `${t('day')} ${visits.count}`;
+  renderCustomNav();
 }
+
+/* Entrée du tableau perso dans le tiroir + bouton d'ajout */
+function renderCustomNav() {
+  const box = $('#custom-nav');
+  const c = cfg.custom;
+  box.innerHTML = c
+    ? '<button class="nav-item" data-view="custom"></button>' : '';
+  const b = $('.nav-item', box);
+  if (b) {
+    b.textContent = c.name;
+    b.onclick = () => setView('custom');
+  }
+  const add = $('#trk-add');
+  add.textContent = c ? t('trkSoon') : t('trkNew');
+  add.disabled = !!c;
+}
+
 
 /* ===== Navigation ===== */
 const openDrawer = () => {
@@ -264,12 +447,32 @@ $$('.grp-head').forEach(b => {
     b.closest('.grp').classList.toggle('open');
   };
 });
+$('#trk-add').onclick = () => {
+  if (cfg.custom) return;
+  closeDrawer();
+  openCustom(true);
+};
+
+/* Barre du bas (mobile) */
+function goTab(g) {
+  if (g === 'menu') { openDrawer(); return; }
+  if (g === 'habit') {
+    setView(TRACKERS[lastHabit] ? lastHabit : 'sleep');
+    return;
+  }
+  if (isView(g)) setView(g);
+}
+$$(TABSEL).forEach(b => {
+  b.onclick = () => goTab(b.dataset.go);
+});
+
 
 function openGroupOf(v) {
   const b = $(`.nav-item[data-view="${v}"]`);
   const g = b && b.closest('.grp');
   if (g) g.classList.add('open');
 }
+
 
 function setView(v) {
   closeDrawer();
@@ -280,6 +483,10 @@ function setView(v) {
   });
   const all = extras();
   const ex = all[v];
+  $$(TABSEL).forEach(b => {
+    const on = b.dataset.go === (ex ? v : 'habit');
+    b.classList.toggle('active', on);
+  });
   Object.keys(all).forEach(k => {
     const el = $(all[k].el);
     if (el) el.classList.toggle('hidden', k !== v);
@@ -291,13 +498,16 @@ function setView(v) {
     ex.show();
   } else {
     cur = v;
+    lastHabit = v;
     filter = 'all';
     page = defaultPage();
+    animHeat = true;
     $('#info').classList.add('hidden');
     $('#page-title').textContent = TRACKERS[v].name[lang];
     renderTracker();
   }
 }
+
 
 /* ===== Rendu du tableau ===== */
 function renderTracker() {
@@ -312,6 +522,7 @@ function renderTracker() {
     pulseKey = null;
   }
 }
+
 
 function renderToolbar() {
   $('#period').innerHTML = [13, 26, 52].map((w, i) => {
@@ -333,30 +544,56 @@ $('#period').onclick = e => {
   if (!b) return;
   periodW = +b.dataset.w;
   page = defaultPage();
+  animHeat = true;
   renderTracker();
 };
 $('#prev').onclick = () => {
-  if (page > 0) { page--; renderTracker(); }
+  if (page > 0) { page--; animHeat = true; renderTracker(); }
 };
 $('#next').onclick = () => {
   if ((page + 1) * periodW * 7 <= todayIdx()) {
     page++;
+    animHeat = true;
     renderTracker();
   }
 };
 
+
+function chipHTML(attr, id, label, on, color) {
+  const dot = color
+    ? `<i class="cd" style="--cc:${color}"></i>` : '';
+  return `<button class="chip${on ? ' on' : ''}" ` +
+    `${attr}="${id}">${dot}${escHTML(label)}</button>`;
+}
+
 function renderFilters() {
   const tr = TRACKERS[cur];
   const el = $('#filters');
-  if (!tr.cats) { el.innerHTML = ''; return; }
-  const all = ['all', { fr: t('all'), en: t('all') }];
-  el.innerHTML = [all, ...tr.cats].map(([id, l]) => {
-    const on = id === filter ? ' on' : '';
-    return `<button class="chip${on}" data-f="${id}">` +
-      `${escHTML(l[lang])}</button>`;
-  }).join('');
+  let h = '';
+  if (tr.cats && tr.cats.length) {
+    h += chipHTML('data-f', 'all', t('all'), filter === 'all');
+    h += tr.cats.map(([id, l]) =>
+      chipHTML('data-f', id, l[lang], id === filter,
+        cur === 'gym' ? sessionColor(id) : null)
+    ).join('');
+  }
+  if (cur === 'gym') {
+    h += `<button class="chip edit" data-act="sessions">` +
+      `${escHTML(t('sessEdit'))}</button>`;
+  }
+  if (cur === 'custom') {
+    h += `<button class="chip edit" data-act="custom">` +
+      `${escHTML(t('edit'))}</button>`;
+  }
+  el.innerHTML = h;
 }
 $('#filters').onclick = e => {
+  const a = e.target.closest('[data-act]');
+  if (a) {
+    if (a.dataset.act === 'sessions') openSessions();
+    if (a.dataset.act === 'custom') openCustom(false);
+    return;
+  }
   const b = e.target.closest('[data-f]');
   if (!b) return;
   filter = b.dataset.f;
@@ -364,6 +601,7 @@ $('#filters').onclick = e => {
   renderStats();
   renderHeat();
 };
+
 
 function renderStats() {
   const tr = TRACKERS[cur], rec = data[cur];
@@ -390,7 +628,9 @@ function renderStats() {
   ];
   if (tr.kind === 'binary') {
     const from = iso(addDays(today0(), -6));
-    cards.push({ v: keys.length, f: int, l: t('sessions') });
+    cards.push({
+      v: keys.length, f: int, l: t(tr.cnt || 'sessions')
+    });
     cards.push({
       v: keys.filter(k => k >= from).length,
       f: int, l: t('last7')
@@ -401,8 +641,9 @@ function renderStats() {
     cards.push({ v: keys.length, f: int, l: t('logged') });
     cards.push({ v: avg, f: fmtH, l: t('avg') });
   }
-  $('#stats').innerHTML = cards.map(c =>
-    '<div class="stat"><div class="s-val">0</div>' +
+  $('#stats').innerHTML = cards.map((c, i) =>
+    `<div class="stat" style="--i:${i}">` +
+    '<div class="s-val">0</div>' +
     `<div class="s-lab">${escHTML(c.l)}</div></div>`
   ).join('');
   $$('#stats .s-val').forEach((el, i) => {
@@ -419,11 +660,25 @@ function countUp(el, to, f) {
   })(t0);
 }
 
+
+/* Classe et style d'une case remplie */
+function cellOf(tr, rc) {
+  if (tr.kind === 'hours') return ['c-' + tr.rate(rc.value), ''];
+  if (cur === 'gym') {
+    const col = sessionColor(rc.cat);
+    return col ? ['c-s dot', `--cc:${col};`] : ['c-x dot', ''];
+  }
+  return ['c-s dot', `--cc:${safeColor(tr.color)};`];
+}
+
 function renderHeat() {
   const W = periodW, base = page * W * 7;
   const ti = todayIdx(), sd = start.getDay();
   const tr = TRACKERS[cur], rec = data[cur];
+  const en = animHeat ? ' enter' : '';
+  animHeat = false;
   let h = '', lastM = -1, lastCol = -10;
+
 
   for (let c = 0; c < W; c++) {
     const d0 = addDays(start, base + c * 7);
@@ -449,12 +704,13 @@ function renderHeat() {
       const idx = base + c * 7 + r;
       const key = iso(addDays(start, idx));
       const rc = rec[key];
-      let cls = 'cell';
+      let cls = 'cell', st = '';
       if (idx > ti) {
         cls += ' fut';
       } else if (rc) {
-        cls += ' c-' + tr.rate(rc.value);
-        if (tr.kind === 'binary') cls += ' dot';
+        const [cc, ss] = cellOf(tr, rc);
+        cls += ' ' + cc;
+        st = ss;
         if (filter !== 'all' && rc.cat !== filter) cls += ' dim';
       } else {
         cls += ' c-n';
@@ -462,23 +718,56 @@ function renderHeat() {
       if (idx === ti) cls += ' today';
       const dis = idx > ti ? ' disabled' : '';
       h += `<button class="${cls}" data-k="${key}" ` +
-        `style="grid-column:${c + 2};grid-row:${r + 2}"` +
-        `${dis}></button>`;
+        `style="${st}--c:${c};grid-column:${c + 2};` +
+        `grid-row:${r + 2}"${dis}></button>`;
     }
   }
   const dense = W > 26 ? ' dense' : '';
   $('#heat').innerHTML =
-    `<div class="heat-grid${dense}" style="--w:${W};` +
-    `grid-template-columns:34px repeat(${W},minmax(0,1fr))">` +
+    `<div class="heat-grid${dense}${en}" style="--w:${W};` +
+    'grid-template-columns:var(--lw,34px) ' +
+    `repeat(${W},minmax(var(--cmin,0px),1fr))">` +
     `${h}</div>`;
+  if (en) scrollToday();
+}
+
+/* Sur petit écran, centre la case d'aujourd'hui si ça défile */
+function scrollToday() {
+  const c = $('#heat .cell.today'), box = $('#heat');
+  if (!c || box.scrollWidth <= box.clientWidth) return;
+  const dx = c.getBoundingClientRect().left -
+    box.getBoundingClientRect().left;
+  box.scrollLeft += dx - box.clientWidth / 2;
+}
+
+
+function legendItems(tr) {
+  if (cur === 'gym') {
+    const a = cfg.sessions.map(s => ({
+      c: 'c-s dot', st: `--cc:${s.color}`, l: s.name
+    }));
+    const old = Object.keys(data.gym).some(
+      k => !sessionColor(data.gym[k].cat)
+    );
+    if (old) a.push({ c: 'c-x dot', st: '', l: t('oldSession') });
+    return a;
+  }
+  if (tr.kind === 'binary') {
+    return [{
+      c: 'c-s dot', st: `--cc:${safeColor(tr.color)}`,
+      l: tr.name[lang]
+    }];
+  }
+  return tr.legend.map(([c, l]) => ({
+    c: 'c-' + c, st: '', l: l[lang]
+  }));
 }
 
 function renderLegend() {
   const tr = TRACKERS[cur];
-  const dot = tr.kind === 'binary' ? ' dot' : '';
-  let h = tr.legend.map(([c, l]) =>
-    `<div class="lg"><i class="sw c-${c}${dot}"></i>` +
-    `<span>${escHTML(l[lang])}</span></div>`
+  let h = legendItems(tr).map(o =>
+    `<div class="lg"><i class="sw ${o.c}" style="${o.st}"></i>` +
+    `<span>${escHTML(o.l)}</span></div>`
   ).join('');
   const q = tr.info
     ? '<button class="q" id="q" aria-label="?">?</button>' : '';
@@ -491,6 +780,7 @@ function renderLegend() {
 $('#legend').onclick = e => {
   if (e.target.closest('#q')) $('#info').classList.toggle('hidden');
 };
+
 
 /* ===== Info-bulle ===== */
 const tip = $('#tip');
@@ -518,6 +808,7 @@ $('#heat').addEventListener('click', e => {
   }
 });
 
+
 /* ===== Fiche de saisie ===== */
 function paintVal() {
   const tr = TRACKERS[cur], el = $('#e-val');
@@ -526,19 +817,24 @@ function paintVal() {
 }
 function openEntry(key) {
   const tr = TRACKERS[cur], ex = data[cur][key];
+  const has = tr.cats && tr.cats.length;
   editDate = key;
   entryVal = ex ? ex.value : tr.def;
-  entryCat = ex ? ex.cat : (tr.cats ? tr.cats[0][0] : null);
+  entryCat = ex ? ex.cat : (has ? tr.cats[0][0] : null);
   $('#e-title').textContent = tr.name[lang];
   $('#e-date').textContent = longDate(parseISO(key));
   $('#e-val-wrap').classList.toggle('hidden', tr.kind === 'binary');
-  $('#e-cats').innerHTML = tr.cats
-    ? tr.cats.map(([id, l]) => {
-        const on = id === entryCat ? ' on' : '';
-        return `<button class="chip${on}" data-c="${id}">` +
-          `${escHTML(l[lang])}</button>`;
-      }).join('')
-    : '';
+  if (has) {
+    $('#e-cats').innerHTML = tr.cats.map(([id, l]) =>
+      chipHTML('data-c', id, l[lang], id === entryCat,
+        cur === 'gym' ? sessionColor(id) : null)
+    ).join('');
+  } else if (cur === 'gym') {
+    $('#e-cats').innerHTML =
+      `<span class="cfg-hint">${escHTML(t('sessNone'))}</span>`;
+  } else {
+    $('#e-cats').innerHTML = '';
+  }
   $('#e-del').classList.toggle('hidden', !ex);
   if (tr.kind !== 'binary') paintVal();
   $('#entry-dlg').showModal();
@@ -582,6 +878,248 @@ $('#entry-dlg').addEventListener('click', e => {
   if (e.target === e.currentTarget) e.currentTarget.close();
 });
 
+
+/* ===== Fenêtres de réglage (séances, tableau perso) ===== */
+let dlg = null, cfgMode = '';
+let draft = [];
+let cu = null, cuNew = false, cuSure = false;
+
+const palHTML = sel => PAL.map(c =>
+  `<button type="button" class="pal-sw${c === sel ? ' on' : ''}" ` +
+  `data-col="${c}" style="--cc:${c}" aria-label="${c}"></button>`
+).join('');
+
+function getDlg() {
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'cfg-dlg';
+    dlg.className = 'cfg-dlg';
+    dlg.innerHTML = '<div class="dlg-in" id="cfg-body"></div>';
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', onCfgClick);
+    dlg.addEventListener('input', onCfgInput);
+  }
+  return dlg;
+}
+
+function actionsHTML(okLabel) {
+  return '<div class="dlg-actions">' +
+    '<button type="button" class="ghost" data-act="cancel">' +
+    `${escHTML(t('cancel'))}</button>` +
+    '<button type="button" class="primary" data-act="save">' +
+    `${escHTML(okLabel)}</button></div>`;
+}
+
+function onCfgClick(e) {
+  if (e.target === dlg) { dlg.close(); return; }
+  const sel = '[data-act],[data-col],[data-type],[data-g]';
+  const b = e.target.closest(sel);
+  if (!b) return;
+  if (b.dataset.act === 'cancel') { dlg.close(); return; }
+  if (cfgMode === 'sessions') sessClick(b);
+  else customClick(b);
+}
+
+function onCfgInput(e) {
+  const inp = e.target;
+  if (!inp.classList.contains('cfg-in')) return;
+  if (cfgMode === 'sessions') {
+    const row = inp.closest('.cfg-row');
+    if (row) draft[+row.dataset.i].name = inp.value;
+  } else {
+    cu.name = inp.value;
+  }
+}
+
+
+/* --- Séances de sport --- */
+function openSessions() {
+  const d = getDlg();
+  cfgMode = 'sessions';
+  draft = cfg.sessions.map(s => ({ id: s.id, name: s.name,
+    color: s.color }));
+  drawSessions();
+  d.showModal();
+}
+
+function drawSessions() {
+  const rows = draft.map((s, i) =>
+    `<div class="cfg-row" data-i="${i}">` +
+    '<div class="cfg-line">' +
+    `<i class="cd big" style="--cc:${s.color}"></i>` +
+    '<input class="cfg-in" maxlength="24" ' +
+    `value="${escHTML(s.name)}" ` +
+    `placeholder="${escHTML(t('sessName'))}">` +
+    '<button type="button" class="cfg-x" data-act="del" ' +
+    `aria-label="${escHTML(t('del'))}">&times;</button></div>` +
+    `<div class="cfg-pal">${palHTML(s.color)}</div></div>`
+  ).join('');
+  $('#cfg-body').innerHTML =
+    `<div class="dlg-head">${escHTML(t('sessTitle'))}</div>` +
+    `<div class="cfg-list">${rows}</div>` +
+    '<button type="button" class="ghost cfg-add" ' +
+    `data-act="add">${escHTML(t('sessNew'))}</button>` +
+    `<p class="cfg-hint">${escHTML(t('sessHint'))}</p>` +
+    actionsHTML(t('save'));
+}
+
+function sessClick(b) {
+  const row = b.closest('.cfg-row');
+  const i = row ? +row.dataset.i : -1;
+  const a = b.dataset.act;
+  if (b.dataset.col && row) {
+    draft[i].color = b.dataset.col;
+    $$('.pal-sw', row).forEach(x => {
+      x.classList.toggle('on', x === b);
+    });
+    $('.cd', row).style.setProperty('--cc', b.dataset.col);
+  } else if (a === 'del' && row) {
+    draft.splice(i, 1);
+    drawSessions();
+  } else if (a === 'add') {
+    draft.push({
+      id: 's' + Date.now().toString(36),
+      name: t('sessDefault'),
+      color: PAL[draft.length % PAL.length]
+    });
+    drawSessions();
+    const ins = $$('.cfg-in', $('#cfg-body'));
+    const last = ins[ins.length - 1];
+    if (last) { last.focus(); last.select(); }
+  } else if (a === 'save') {
+    cfg.sessions = draft.map(s => ({
+      id: s.id,
+      name: s.name.trim().slice(0, 24) || t('sessDefault'),
+      color: s.color
+    }));
+    saveCfg();
+    syncTrackers();
+    if (filter !== 'all' &&
+        !cfg.sessions.some(s => s.id === filter)) filter = 'all';
+    dlg.close();
+    renderTracker();
+  }
+}
+
+
+/* --- Tableau perso --- */
+function openCustom(isNew) {
+  const d = getDlg();
+  cfgMode = 'custom';
+  cuNew = isNew;
+  cuSure = false;
+  const c = cfg.custom;
+  cu = c ? { name: c.name, type: c.type, goal: c.goal,
+    color: c.color }
+    : { name: '', type: 'hours', goal: 2, color: PAL[5] };
+  drawCustom();
+  d.showModal();
+}
+
+function drawCustom() {
+  const hours = cu.type === 'hours';
+  const seg = (id, lab) =>
+    `<button type="button" data-type="${id}" ` +
+    `class="${cu.type === id ? 'on' : ''}">` +
+    `${escHTML(lab)}</button>`;
+  const typeBlock = cuNew
+    ? '<div class="cfg-seg">' +
+      seg('hours', t('typeHours')) + seg('binary', t('typeYes')) +
+      '</div>'
+    : `<div class="cfg-fixed">` +
+      `${escHTML(t(hours ? 'typeHours' : 'typeYes'))}</div>`;
+  const opt = hours
+    ? `<label class="cfg-lab">${escHTML(t('trkGoal'))}</label>` +
+      '<div class="cfg-goal">' +
+      '<button type="button" class="step" data-g="-1">−</button>' +
+      `<b id="cg-v">${fmtH(cu.goal)}</b>` +
+      '<button type="button" class="step" data-g="1">+</button>' +
+      '</div>'
+    : `<label class="cfg-lab">${escHTML(t('trkColor'))}</label>` +
+      `<div class="cfg-pal">${palHTML(cu.color)}</div>`;
+  const del = cuNew ? '' :
+    '<button type="button" class="ghost danger cfg-del" ' +
+    `data-act="cdel">${escHTML(t('trkDel'))}</button>`;
+  $('#cfg-body').innerHTML =
+    '<div class="dlg-head">' +
+    `${escHTML(t(cuNew ? 'trkTitleNew' : 'trkTitleEdit'))}</div>` +
+    `<label class="cfg-lab">${escHTML(t('trkName'))}</label>` +
+    '<input class="cfg-in cfg-name" maxlength="24" ' +
+    `value="${escHTML(cu.name)}" ` +
+    `placeholder="${escHTML(t('trkNamePh'))}">` +
+    `<label class="cfg-lab">${escHTML(t('trkType'))}</label>` +
+    typeBlock + opt +
+    `<p class="cfg-hint">${escHTML(t(hours ? 'hintHours' : 'hintYes'))}` +
+    '</p>' + del +
+    actionsHTML(t(cuNew ? 'create' : 'save'));
+}
+
+function customClick(b) {
+  const a = b.dataset.act;
+  if (b.dataset.type) {
+    cu.type = b.dataset.type;
+    drawCustom();
+  } else if (b.dataset.g) {
+    const g = cu.goal + Number(b.dataset.g) * 0.5;
+    cu.goal = Math.min(16, Math.max(0.5, g));
+    $('#cg-v').textContent = fmtH(cu.goal);
+  } else if (b.dataset.col) {
+    cu.color = b.dataset.col;
+    $$('.pal-sw', $('#cfg-body')).forEach(x => {
+      x.classList.toggle('on', x === b);
+    });
+  } else if (a === 'cdel') {
+    if (!cuSure) {
+      cuSure = true;
+      b.textContent = t('trkSure');
+      b.classList.add('sure');
+      return;
+    }
+    cfg.custom = null;
+    delete data.custom;
+    saveData();
+    saveCfg();
+    syncTrackers();
+    dlg.close();
+    renderCustomNav();
+    setView('sleep');
+  } else if (a === 'save') {
+    cfg.custom = {
+      name: cu.name.trim().slice(0, 24) || t('trkDefault'),
+      type: cu.type, goal: cu.goal, color: cu.color
+    };
+    if (cuNew) data.custom = {};
+    saveData();
+    saveCfg();
+    syncTrackers();
+    dlg.close();
+    renderCustomNav();
+    setView('custom');
+  }
+}
+
+
+/* ===== Effet de vague au clic ===== */
+const RIPPLE =
+  '.primary, .ghost, .nav-item, .nav-add, .chip, .fab, .step, ' +
+  '#tabbar button, .pomo-go, .pomo-tabs button, #period button, ' +
+  '.cfg-seg button';
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest(RIPPLE);
+  if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect();
+  const d = Math.max(r.width, r.height) * 2;
+  const s = document.createElement('span');
+  s.className = 'rip';
+  s.style.cssText =
+    `width:${d}px;height:${d}px;` +
+    `left:${e.clientX - r.left - d / 2}px;` +
+    `top:${e.clientY - r.top - d / 2}px`;
+  b.appendChild(s);
+  setTimeout(() => s.remove(), 650);
+});
+
+
 /* ===== Langue + fonctions console ===== */
 $$('#lang-screen [data-lang]').forEach(b => {
   b.onclick = () => {
@@ -590,6 +1128,7 @@ $$('#lang-screen [data-lang]').forEach(b => {
     startApp();
   };
 });
+
 
 window.resetAll = function () {
   Object.keys(localStorage)
@@ -601,6 +1140,7 @@ window.demo = function (n = 120) {
   const tr = TRACKERS[cur], s = addDays(today0(), -n), rec = {};
   localStorage.setItem('justdo-start', iso(s));
   start = s;
+  const top = tr.goal ? tr.goal * 1.4 : 4;
   for (let i = 0; i <= n; i++) {
     if (Math.random() < 0.2) continue;
     const key = iso(addDays(s, i));
@@ -611,9 +1151,9 @@ window.demo = function (n = 120) {
     } else if (cur === 'sleep') {
       value = Math.round((4.5 + Math.random() * 5.5) * 2) / 2;
     } else {
-      value = Math.round(Math.random() * 4 * 4) / 4;
+      value = Math.round(Math.random() * top * 4) / 4;
     }
-    const cat = tr.cats
+    const cat = tr.cats && tr.cats.length
       ? tr.cats[Math.floor(Math.random() * tr.cats.length)][0]
       : null;
     rec[key] = { value, cat };
@@ -621,6 +1161,7 @@ window.demo = function (n = 120) {
   data[cur] = rec;
   saveData();
   page = defaultPage();
+  animHeat = true;
   renderTracker();
 };
 window.setDay = function (n = 5) {
@@ -628,6 +1169,7 @@ window.setDay = function (n = 5) {
     { count: n, last: iso(addDays(today0(), -1)) });
   location.reload();
 };
+
 
 /* ===== Lancement ===== */
 /* On attend que pomodoro.js et methodes.js soient chargés */

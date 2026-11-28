@@ -3,13 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport"
-content="width=device-width, initial-scale=1">
+content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>Just do</title>
 <link rel="icon" href="logo-square.png">
-<link rel="stylesheet" href="style.css?v=0.5.0">
-<link rel="stylesheet" href="methodes.css?v=0.5.0">
+<link rel="stylesheet" href="style.css?v=0.7.0">
+<link rel="stylesheet" href="methodes.css?v=0.7.0">
+<link rel="stylesheet" href="rangs.css?v=0.7.0">
 </head>
 <body>
+
 
 
 <div id="lang-screen" class="lang-screen hidden">
@@ -24,8 +27,10 @@ content="width=device-width, initial-scale=1">
 </div>
 
 
+
 <div id="app" class="hidden">
 <div id="scrim"></div>
+
 
 
 <aside id="drawer">
@@ -33,6 +38,7 @@ content="width=device-width, initial-scale=1">
 <div class="logo logo-md"></div>
 <div class="brand-name">Just do</div>
 </div>
+
 
 
 <nav>
@@ -45,8 +51,11 @@ content="width=device-width, initial-scale=1">
 <button class="nav-item" data-view="sleep"></button>
 <button class="nav-item" data-view="gym"></button>
 <button class="nav-item" data-view="prod"></button>
+<div id="custom-nav"></div>
+<button class="nav-add" id="trk-add"></button>
 </div></div>
 </div>
+
 
 
 <div class="grp" data-g="work">
@@ -64,8 +73,10 @@ data-view="meth"></button>
 </nav>
 
 
-<div class="ver">v0.5.0</div>
+
+<div class="ver">v0.7.0</div>
 </aside>
+
 
 
 <main>
@@ -75,6 +86,7 @@ aria-label="Menu">Menu</button>
 <h2 id="page-title"></h2>
 <span id="day-badge" class="badge"></span>
 </header>
+
 
 
 <section id="habit-view">
@@ -94,12 +106,49 @@ aria-label="Menu">Menu</button>
 </section>
 
 
+
 <section id="pomo-view" class="hidden"></section>
 <section id="meth-view" class="hidden"></section>
 </main>
 
 
+
 <button id="fab" class="fab primary" data-t="fab"></button>
+
+
+
+<nav id="tabbar">
+<button data-go="habit">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<rect x="3" y="3" width="7" height="7" rx="2"/>
+<rect x="14" y="3" width="7" height="7" rx="2"/>
+<rect x="3" y="14" width="7" height="7" rx="2"/>
+<rect x="14" y="14" width="7" height="7" rx="2"/>
+</svg>
+<span data-t="tabHabit"></span>
+</button>
+<button data-go="pomo">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<circle cx="12" cy="13" r="8"/>
+<path d="M12 9v4l3 2M9 2h6"/>
+</svg>
+<span data-t="tabPomo"></span>
+</button>
+<button data-go="meth">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/>
+<path d="M4 21V5M9 8h6"/>
+</svg>
+<span data-t="tabMeth"></span>
+</button>
+<button data-go="menu">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M4 7h16M4 12h16M4 17h16"/>
+</svg>
+<span data-t="tabMenu"></span>
+</button>
+</nav>
+
 
 
 <dialog id="entry-dlg">
@@ -127,12 +176,15 @@ data-t="save"></button>
 </dialog>
 
 
+
 <div id="tip"></div>
 </div>
 
 
-<script src="app.js?v=0.5.0"></script>
-<script src="pomodoro.js?v=0.5.0"></script>
-<script src="methodes.js?v=0.5.0"></script>
+
+<script src="app.js?v=0.7.0"></script>
+<script src="pomodoro.js?v=0.7.0"></script>
+<script src="methodes.js?v=0.7.0"></script>
+<script src="rangs.js?v=0.7.0"></script>
 </body>
 </html>

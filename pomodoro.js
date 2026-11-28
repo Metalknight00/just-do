@@ -1,6 +1,7 @@
 (function () {
   'use strict';
 
+
   const KS = 'justdo-pomo-settings';
   const KT = 'justdo-pomo-tasks';
   const KST = 'justdo-pomo-state';
@@ -10,6 +11,7 @@
     bottom: true, sound: true
   };
 
+
   const PT = {
     fr: {
       pomodoro: 'Pomodoro', short: 'Pause courte',
@@ -18,7 +20,7 @@
       reset: 'Remettre à zéro',
       noTask: 'Aucune tâche sélectionnée', tasks: 'Tâches',
       none: "Aucune tâche pour l'instant. " +
-        'Ajoutes-en une pour commencer.',
+        'Ajoute-en une pour commencer.',
       add: 'Ajouter une tâche',
       pomos: 'Pomos', finish: 'Fin prévue',
       settings: 'Réglages',
@@ -98,6 +100,7 @@
     return isNaN(v) ? d : Math.min(b, Math.max(a, v));
   };
 
+
   /* ===== État ===== */
   let S = Object.assign({}, DEF, store.get(KS, {}));
   let tasks = store.get(KT, []);
@@ -108,6 +111,7 @@
     cycle: 0, count: 0, day: '', active: null
   }, store.get(KST, {}));
   let editing = null, draft = null;
+
 
   const persist = () => {
     store.set(KS, S);
@@ -121,6 +125,7 @@
   const ordered = () => S.bottom
     ? tasks.filter(x => !x.done).concat(tasks.filter(x => x.done))
     : tasks.slice();
+
 
   function activeTask() {
     let a = tasks.find(x => x.id === st.active && !x.done);
@@ -140,6 +145,7 @@
     ? Math.max(0, Math.round((st.endAt - Date.now()) / 1000))
     : st.remaining;
 
+
   function ensureDay() {
     const d = iso(today0());
     if (st.day !== d) { st.day = d; st.count = 0; }
@@ -155,6 +161,23 @@
     if (visible()) render();
     paintTime();
   }
+
+
+  /* ===== Points (rangs) ===== */
+  function logPomo(sec) {
+    const min = Math.round(sec / 60);
+    const go = () => {
+      if (typeof window.rangsLogPomo === 'function') {
+        window.rangsLogPomo(min);
+      }
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', go);
+    } else {
+      go();
+    }
+  }
+
 
   /* ===== Son et notification ===== */
   let actx = null;
@@ -198,6 +221,7 @@
     } catch (e) { /* ignore */ }
   }
 
+
   /* ===== Minuteur ===== */
   function startTimer() {
     if (st.running) return;
@@ -222,6 +246,7 @@
     st.running = false;
     ensureDay();
     if (was === 'pomo') {
+      logPomo(st.total || duration('pomo'));
       st.count++;
       st.cycle++;
       const a = activeTask();
@@ -245,6 +270,7 @@
     paintTime();
   }
 
+
   function paintTime() {
     const rem = remainingNow();
     const pt = $('#pt');
@@ -263,6 +289,7 @@
     }
     paintTime();
   }
+
 
   function estimateMinutes() {
     const list = [];
@@ -287,6 +314,7 @@
     return sec / 60;
   }
 
+
   /* ===== Rendu ===== */
   function captureDraft() {
     const e = $('#ped');
@@ -300,6 +328,7 @@
       note: $('#ed-note').value
     };
   }
+
 
   function rowHTML(x, a) {
     const on = a && a.id === x.id ? ' active' : '';
@@ -319,6 +348,7 @@
       '</div>'
     ].join('');
   }
+
 
   function editorHTML() {
     const l = L(), isNew = editing === 'new';
@@ -364,6 +394,7 @@
     ].join('');
   }
 
+
   function render(keepDraft = true) {
     const v = $('#pomo-view');
     if (!v) return;
@@ -396,6 +427,7 @@
       `<button class="pomo-add" data-act="add">+ ${l.add}</button>`;
     const cur = a ? esc(a.title) : l.noTask;
     const go = st.running ? l.pause : l.start;
+
 
     v.innerHTML = [
       '<div class="pomo-wrap">',
@@ -434,11 +466,13 @@
     paintTime();
   }
 
+
   /* ===== Actions ===== */
   function focusTitle() {
     const e = $('#ed-title');
     if (e) e.focus();
   }
+
 
   function saveEditor() {
     const el = $('#ed-title');
@@ -468,12 +502,14 @@
     commit();
   }
 
+
   function resetTimer(mode) {
     st.running = false;
     st.mode = mode;
     st.remaining = st.total = duration(mode);
     commit();
   }
+
 
   function onAction(b) {
     const a = b.dataset.act, id = b.dataset.id, l = L();
@@ -564,6 +600,7 @@
     }
   }
 
+
   const view = $('#pomo-view');
   view.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
@@ -592,6 +629,7 @@
       m.classList.add('hidden');
     }
   });
+
 
   /* ===== Réglages ===== */
   function openSettings() {
@@ -653,8 +691,10 @@
     commit();
   }
 
+
   /* ===== Démarrage ===== */
   window.pomoShow = function () { render(); };
+
 
   ensureDay();
   if (st.remaining == null || !st.total) {
