@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Just do - Comptes Cloud (Supabase) & Sauvegarde Locale (v1.0.0)
+   Just do - Comptes Cloud (Supabase) & Sauvegarde Locale (v1.0.3)
    ========================================================================== */
 (function () {
   'use strict';
@@ -9,6 +9,7 @@
 
   var K_AUTH = 'justdo-auth-session';
   var K_LOCAL = 'justdo-local-profile';
+  var K_RELOAD = 'justdo-sync-reload';
 
   var SYNC_KEYS = [
     'justdo-data',
@@ -60,6 +61,9 @@
         '(6 caractères minimum).',
       errAuth: 'Identifiants incorrects ou compte existant.',
       errNet: 'Impossible de joindre le serveur Cloud.',
+      errExpired: 'Ta session a expiré. Reconnecte-toi : tes données ' +
+        'sur cet appareil sont intactes.',
+      errSrv: 'Le serveur Cloud a refusé la demande. Réessaie plus tard.',
       okSignup: 'Compte créé et synchronisé avec succès !',
       okLogin: 'Connexion réussie, données synchronisées !',
       okSync: 'Synchronisation Cloud terminée.',
@@ -103,6 +107,9 @@
         '(at least 6 characters).',
       errAuth: 'Invalid credentials or account already exists.',
       errNet: 'Could not reach Cloud server.',
+      errExpired: 'Your session expired. Log in again: your data on ' +
+        'this device is intact.',
+      errSrv: 'The Cloud server rejected the request. Try again later.',
       okSignup: 'Account created and synced!',
       okLogin: 'Logged in and synced!',
       okSync: 'Cloud sync complete.',
@@ -134,6 +141,23 @@
   var authMode = 'signup';
   var msgState = null;
   var busy = false;
+  var syncedOnce = false;
+  var lostNotice = false;
+  var refreshing = null;
+
+  function mkErr(code, status) {
+    var e = new Error(code);
+    e.code = code;
+    if (status) e.status = status;
+    return e;
+  }
+
+  function errText(e) {
+    var c = e && e.code;
+    if (c === 'net') return t('errNet');
+    if (c === 'expired') return t('errExpired');
+    return t('errSrv') + (e && e.status ? ' (' + e.status + ')' : '');
+  }
 
   function collectSnapshot() {
     var snap = {};
@@ -162,8 +186,10 @@
     return out;
   }
 
+  /* Fusionne le cloud dans le local. Renvoie true si le local a change. */
   function mergeSnapshot(cloudSnap) {
-    if (!cloudSnap || typeof cloudSnap !== 'object') return;
+    if (!cloudSnap || typeof cloudSnap !== 'object') return false;
+    var before = JSON.stringify(collectSnapshot());
     var localSnap = collectSnapshot();
 
     var lData = localSnap['justdo-data'] || {};
@@ -219,16 +245,21 @@
         byDay: byDay
       });
     }
+
+    return JSON.stringify(collectSnapshot()) !== before;
   }
 
   function refreshAppUI() {
     if (typeof window.rangsRefresh === 'function') window.rangsRefresh();
-    if (typeof window.pomoShow === 'function' &&
-        !document.getElementById('pomo-view').classList.contains('hidden')) {
+    var pv = document.getElementById('pomo-view');
+    if (typeof window.pomoShow === 'function' && pv &&
+        !pv.classList.contains('hidden')) {
       window.pomoShow();
     }
     paintChip();
   }
+
+  /* ---------- Reseau : connexion, renouvellement du jeton ---------- */
 
   function sbAuth(path, body) {
     return fetch(SB_URL + path, {
@@ -243,7 +274,70 @@
         if (!r.ok) throw new Error(d.msg || d.error_description || 'err');
         return d;
       });
+    }, function () { throw mkErr('net'); });
+  }
+
+  function refreshSession() {
+    if (refreshing) return refreshing;
+    if (!session || !session.refresh_token) {
+      return Promise.reject(mkErr('expired'));
+    }
+    refreshing = fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) {
+          var gone = r.status === 400 || r.status === 401 ||
+            r.status === 403;
+          throw mkErr(gone ? 'expired' : 'srv', r.status);
+        }
+        session.access_token = d.access_token;
+        session.refresh_token = d.refresh_token || session.refresh_token;
+        if (d.user) session.user = d.user;
+        writeJSON(K_AUTH, session);
+        return session;
+      });
+    }, function () { throw mkErr('net'); })
+      .then(function (s) {
+        refreshing = null;
+        return s;
+      }, function (e) {
+        refreshing = null;
+        throw e;
+      });
+    return refreshing;
+  }
+
+  function authFetch(url, opts) {
+    if (!session || !session.access_token) {
+      return Promise.reject(mkErr('expired'));
+    }
+    function go() {
+      var o = Object.assign({}, opts);
+      o.headers = Object.assign({}, opts.headers || {}, {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + session.access_token
+      });
+      return fetch(url, o).catch(function () { throw mkErr('net'); });
+    }
+    return go().then(function (r) {
+      if (r.status !== 401) return r;
+      return refreshSession().then(go);
     });
+  }
+
+  function dropSession() {
+    session = null;
+    syncedOnce = false;
+    lostNotice = true;
+    authMode = 'login';
+    localStorage.removeItem(K_AUTH);
+    paintChip();
   }
 
   function fetchProfile() {
@@ -251,14 +345,11 @@
       return Promise.resolve(null);
     }
     var uid = encodeURIComponent(session.user.id);
-    return fetch(SB_URL + '/rest/v1/profiles?id=eq.' + uid + '&select=*', {
-      method: 'GET',
-      headers: {
-        'apikey': SB_KEY,
-        'Authorization': 'Bearer ' + session.access_token
-      }
-    }).then(function (r) {
-      if (!r.ok) throw new Error('status ' + r.status);
+    return authFetch(
+      SB_URL + '/rest/v1/profiles?id=eq.' + uid + '&select=*',
+      { method: 'GET' }
+    ).then(function (r) {
+      if (!r.ok) throw mkErr('srv', r.status);
       return r.json();
     }).then(function (rows) {
       return Array.isArray(rows) && rows[0] ? rows[0] : null;
@@ -278,21 +369,19 @@
       pseudo: pseudo,
       app_data: collectSnapshot()
     };
-    return fetch(SB_URL + '/rest/v1/profiles?on_conflict=id', {
+    return authFetch(SB_URL + '/rest/v1/profiles?on_conflict=id', {
       method: 'POST',
       headers: {
-        'apikey': SB_KEY,
-        'Authorization': 'Bearer ' + session.access_token,
         'Content-Type': 'application/json',
         'Prefer': 'resolution=merge-duplicates,return=representation'
       },
       body: JSON.stringify(payload)
     }).then(function (r) {
-      if (!r.ok) throw new Error('push ' + r.status);
+      if (!r.ok) throw mkErr('srv', r.status);
       return r.json();
     }).then(function (rows) {
       var row = Array.isArray(rows) && rows[0] ? rows[0] : null;
-      if (row) {
+      if (row && session) {
         session.pseudo = row.pseudo || pseudo;
         session.is_premium = !!row.is_premium;
         writeJSON(K_AUTH, session);
@@ -301,19 +390,60 @@
     });
   }
 
-  function syncWithCloud() {
-    if (!session || !session.access_token) return Promise.resolve();
+  /* Lit le cloud, fusionne, puis envoie. Renvoie true si le local a change */
+  function syncWithCloud(pseudoOverride) {
+    if (!session || !session.access_token) return Promise.resolve(false);
+    var changed = false;
     return fetchProfile().then(function (prof) {
       if (prof && prof.app_data) {
-        mergeSnapshot(prof.app_data);
+        changed = mergeSnapshot(prof.app_data);
       }
-      var pName = (prof && prof.pseudo) || session.pseudo ||
-        localProf.pseudo || '';
+      var pName = pseudoOverride !== undefined
+        ? pseudoOverride
+        : (prof && prof.pseudo) || session.pseudo ||
+          localProf.pseudo || '';
       return pushProfile(pName);
     }).then(function () {
+      syncedOnce = true;
       refreshAppUI();
+      return changed;
+    }).catch(function (e) {
+      if (e && e.code === 'expired') dropSession();
+      throw e;
     });
   }
+
+  function reloadOnce() {
+    try { sessionStorage.setItem(K_RELOAD, '1'); } catch (e) {}
+    window.location.reload();
+  }
+
+  function justReloaded() {
+    try {
+      var v = sessionStorage.getItem(K_RELOAD);
+      sessionStorage.removeItem(K_RELOAD);
+      return v === '1';
+    } catch (e) { return false; }
+  }
+
+  function runSync(pseudoOverride) {
+    if (busy) return;
+    busy = true;
+    syncWithCloud(pseudoOverride).then(function (changed) {
+      busy = false;
+      msgState = { type: 'ok', text: t('okSync') };
+      paintChip();
+      renderDialog();
+      if (changed) setTimeout(reloadOnce, 900);
+    }).catch(function (e) {
+      busy = false;
+      lostNotice = false;
+      msgState = { type: 'err', text: errText(e) };
+      renderDialog();
+    });
+  }
+
+  /* ---------- Interface ---------- */
 
   function displayName() {
     if (session && session.pseudo) return session.pseudo;
@@ -322,6 +452,15 @@
     }
     if (localProf && localProf.pseudo) return localProf.pseudo;
     return t('btnAcc');
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, function (c) {
+      return {
+        '&': '&amp;', '<': '&lt;', '>': '&gt;',
+        '"': '&quot;', "'": '&#39;'
+      }[c];
+    });
   }
 
   function paintChip() {
@@ -341,21 +480,12 @@
     chip.className = 'acc-chip' + (isOnline ? ' online' : '');
     chip.innerHTML =
       '<svg class="acc-chip-ico" viewBox="0 0 24 24" aria-hidden="true">' +
-        '<circle cx="12" cy="8" r="4"/>' +
-        '<path d="M4 20c1.8-4 14.2-4 16 0"/>' +
+      '<circle cx="12" cy="8" r="4"/>' +
+      '<path d="M4 20c1.8-4 14.2-4 16 0"/>' +
       '</svg>' +
       '<span class="acc-chip-txt">' + esc(displayName()) + '</span>' +
       (isPro ? '<span class="acc-chip-pro">PRO</span>' : '') +
       '<span class="acc-chip-dot"></span>';
-  }
-
-  function esc(s) {
-    return String(s || '').replace(/[&<>"']/g, function (c) {
-      return {
-        '&': '&amp;', '<': '&lt;', '>': '&gt;',
-        '"': '&quot;', "'": '&#39;'
-      }[c];
-    });
   }
 
   function ensureDialog() {
@@ -369,7 +499,10 @@
   }
 
   function openDialog() {
-    msgState = null;
+    msgState = lostNotice
+      ? { type: 'err', text: t('errExpired') }
+      : null;
+    lostNotice = false;
     var dlg = ensureDialog();
     renderDialog();
     if (!dlg.open) dlg.showModal();
@@ -384,124 +517,125 @@
 
     var msgHtml = msgState
       ? '<div class="acc-msg ' + msgState.type + '">' +
-          esc(msgState.text) + '</div>'
+        esc(msgState.text) + '</div>'
       : '';
 
     var cloudHtml = '';
     if (isLogged) {
       cloudHtml =
         '<div class="acc-box">' +
-          '<div class="acc-prof-head">' +
-            '<div class="acc-avatar">' + esc(initLetter) + '</div>' +
-            '<div class="acc-prof-info">' +
-              '<div class="acc-prof-name">' + esc(pName) + '</div>' +
-              '<div class="acc-prof-mail">' +
-                esc(session.user.email || '') + '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="acc-status-row">' +
-            '<span>' + t('statusLab') + '</span>' +
-            '<span class="acc-plan' + (isPro ? ' pro' : '') + '">' +
-              (isPro ? t('planPro') : t('planStd')) + '</span>' +
-          '</div>' +
-          '<div class="acc-field">' +
-            '<label>' + t('pseudoLab') + '</label>' +
-            '<input type="text" class="acc-in" id="acc-up-pseudo" ' +
-              'maxlength="40" value="' + esc(session.pseudo || '') + '">' +
-          '</div>' +
-          msgHtml +
-          '<div class="acc-btn-row">' +
-            '<button type="button" class="ghost" id="acc-save-p">' +
-              t('savePseudo') + '</button>' +
-            '<button type="button" class="primary" id="acc-sync">' +
-              t('syncNow') + '</button>' +
-          '</div>' +
-          '<div class="acc-btn-row">' +
-            '<button type="button" class="ghost danger" id="acc-out">' +
-              t('logout') + '</button>' +
-          '</div>' +
+        '<div class="acc-prof-head">' +
+        '<div class="acc-avatar">' + esc(initLetter) + '</div>' +
+        '<div class="acc-prof-info">' +
+        '<div class="acc-prof-name">' + esc(pName) + '</div>' +
+        '<div class="acc-prof-mail">' +
+        esc(session.user.email || '') + '</div>' +
+        '</div>' +
+        '</div>' +
+        '<div class="acc-status-row">' +
+        '<span>' + t('statusLab') + '</span>' +
+        '<span class="acc-plan' + (isPro ? ' pro' : '') + '">' +
+        (isPro ? t('planPro') : t('planStd')) + '</span>' +
+        '</div>' +
+        '<div class="acc-field">' +
+        '<label>' + t('pseudoLab') + '</label>' +
+        '<input type="text" class="acc-in" id="acc-up-pseudo" ' +
+        'maxlength="40" value="' + esc(session.pseudo || '') + '">' +
+        '</div>' +
+        msgHtml +
+        '<div class="acc-btn-row">' +
+        '<button type="button" class="ghost" id="acc-save-p">' +
+        t('savePseudo') + '</button>' +
+        '<button type="button" class="primary" id="acc-sync">' +
+        t('syncNow') + '</button>' +
+        '</div>' +
+        '<div class="acc-btn-row">' +
+        '<button type="button" class="ghost danger" id="acc-out">' +
+        t('logout') + '</button>' +
+        '</div>' +
         '</div>';
     } else {
       cloudHtml =
         '<div class="acc-box">' +
-          '<p class="acc-sub">' + t('cloudSub') + '</p>' +
-          '<div class="acc-switch">' +
-            '<button type="button" class="' +
-              (authMode === 'signup' ? 'on' : '') +
-              '" data-amode="signup">' + t('modeSignup') + '</button>' +
-            '<button type="button" class="' +
-              (authMode === 'login' ? 'on' : '') +
-              '" data-amode="login">' + t('modeLogin') + '</button>' +
-          '</div>' +
-          (authMode === 'signup'
-            ? '<div class="acc-field">' +
-                '<label>' + t('pseudoLab') + '</label>' +
-                '<input type="text" class="acc-in" id="acc-pseudo" ' +
-                  'maxlength="40" placeholder="' + t('pseudoPh') + '" ' +
-                  'value="' + esc(localProf.pseudo || '') + '">' +
-              '</div>'
-            : '') +
-          '<div class="acc-field">' +
-            '<label>' + t('emailLab') + '</label>' +
-            '<input type="email" class="acc-in" id="acc-email" ' +
-              'placeholder="' + t('emailPh') + '">' +
-          '</div>' +
-          '<div class="acc-field">' +
-            '<label>' + t('passLab') + '</label>' +
-            '<input type="password" class="acc-in" id="acc-pass" ' +
-              'placeholder="' + t('passPh') + '">' +
-          '</div>' +
-          msgHtml +
-          '<div class="acc-btn-row">' +
-            '<button type="button" class="primary" id="acc-submit">' +
-              (authMode === 'signup' ? t('signupBtn') : t('loginBtn')) +
-            '</button>' +
-          '</div>' +
+        '<p class="acc-sub">' + t('cloudSub') + '</p>' +
+        '<div class="acc-switch">' +
+        '<button type="button" class="' +
+        (authMode === 'signup' ? 'on' : '') +
+        '" data-amode="signup">' + t('modeSignup') + '</button>' +
+        '<button type="button" class="' +
+        (authMode === 'login' ? 'on' : '') +
+        '" data-amode="login">' + t('modeLogin') + '</button>' +
+        '</div>' +
+        (authMode === 'signup'
+          ? '<div class="acc-field">' +
+            '<label>' + t('pseudoLab') + '</label>' +
+            '<input type="text" class="acc-in" id="acc-pseudo" ' +
+            'maxlength="40" placeholder="' + t('pseudoPh') + '" ' +
+            'value="' + esc(localProf.pseudo || '') + '">' +
+            '</div>'
+          : '') +
+        '<div class="acc-field">' +
+        '<label>' + t('emailLab') + '</label>' +
+        '<input type="email" class="acc-in" id="acc-email" ' +
+        'placeholder="' + t('emailPh') + '">' +
+        '</div>' +
+        '<div class="acc-field">' +
+        '<label>' + t('passLab') + '</label>' +
+        '<input type="password" class="acc-in" id="acc-pass" ' +
+        'placeholder="' + t('passPh') + '">' +
+        '</div>' +
+        msgHtml +
+        '<div class="acc-btn-row">' +
+        '<button type="button" class="primary" id="acc-submit">' +
+        (authMode === 'signup' ? t('signupBtn') : t('loginBtn')) +
+        '</button>' +
+        '</div>' +
         '</div>';
     }
 
     var localHtml =
       '<div class="acc-box">' +
-        '<p class="acc-sub">' + t('localSub') + '</p>' +
-        '<div class="acc-field">' +
-          '<label>' + t('localPseudoLab') + '</label>' +
-          '<input type="text" class="acc-in" id="acc-loc-pseudo" ' +
-            'maxlength="40" placeholder="' + t('pseudoPh') + '" ' +
-            'value="' + esc(localProf.pseudo || '') + '">' +
-        '</div>' +
-        '<div class="acc-btn-row">' +
-          '<button type="button" class="primary" id="acc-loc-save">' +
-            t('localSave') + '</button>' +
-        '</div>' +
+      '<p class="acc-sub">' + t('localSub') + '</p>' +
+      '<div class="acc-field">' +
+      '<label>' + t('localPseudoLab') + '</label>' +
+      '<input type="text" class="acc-in" id="acc-loc-pseudo" ' +
+      'maxlength="40" placeholder="' + t('pseudoPh') + '" ' +
+      'value="' + esc(localProf.pseudo || '') + '">' +
+      '</div>' +
+      '<div class="acc-btn-row">' +
+      '<button type="button" class="primary" id="acc-loc-save">' +
+      t('localSave') + '</button>' +
+      '</div>' +
       '</div>' +
       '<div class="acc-box">' +
-        '<div class="acc-field"><label>' + t('backupTitle') + '</label></div>' +
-        '<p class="acc-sub">' + t('backupSub') + '</p>' +
-        msgHtml +
-        '<div class="acc-btn-row">' +
-          '<button type="button" class="ghost" id="acc-exp">' +
-            t('exportBtn') + '</button>' +
-          '<button type="button" class="ghost" id="acc-imp">' +
-            t('importBtn') + '</button>' +
-          '<input type="file" id="acc-file" accept=".json" class="hidden">' +
-        '</div>' +
+      '<div class="acc-field"><label>' + t('backupTitle') +
+      '</label></div>' +
+      '<p class="acc-sub">' + t('backupSub') + '</p>' +
+      msgHtml +
+      '<div class="acc-btn-row">' +
+      '<button type="button" class="ghost" id="acc-exp">' +
+      t('exportBtn') + '</button>' +
+      '<button type="button" class="ghost" id="acc-imp">' +
+      t('importBtn') + '</button>' +
+      '<input type="file" id="acc-file" accept=".json" class="hidden">' +
+      '</div>' +
       '</div>';
 
     dlg.innerHTML =
       '<div class="dlg-in">' +
-        '<div class="dlg-head">' +
-          '<h3>' + t('dlgTitle') + '</h3>' +
-          '<button type="button" class="ghost sq" id="acc-x">&times;</button>' +
-        '</div>' +
-        '<div class="acc-tabs">' +
-          '<button type="button" class="' +
-            (uiTab === 'cloud' ? 'on' : '') + '" data-atab="cloud">' +
-            t('tabCloud') + '</button>' +
-          '<button type="button" class="' +
-            (uiTab === 'local' ? 'on' : '') + '" data-atab="local">' +
-            t('tabLocal') + '</button>' +
-        '</div>' +
-        (uiTab === 'cloud' ? cloudHtml : localHtml) +
+      '<div class="dlg-head">' +
+      '<h3>' + t('dlgTitle') + '</h3>' +
+      '<button type="button" class="ghost sq" id="acc-x">&times;</button>' +
+      '</div>' +
+      '<div class="acc-tabs">' +
+      '<button type="button" class="' +
+      (uiTab === 'cloud' ? 'on' : '') + '" data-atab="cloud">' +
+      t('tabCloud') + '</button>' +
+      '<button type="button" class="' +
+      (uiTab === 'local' ? 'on' : '') + '" data-atab="local">' +
+      t('tabLocal') + '</button>' +
+      '</div>' +
+      (uiTab === 'cloud' ? cloudHtml : localHtml) +
       '</div>';
 
     bindDialog(dlg);
@@ -568,9 +702,13 @@
           };
           renderDialog();
           setTimeout(function () { window.location.reload(); }, 900);
-        }).catch(function () {
+        }).catch(function (e) {
           busy = false;
-          msgState = { type: 'err', text: t('errAuth') };
+          lostNotice = false;
+          msgState = {
+            type: 'err',
+            text: e && e.code ? errText(e) : t('errAuth')
+          };
           renderDialog();
         });
       };
@@ -578,30 +716,14 @@
 
     var syncBtn = dlg.querySelector('#acc-sync');
     if (syncBtn) {
-      syncBtn.onclick = function () {
-        if (busy) return;
-        busy = true;
-        syncWithCloud().then(function () {
-          busy = false;
-          msgState = { type: 'ok', text: t('okSync') };
-          renderDialog();
-        }).catch(function () {
-          busy = false;
-          msgState = { type: 'err', text: t('errNet') };
-          renderDialog();
-        });
-      };
+      syncBtn.onclick = function () { runSync(); };
     }
 
     var saveP = dlg.querySelector('#acc-save-p');
     if (saveP) {
       saveP.onclick = function () {
         var val = (dlg.querySelector('#acc-up-pseudo').value || '').trim();
-        pushProfile(val).then(function () {
-          msgState = { type: 'ok', text: t('okSync') };
-          paintChip();
-          renderDialog();
-        });
+        runSync(val);
       };
     }
 
@@ -609,6 +731,7 @@
     if (outBtn) {
       outBtn.onclick = function () {
         session = null;
+        syncedOnce = false;
         localStorage.removeItem(K_AUTH);
         msgState = null;
         paintChip();
@@ -673,14 +796,20 @@
 
   function init() {
     paintChip();
+    var already = justReloaded();
     if (session && session.access_token) {
-      syncWithCloud().catch(function () {});
+      syncWithCloud().then(function (changed) {
+        if (changed && !already) reloadOnce();
+      }).catch(function () {});
     }
     document.addEventListener('click', function (e) {
-      var tEl = e.target && e.target.closest('#e-save, #e-del, #p-toggle');
-      if (tEl && session && session.access_token) {
+      var tEl = e.target && e.target.closest &&
+        e.target.closest('#e-save, #e-del, #p-toggle');
+      if (tEl && session && session.access_token && syncedOnce) {
         setTimeout(function () {
-          pushProfile().catch(function () {});
+          pushProfile().catch(function (err) {
+            if (err && err.code === 'expired') dropSession();
+          });
         }, 400);
       }
     });
