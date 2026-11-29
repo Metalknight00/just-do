@@ -19,14 +19,10 @@ content="black-translucent">
 <link rel="stylesheet" href="rangs.css?v=1.0.2">
 <link rel="stylesheet" href="compte.css?v=1.0.2">
 <link rel="stylesheet" href="planning.css?v=1.0.2">
+<script data-goatcounter="https://roadtox.goatcounter.com/count"
+async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
-
-
-
-
-
-
 
 
 <div id="lang-screen" class="lang-screen hidden">
@@ -41,20 +37,8 @@ content="black-translucent">
 </div>
 
 
-
-
-
-
-
-
 <div id="app" class="hidden">
 <div id="scrim"></div>
-
-
-
-
-
-
 
 
 <aside id="drawer">
@@ -62,12 +46,6 @@ content="black-translucent">
 <div class="logo logo-md"></div>
 <div class="brand-name">Just do</div>
 </div>
-
-
-
-
-
-
 
 
 <nav>
@@ -86,12 +64,6 @@ content="black-translucent">
 </div>
 
 
-
-
-
-
-
-
 <div class="grp" data-g="work">
 <button class="grp-head" data-grp="work">
 <span data-t="work"></span>
@@ -108,33 +80,16 @@ data-view="plan"></button>
 </div>
 
 
-
-
-
-
-
-
-<div style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)">
+<div style="margin-top:auto;padding-top:12px;
+border-top:1px solid rgba(255,255,255,.08)">
 <button class="nav-item" id="nav-settings"
 data-view="settings"></button>
 </div>
 </nav>
 
 
-
-
-
-
-
-
 <div class="ver">v1.0.2</div>
 </aside>
-
-
-
-
-
-
 
 
 <main>
@@ -144,12 +99,6 @@ aria-label="Menu">Menu</button>
 <h2 id="page-title"></h2>
 <span id="day-badge" class="badge"></span>
 </header>
-
-
-
-
-
-
 
 
 <section id="habit-view">
@@ -169,12 +118,6 @@ aria-label="Menu">Menu</button>
 </section>
 
 
-
-
-
-
-
-
 <section id="pomo-view" class="hidden"></section>
 <section id="meth-view" class="hidden"></section>
 <section id="plan-view" class="hidden"></section>
@@ -182,19 +125,7 @@ aria-label="Menu">Menu</button>
 </main>
 
 
-
-
-
-
-
-
 <button id="fab" class="fab primary" data-t="fab"></button>
-
-
-
-
-
-
 
 
 <nav id="tabbar">
@@ -230,12 +161,6 @@ aria-label="Menu">Menu</button>
 </nav>
 
 
-
-
-
-
-
-
 <dialog id="entry-dlg">
 <div class="dlg-in">
 <div class="dlg-head">
@@ -261,20 +186,8 @@ data-t="save"></button>
 </dialog>
 
 
-
-
-
-
-
-
 <div id="tip"></div>
 </div>
-
-
-
-
-
-
 
 
 <script src="app.js?v=1.0.2"></script>
@@ -287,8 +200,8 @@ data-t="save"></button>
 if ('serviceWorker' in navigator) {
 window.addEventListener('load', () => {
 navigator.serviceWorker.register('sw.js?v=1.0.2')
-      .catch(() => {});
-  });
+.catch(() => {});
+});
 }
 </script>
 </body>
