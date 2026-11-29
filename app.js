@@ -1,250 +1,267 @@
 'use strict';
 
+
 /* ===== Utilitaires ===== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) =>
-  Array.from(r.querySelectorAll(s));
+Array.from(r.querySelectorAll(s));
 const store = {
-  get(k, d) {
-    try {
-      const v = localStorage.getItem(k);
-      return v === null ? d : JSON.parse(v);
+get(k, d) {
+try {
+const v = localStorage.getItem(k);
+return v === null ? d : JSON.parse(v);
     } catch (e) { return d; }
   },
-  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 };
 const pad = n => String(n).padStart(2, '0');
 const iso = d =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-` +
-  `${pad(d.getDate())}`;
+`${d.getFullYear()}-${pad(d.getMonth() + 1)}-` +
+`${pad(d.getDate())}`;
 const parseISO = s => {
-  const [y, m, d] = s.split('-').map(Number);
-  return new Date(y, m - 1, d);
+const [y, m, d] = s.split('-').map(Number);
+return new Date(y, m - 1, d);
 };
 const today0 = () => {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const d = new Date();
+return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 };
 const addDays = (d, n) =>
-  new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const diffDays = (a, b) => Math.round((a - b) / 86400000);
 const ESC = {
-  '&': '&amp;', '<': '&lt;', '>': '&gt;',
-  '"': '&quot;', "'": '&#39;'
+'&': '&amp;', '<': '&lt;', '>': '&gt;',
+'"': '&quot;', "'": '&#39;'
 };
 const escHTML = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
 function fmtH(v) {
-  const h = Math.floor(v + 1e-9);
-  const m = Math.round((v - h) * 60);
-  if (h === 0) return m ? `${m} min` : '0 h';
-  return m ? `${h} h ${pad(m)}` : `${h} h`;
+const h = Math.floor(v + 1e-9);
+const m = Math.round((v - h) * 60);
+if (h === 0) return m ? `${m} min` : '0 h';
+return m ? `${h} h ${pad(m)}` : `${h} h`;
 }
+
 
 /* ===== Icônes vectorielles du tiroir ===== */
 const NAV_ICO = {
-  rank: '<path d="M12 3l8 5v8l-8 5-8-5V8z"/>' +
-    '<path d="M12 8l4 2.5v5L12 18l-4-2.5v-5z"/>',
-  sleep: '<path d="M21 12.8A9 9 0 1 1 11.2 3 ' +
-    '7 7 0 0 0 21 12.8z"/>',
-  gym: '<path d="M6.5 6.5L17.5 17.5M3 10l7-7M14 21l7-7' +
-    'M2 6l4-4M18 22l4-4"/>',
-  prod: '<rect x="2" y="6" width="20" height="12" rx="2.5"/>' +
-    '<circle cx="12" cy="12" r="2.8"/>' +
-    '<path d="M6 10v4M18 10v4"/>',
-  custom: '<rect x="3" y="3" width="18" height="18" rx="4"/>' +
-    '<path d="M9 12l2 2 4-4"/>',
-  pomo: '<circle cx="12" cy="13" r="8"/>' +
-    '<path d="M12 9v4l2.5 2M9 2h6"/>',
-  meth: '<path d="M12 5.5A3 3 0 0 0 6.5 7a3.2 3.2 0 0 0-2.5 ' +
-    '3.2 3.2 3.2 0 0 0 1.2 2.5A3.2 3.2 0 0 0 6.5 18 3 3 0 0 ' +
-    '0 12 18.5"/>' +
-    '<path d="M12 5.5A3 3 0 0 1 17.5 7a3.2 3.2 0 0 1 2.5 ' +
-    '3.2 3.2 3.2 0 0 1-1.2 2.5A3.2 3.2 0 0 1 17.5 18 3 3 0 0 ' +
-    '1 12 18.5"/>' +
-    '<path d="M12 5.5v13M9 10c1 0 1.5.8 1.5 1.8M15 10c-1 ' +
-    '0-1.5.8-1.5 1.8"/>'
+rank: '<path d="M12 3l8 5v8l-8 5-8-5V8z"/>' +
+'<path d="M12 8l4 2.5v5L12 18l-4-2.5v-5z"/>',
+sleep: '<path d="M21 12.8A9 9 0 1 1 11.2 3 ' +
+'7 7 0 0 0 21 12.8z"/>',
+gym: '<path d="M6.5 6.5L17.5 17.5M3 10l7-7M14 21l7-7' +
+'M2 6l4-4M18 22l4-4"/>',
+prod: '<rect x="2" y="6" width="20" height="12" rx="2.5"/>' +
+'<circle cx="12" cy="12" r="2.8"/>' +
+'<path d="M6 10v4M18 10v4"/>',
+custom: '<rect x="3" y="3" width="18" height="18" rx="4"/>' +
+'<path d="M9 12l2 2 4-4"/>',
+pomo: '<circle cx="12" cy="13" r="8"/>' +
+'<path d="M12 9v4l2.5 2M9 2h6"/>',
+meth: '<path d="M12 5.5A3 3 0 0 0 6.5 7a3.2 3.2 0 0 0-2.5 ' +
+'3.2 3.2 3.2 0 0 0 1.2 2.5A3.2 3.2 0 0 0 6.5 18 3 3 0 0 ' +
+'0 12 18.5"/>' +
+'<path d="M12 5.5A3 3 0 0 1 17.5 7a3.2 3.2 0 0 1 2.5 ' +
+'3.2 3.2 3.2 0 0 1-1.2 2.5A3.2 3.2 0 0 1 17.5 18 3 3 0 0 ' +
+'1 12 18.5"/>' +
+'<path d="M12 5.5v13M9 10c1 0 1.5.8 1.5 1.8M15 10c-1 ' +
+'0-1.5.8-1.5 1.8"/>',
+plan: '<rect x="3" y="4" width="18" height="18" rx="3"/>' +
+'<path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01' +
+'M16 14h.01M8 18h.01M12 18h.01"/>'
 };
 const navBtnHTML = (v, label) => {
-  const p = NAV_ICO[v] || NAV_ICO.custom;
-  return `<svg class="nav-ico" viewBox="0 0 24 24" ` +
-    `aria-hidden="true">${p}</svg>` +
-    `<span class="nav-tx">${escHTML(label)}</span>`;
+const p = NAV_ICO[v] || NAV_ICO.custom;
+return `<svg class="nav-ico" viewBox="0 0 24 24" ` +
+`aria-hidden="true">${p}</svg>` +
+`<span class="nav-tx">${escHTML(label)}</span>`;
 };
+
 
 /* ===== Textes FR / EN ===== */
 const I18N = {
-  fr: {
-    habit: 'Habit Tracker',
-    work: 'Études et travail',
-    study: 'Méthodes de révision',
-    soon: 'Bientôt', day: 'Jour',
-    fab: "+ Aujourd'hui", p3: '3 mois', p6: '6 mois',
-    p12: '1 an', all: 'Tout',
-    save: 'Enregistrer', cancel: 'Annuler', del: 'Supprimer',
-    streak: 'Série en cours', best: 'Meilleure série',
-    logged: 'Jours enregistrés', avg: 'Moyenne',
-    sessions: 'Séances', last7: '7 derniers jours',
-    days: 'jours', noEntry: 'Aucun enregistrement',
-    sleepInfo:
-      'Dormir peu, de façon répétée, réduit la concentration, ' +
-      'la mémoire et la gestion des émotions, augmente la ' +
-      'fatigue et le stress, et fait moins bien consolider ce ' +
-      'que tu as révisé (la mémoire se fixe pendant le ' +
-      'sommeil). À ton âge, viser 8 à 10 h par nuit est ' +
-      "recommandé. Ce n'est pas un avis médical.",
-    tabHabit: 'Suivi', tabPomo: 'Pomodoro',
-    tabMeth: 'Méthodes', tabMenu: 'Menu',
-    trkNew: '+ Nouveau tableau', trkSoon: 'Bientôt plus',
-    trkTitleNew: 'Nouveau tableau',
-    trkTitleEdit: 'Modifier le tableau',
-    trkName: 'Nom du tableau', trkNamePh: 'Ex. Lecture',
-    trkDefault: 'Mon tableau',
-    trkType: 'Type', typeHours: 'En heures',
-    typeYes: 'Oui / non',
-    trkGoal: 'Objectif par jour', trkColor: 'Couleur',
-    hintHours:
-      "Vert à l'objectif, jaune à la moitié, rouge en dessous.",
-    hintYes: 'Une case colorée pour chaque jour fait.',
-    trkDel: 'Supprimer le tableau',
-    trkSure: 'Confirmer la suppression',
-    create: 'Créer', edit: 'Modifier',
-    daysDone: 'Jours faits',
-    sessEdit: 'Mes séances', sessTitle: 'Mes séances',
-    sessNew: '+ Nouvelle séance',
-    sessName: 'Nom de la séance',
-    sessDefault: 'Nouvelle séance',
-    sessHint:
-      'Une séance supprimée laisse ses anciennes cases en gris.',
-    sessNone: 'Crée une séance pour pouvoir la choisir.',
-    oldSession: 'Ancienne séance'
+fr: {
+habit: 'Habit Tracker',
+work: 'Études et travail',
+study: 'Méthodes de révision',
+plan: 'Planifier la discipline',
+soon: 'Bientôt', day: 'Jour',
+fab: "+ Aujourd'hui", p3: '3 mois', p6: '6 mois',
+p12: '1 an', all: 'Tout',
+save: 'Enregistrer', cancel: 'Annuler', del: 'Supprimer',
+streak: 'Série en cours', best: 'Meilleure série',
+logged: 'Jours enregistrés', avg: 'Moyenne',
+sessions: 'Séances', last7: '7 derniers jours',
+days: 'jours', noEntry: 'Aucun enregistrement',
+sleepInfo:
+'Dormir peu, de façon répétée, réduit la concentration, ' +
+'la mémoire et la gestion des émotions, augmente la ' +
+'fatigue et le stress, et fait moins bien consolider ce ' +
+'que tu as révisé (la mémoire se fixe pendant le ' +
+'sommeil). À ton âge, viser 8 à 10 h par nuit est ' +
+"recommandé. Ce n'est pas un avis médical.",
+tabHabit: 'Suivi', tabPomo: 'Pomodoro',
+tabMeth: 'Méthodes', tabMenu: 'Menu',
+trkNew: '+ Nouveau tableau', trkSoon: 'Bientôt plus',
+trkTitleNew: 'Nouveau tableau',
+trkTitleEdit: 'Modifier le tableau',
+trkName: 'Nom du tableau', trkNamePh: 'Ex. Lecture',
+trkDefault: 'Mon tableau',
+trkType: 'Type', typeHours: 'En heures',
+typeYes: 'Oui / non',
+trkGoal: 'Objectif par jour', trkColor: 'Couleur',
+hintHours:
+"Vert à l'objectif, jaune à la moitié, rouge en dessous.",
+hintYes: 'Une case colorée pour chaque jour fait.',
+trkDel: 'Supprimer le tableau',
+trkSure: 'Confirmer la suppression',
+create: 'Créer', edit: 'Modifier',
+daysDone: 'Jours faits',
+sessEdit: 'Changer mes activités',
+sessTitle: 'Changer mes activités',
+sessNew: '+ Nouvelle activité',
+sessName: "Nom de l'activité",
+sessDefault: 'Nouvelle activité',
+sessHint:
+'Une activité supprimée laisse ses anciennes cases en gris.',
+sessNone: 'Crée une activité pour pouvoir la choisir.',
+oldSession: 'Ancienne activité'
   },
-  en: {
-    habit: 'Habit Tracker',
-    work: 'Study and work',
-    study: 'Study methods',
-    soon: 'Soon', day: 'Day',
-    fab: '+ Today', p3: '3 months', p6: '6 months',
-    p12: '1 year', all: 'All',
-    save: 'Save', cancel: 'Cancel', del: 'Delete',
-    streak: 'Current streak', best: 'Best streak',
-    logged: 'Days logged', avg: 'Average',
-    sessions: 'Workouts', last7: 'Last 7 days',
-    days: 'days', noEntry: 'No entry',
-    sleepInfo:
-      'Repeatedly sleeping too little reduces focus, memory ' +
-      'and emotional control, increases tiredness and stress, ' +
-      'and weakens how well you retain what you studied ' +
-      '(memory is consolidated during sleep). At your age, ' +
-      '8 to 10 hours a night is recommended. ' +
-      'This is not medical advice.',
-    tabHabit: 'Track', tabPomo: 'Pomodoro',
-    tabMeth: 'Methods', tabMenu: 'Menu',
-    trkNew: '+ New tracker', trkSoon: 'More soon',
-    trkTitleNew: 'New tracker',
-    trkTitleEdit: 'Edit tracker',
-    trkName: 'Tracker name', trkNamePh: 'E.g. Reading',
-    trkDefault: 'My tracker',
-    trkType: 'Type', typeHours: 'In hours',
-    typeYes: 'Yes / no',
-    trkGoal: 'Daily goal', trkColor: 'Colour',
-    hintHours:
-      'Green at the goal, yellow at half, red below.',
-    hintYes: 'One coloured square for each day done.',
-    trkDel: 'Delete tracker',
-    trkSure: 'Confirm deletion',
-    create: 'Create', edit: 'Edit',
-    daysDone: 'Days done',
-    sessEdit: 'My workouts', sessTitle: 'My workouts',
-    sessNew: '+ New workout',
-    sessName: 'Workout name',
-    sessDefault: 'New workout',
-    sessHint:
-      'A deleted workout leaves its old squares in grey.',
-    sessNone: 'Create a workout to be able to pick it.',
-    oldSession: 'Old workout'
+en: {
+habit: 'Habit Tracker',
+work: 'Study and work',
+study: 'Study methods',
+plan: 'Plan Discipline',
+soon: 'Soon', day: 'Day',
+fab: '+ Today', p3: '3 months', p6: '6 months',
+p12: '1 year', all: 'All',
+save: 'Save', cancel: 'Cancel', del: 'Delete',
+streak: 'Current streak', best: 'Best streak',
+logged: 'Days logged', avg: 'Average',
+sessions: 'Workouts', last7: 'Last 7 days',
+days: 'days', noEntry: 'No entry',
+sleepInfo:
+'Repeatedly sleeping too little reduces focus, memory ' +
+'and emotional control, increases tiredness and stress, ' +
+'and weakens how well you retain what you studied ' +
+'(memory is consolidated during sleep). At your age, ' +
+'8 to 10 hours a night is recommended. ' +
+'This is not medical advice.',
+tabHabit: 'Track', tabPomo: 'Pomodoro',
+tabMeth: 'Methods', tabMenu: 'Menu',
+trkNew: '+ New tracker', trkSoon: 'More soon',
+trkTitleNew: 'New tracker',
+trkTitleEdit: 'Edit tracker',
+trkName: 'Tracker name', trkNamePh: 'E.g. Reading',
+trkDefault: 'My tracker',
+trkType: 'Type', typeHours: 'In hours',
+typeYes: 'Yes / no',
+trkGoal: 'Daily goal', trkColor: 'Colour',
+hintHours:
+'Green at the goal, yellow at half, red below.',
+hintYes: 'One coloured square for each day done.',
+trkDel: 'Delete tracker',
+trkSure: 'Confirm deletion',
+create: 'Create', edit: 'Edit',
+daysDone: 'Days done',
+sessEdit: 'Change my activities',
+sessTitle: 'Change my activities',
+sessNew: '+ New activity',
+sessName: 'Activity name',
+sessDefault: 'New activity',
+sessHint:
+'A deleted activity leaves its old squares in grey.',
+sessNone: 'Create an activity to be able to pick it.',
+oldSession: 'Old activity'
   }
 };
 const t = k => I18N[lang][k];
 const DAYS = {
-  fr: ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
-  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+fr: ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
+en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 };
 const locale = () => (lang === 'fr' ? 'fr-FR' : 'en-GB');
 const longDate = d => d.toLocaleDateString(locale(), {
-  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
 });
+
 
 /* ===== Configuration des tableaux ===== */
 const TRACKERS = {
-  sleep: {
-    name: { fr: 'Sommeil', en: 'Sleep' },
-    kind: 'hours', max: 14, step: 0.5, def: 7.5,
-    presets: [6, 7, 7.5, 8, 8.5, 9],
-    info: true, cats: null,
-    rate: v => {
-      if (v >= 7 && v <= 9) return 'g';
-      if ((v >= 6 && v < 7) || (v > 9 && v <= 10)) return 'y';
-      return 'r';
+sleep: {
+name: { fr: 'Sommeil', en: 'Sleep' },
+kind: 'hours', max: 14, step: 0.5, def: 8,
+presets: [6, 7, 7.5, 8, 8.5, 9],
+info: true, cats: null,
+rate: v => {
+if (v >= 8 && v <= 9) return 'gd';
+if ((v >= 7 && v < 8) || (v > 9 && v <= 10)) return 'g';
+if ((v >= 6 && v < 7) || (v > 10 && v <= 11)) return 'y';
+return 'r';
     },
-    legend: [
-      ['g', { fr: '7 – 9 h', en: '7 – 9 h' }],
-      ['y', { fr: '6 – 7 h ou 9 – 10 h',
-              en: '6 – 7 h or 9 – 10 h' }],
-      ['r', { fr: '< 6 h ou > 10 h',
-              en: '< 6 h or > 10 h' }]
+legend: [
+      ['gd', { fr: '8 – 9 h (Optimal)',
+en: '8 – 9 h (Optimal)' }],
+      ['g', { fr: '7 – 8 h ou 9 – 10 h',
+en: '7 – 8 h or 9 – 10 h' }],
+      ['y', { fr: '6 – 7 h ou 10 – 11 h',
+en: '6 – 7 h or 10 – 11 h' }],
+      ['r', { fr: '< 6 h ou > 11 h',
+en: '< 6 h or > 11 h' }]
     ],
-    empty: { fr: 'Sommeil destructeur', en: 'Destructive sleep' }
+empty: { fr: 'Sommeil destructeur', en: 'Destructive sleep' }
   },
-  gym: {
-    name: { fr: 'Sport', en: 'Workout' },
-    kind: 'binary', def: 1, cnt: 'sessions',
-    cats: [],
-    rate: () => 'r',
-    legend: [],
-    empty: { fr: 'Pas de séance', en: 'No workout' }
+gym: {
+name: { fr: 'Sport', en: 'Workout' },
+kind: 'binary', def: 1, cnt: 'sessions',
+cats: [],
+rate: () => 'r',
+legend: [],
+empty: { fr: 'Pas de séance', en: 'No workout' }
   },
-  prod: {
-    name: { fr: 'Productivité', en: 'Productivity' },
-    kind: 'hours', max: 24, step: 0.25, def: 2,
-    presets: [0.5, 1, 2, 3, 4, 6],
-    cats: null,
-    rate: v => (v >= 2 ? 'g' : v >= 1 ? 'y' : 'r'),
-    legend: [
+prod: {
+name: { fr: 'Productivité', en: 'Productivity' },
+kind: 'hours', max: 24, step: 0.25, def: 2,
+presets: [0.5, 1, 2, 3, 4, 6],
+cats: null,
+rate: v => (v >= 2 ? 'g' : v >= 1 ? 'y' : 'r'),
+legend: [
       ['g', { fr: '2 h +', en: '2 h +' }],
       ['y', { fr: '1 – 2 h', en: '1 – 2 h' }],
       ['r', { fr: '< 1 h', en: '< 1 h' }]
     ],
-    empty: { fr: 'Roi de la flemme', en: 'King of laziness' }
+empty: { fr: 'Roi de la flemme', en: 'King of laziness' }
   }
 };
 const catLabel = (tr, id) => {
-  const c = tr.cats && tr.cats.find(x => x[0] === id);
-  return c ? c[1][lang] : '';
+const c = tr.cats && tr.cats.find(x => x[0] === id);
+return c ? c[1][lang] : '';
 };
 const valueText = (tr, r) => {
-  if (tr.kind === 'binary') {
-    if (tr === TRACKERS.gym) {
-      return catLabel(tr, r.cat) || t('oldSession');
+if (tr.kind === 'binary') {
+if (tr === TRACKERS.gym) {
+return catLabel(tr, r.cat) || t('oldSession');
     }
-    return tr.name[lang];
+return tr.name[lang];
   }
-  return fmtH(r.value);
+return fmtH(r.value);
 };
+
 
 /* ===== Configuration personnelle (justdo-cfg) ===== */
 const KCFG = 'justdo-cfg';
 const PAL = [
-  '#ff6b6b', '#ff9f5a', '#f2c14e', '#4fd1a1', '#4cc3e8',
-  '#6c8cff', '#b07cff', '#ff7ab8', '#9aa4b2', '#f2f2f2'
+'#ff6b6b', '#ff9f5a', '#f2c14e', '#4fd1a1', '#4cc3e8',
+'#6c8cff', '#b07cff', '#ff7ab8', '#9aa4b2', '#f2f2f2'
 ];
 const safeColor = c =>
   (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : '#8b8b8b');
 let cfg = null;
 const saveCfg = () => store.set(KCFG, cfg);
 
+
 function defaultSessions() {
-  const fr = lang === 'fr';
-  return [
+const fr = lang === 'fr';
+return [
     ['push', 'Push', '#ff6b6b'],
     ['pull', 'Pull', '#6c8cff'],
     ['legs', fr ? 'Jambes' : 'Legs', '#4fd1a1'],
@@ -253,87 +270,94 @@ function defaultSessions() {
   ].map(([id, name, color]) => ({ id, name, color }));
 }
 
+
 function loadCfg() {
-  let c = store.get(KCFG, null);
-  if (!c || typeof c !== 'object') c = {};
-  if (!Array.isArray(c.sessions)) c.sessions = defaultSessions();
+let c = store.get(KCFG, null);
+if (!c || typeof c !== 'object') c = {};
+if (!Array.isArray(c.sessions)) c.sessions = defaultSessions();
   c.sessions = c.sessions
     .filter(s => s && typeof s.id === 'string')
     .map(s => ({
-      id: s.id,
-      name: String(s.name || s.id).slice(0, 24),
-      color: safeColor(s.color)
+id: s.id,
+name: String(s.name || s.id).slice(0, 24),
+color: safeColor(s.color)
     }));
-  const u = c.custom;
-  if (u && typeof u === 'object' && u.name) {
+const u = c.custom;
+if (u && typeof u === 'object' && u.name) {
     c.custom = {
-      name: String(u.name).slice(0, 24),
-      type: u.type === 'binary' ? 'binary' : 'hours',
-      goal: Math.min(16, Math.max(0.5, Number(u.goal) || 2)),
-      color: safeColor(u.color)
+name: String(u.name).slice(0, 24),
+type: u.type === 'binary' ? 'binary' : 'hours',
+goal: Math.min(16, Math.max(0.5, Number(u.goal) || 2)),
+color: safeColor(u.color)
     };
   } else {
     c.custom = null;
   }
   cfg = c;
-  if (cfg.custom &&
+if (cfg.custom &&
       (!data.custom || typeof data.custom !== 'object')) {
     data.custom = {};
   }
-  saveCfg();
-  syncTrackers();
+saveCfg();
+syncTrackers();
 }
 
+
 const sessionColor = id => {
-  const s = cfg.sessions.find(x => x.id === id);
-  return s ? s.color : null;
+const s = cfg.sessions.find(x => x.id === id);
+return s ? s.color : null;
 };
+
 
 /* Met TRACKERS à jour d'après la config */
 function syncTrackers() {
-  TRACKERS.gym.cats = cfg.sessions.map(
-    s => [s.id, { fr: s.name, en: s.name }]
+TRACKERS.gym.cats = cfg.sessions.map(
+s => [s.id, { fr: s.name, en: s.name }]
   );
-  const c = cfg.custom;
-  if (!c) { delete TRACKERS.custom; return; }
-  const nm = { fr: c.name, en: c.name };
-  const none = { fr: 'Aucun enregistrement', en: 'No entry' };
-  if (c.type === 'hours') {
-    const g = c.goal, h = g / 2;
-    const L = s => ({ fr: s, en: s });
-    TRACKERS.custom = {
-      name: nm, kind: 'hours', max: 16, step: 0.25, def: g,
-      presets: [h, g, g * 1.5],
-      cats: null, goal: g, color: c.color,
-      rate: v => (v >= g ? 'g' : v >= h ? 'y' : 'r'),
-      legend: [
+const c = cfg.custom;
+if (!c) { delete TRACKERS.custom; return; }
+const nm = { fr: c.name, en: c.name };
+const none = { fr: 'Aucun enregistrement', en: 'No entry' };
+if (c.type === 'hours') {
+const g = c.goal, h = g / 2;
+const L = s => ({ fr: s, en: s });
+TRACKERS.custom = {
+name: nm, kind: 'hours', max: 16, step: 0.25, def: g,
+presets: [h, g, g * 1.5],
+cats: null, goal: g, color: c.color,
+rate: v => (v >= g ? 'g' : v >= h ? 'y' : 'r'),
+legend: [
         ['g', L(`${fmtH(g)} +`)],
         ['y', L(`${fmtH(h)} – ${fmtH(g)}`)],
         ['r', L(`< ${fmtH(h)}`)]
       ],
-      empty: none
+empty: none
     };
   } else {
-    TRACKERS.custom = {
-      name: nm, kind: 'binary', def: 1, cats: null,
-      color: c.color, cnt: 'daysDone',
-      rate: () => 'g', legend: [], empty: none
+TRACKERS.custom = {
+name: nm, kind: 'binary', def: 1, cats: null,
+color: c.color, cnt: 'daysDone',
+rate: () => 'g', legend: [], empty: none
     };
   }
 }
+
 
 /* ===== État ===== */
 let lang = localStorage.getItem('justdo-lang');
 if (lang !== 'fr' && lang !== 'en') lang = null;
 
+
 let data = store.get('justdo-data', {});
 ['sleep', 'gym', 'prod'].forEach(k => {
-  if (!data[k] || typeof data[k] !== 'object') data[k] = {};
+if (!data[k] || typeof data[k] !== 'object') data[k] = {};
 });
 const saveData = () => store.set('justdo-data', data);
 
+
 const small = () =>
-  !!(window.matchMedia && matchMedia('(max-width: 700px)').matches);
+!!(window.matchMedia && matchMedia('(max-width: 700px)').matches);
+
 
 let start = null, visits = null;
 let cur = 'sleep', page = 0, filter = 'all';
@@ -341,46 +365,58 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
+
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
+
 /* Pages hors tableaux */
 const BUILTIN = {
-  pomo: {
-    el: '#pomo-view',
-    title: () => 'Pomodoro',
-    show: () => { if (window.pomoShow) window.pomoShow(); }
+pomo: {
+el: '#pomo-view',
+title: () => 'Pomodoro',
+show: () => { if (window.pomoShow) window.pomoShow(); }
+  },
+plan: {
+el: '#plan-view',
+title: () => t('plan'),
+show: () => { if (window.planShow) window.planShow(); }
   }
 };
 const extras = () =>
-  Object.assign({}, BUILTIN, window.EXTRA_VIEWS || {});
+Object.assign({}, BUILTIN, window.EXTRA_VIEWS || {});
 const isView = v =>
-  typeof v === 'string' && (!!TRACKERS[v] || !!extras()[v]);
+typeof v === 'string' && (!!TRACKERS[v] || !!extras()[v]);
+
 
 const todayIdx = () => diffDays(today0(), start);
 const defaultPage = () =>
-  Math.max(0, Math.floor(todayIdx() / (periodW * 7)));
+Math.max(0, Math.floor(todayIdx() / (periodW * 7)));
+
 
 /* ===== Démarrage ===== */
 function startApp() {
-  $('#lang-screen').classList.add('hidden');
-  $('#app').classList.remove('hidden');
+$('#lang-screen').classList.add('hidden');
+$('#app').classList.remove('hidden');
   document.documentElement.lang = lang;
 
-  loadCfg();
 
-  let s = (localStorage.getItem('justdo-start') || '')
+loadCfg();
+
+
+let s = (localStorage.getItem('justdo-start') || '')
     .replace(/"/g, '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
     s = iso(today0());
     localStorage.setItem('justdo-start', s);
   }
   start = parseISO(s);
 
-  const ti = iso(today0());
-  let firstToday = false;
+
+const ti = iso(today0());
+let firstToday = false;
   visits = store.get('justdo-visits', null);
-  if (!visits || typeof visits.count !== 'number') {
+if (!visits || typeof visits.count !== 'number') {
     visits = { count: 1, last: ti };
     firstToday = true;
   } else if (visits.last !== ti) {
@@ -390,73 +426,83 @@ function startApp() {
   }
   store.set('justdo-visits', visits);
 
-  applyStatic();
-  tickRing();
-  setInterval(tickRing, 60000);
 
-  let v = 'sleep';
-  if (!firstToday) {
-    const saved = store.get(KLAST, 'sleep');
-    if (isView(saved)) v = saved;
+applyStatic();
+tickRing();
+setInterval(tickRing, 60000);
+
+
+let v = 'sleep';
+if (!firstToday) {
+const saved = store.get(KLAST, 'sleep');
+if (isView(saved)) v = saved;
   }
-  setView(v);
+setView(v);
 }
+
 
 /* Anneau autour du badge : part de la journée écoulée */
 function tickRing() {
-  const n = new Date();
-  const p = (n.getHours() * 60 + n.getMinutes()) / 14.4;
-  $('#day-badge').style.setProperty('--p', p.toFixed(1));
+const n = new Date();
+const p = (n.getHours() * 60 + n.getMinutes()) / 14.4;
+$('#day-badge').style.setProperty('--p', p.toFixed(1));
 }
+
 
 function navLabel(v) {
-  if (v === 'pomo') return 'Pomodoro';
-  if (v === 'meth') return t('study');
-  if (TRACKERS[v]) return TRACKERS[v].name[lang];
-  const ex = extras()[v];
-  return ex ? ex.title() : v;
+if (v === 'pomo') return 'Pomodoro';
+if (v === 'meth') return t('study');
+if (v === 'plan') return t('plan');
+if (TRACKERS[v]) return TRACKERS[v].name[lang];
+const ex = extras()[v];
+return ex ? ex.title() : v;
 }
 
+
 function applyStatic() {
-  $$('[data-t]').forEach(e => {
+$$('[data-t]').forEach(e => {
     e.textContent = t(e.dataset.t);
   });
-  $$('.nav-item[data-view]').forEach(b => {
-    const v = b.dataset.view;
+$$('.nav-item[data-view]').forEach(b => {
+const v = b.dataset.view;
     b.innerHTML = navBtnHTML(v, navLabel(v));
   });
-  const tabMethSvg = $('#tabbar [data-go="meth"] svg');
-  if (tabMethSvg) tabMethSvg.innerHTML = NAV_ICO.meth;
-  $('#day-badge').textContent = `${t('day')} ${visits.count}`;
-  renderCustomNav();
+const tabMethSvg = $('#tabbar [data-go="meth"] svg');
+if (tabMethSvg) tabMethSvg.innerHTML = NAV_ICO.meth;
+$('#day-badge').textContent = `${t('day')} ${visits.count}`;
+renderCustomNav();
 }
+
 
 /* Entrée du tableau perso dans le tiroir + bouton d'ajout */
 function renderCustomNav() {
-  const box = $('#custom-nav');
-  const c = cfg.custom;
+const box = $('#custom-nav');
+const c = cfg.custom;
   box.innerHTML = c
-    ? '<button class="nav-item" data-view="custom"></button>'
-    : '';
-  const b = $('.nav-item', box);
-  if (b) {
+? '<button class="nav-item" data-view="custom"></button>'
+: '';
+const b = $('.nav-item', box);
+if (b) {
     b.innerHTML = navBtnHTML('custom', c.name);
     b.onclick = () => setView('custom');
   }
-  const add = $('#trk-add');
+const add = $('#trk-add');
   add.textContent = c ? t('trkSoon') : t('trkNew');
   add.disabled = !!c;
 }
 
+
 /* ===== Navigation ===== */
 const openDrawer = () => {
-  $('#drawer').classList.add('open');
-  $('#scrim').classList.add('show');
+$('#drawer').classList.add('open');
+$('#scrim').classList.add('show');
 };
 function closeDrawer() {
-  $('#drawer').classList.remove('open');
-  $('#scrim').classList.remove('show');
+$('#drawer').classList.remove('open');
+$('#scrim').classList.remove('show');
 }
+window.closeDrawer = closeDrawer;
+window.setView = setView;
 $('#menu-btn').onclick = openDrawer;
 $('#scrim').onclick = closeDrawer;
 $$('.nav-item[data-view]').forEach(b => {
@@ -468,66 +514,72 @@ $$('.grp-head').forEach(b => {
   };
 });
 $('#trk-add').onclick = () => {
-  if (cfg.custom) return;
-  closeDrawer();
-  openCustom(true);
+if (cfg.custom) return;
+closeDrawer();
+openCustom(true);
 };
+
 
 /* Barre du bas (mobile) */
 function goTab(g) {
-  if (g === 'menu') { openDrawer(); return; }
-  if (g === 'habit') {
-    setView(TRACKERS[lastHabit] ? lastHabit : 'sleep');
-    return;
+if (g === 'menu') { openDrawer(); return; }
+if (g === 'habit') {
+setView(TRACKERS[lastHabit] ? lastHabit : 'sleep');
+return;
   }
-  if (isView(g)) setView(g);
+if (isView(g)) setView(g);
 }
 $$(TABSEL).forEach(b => {
   b.onclick = () => goTab(b.dataset.go);
 });
 
+
 function openGroupOf(v) {
-  const b = $(`.nav-item[data-view="${v}"]`);
-  const g = b && b.closest('.grp');
-  if (g) g.classList.add('open');
+const b = $(`.nav-item[data-view="${v}"]`);
+const g = b && b.closest('.grp');
+if (g) g.classList.add('open');
 }
+
 
 /* Halo d'ambiance dynamique selon la page */
 const AMB = {
-  sleep: 'rgba(120, 145, 255, .16)',
-  gym: 'rgba(255, 107, 107, .14)',
-  prod: 'rgba(45, 212, 123, .14)',
-  pomo: 'rgba(154, 164, 255, .17)',
-  meth: 'rgba(76, 195, 232, .14)',
-  rank: 'rgba(255, 212, 121, .15)'
+sleep: 'rgba(120, 145, 255, .16)',
+gym: 'rgba(255, 107, 107, .14)',
+prod: 'rgba(45, 212, 123, .14)',
+pomo: 'rgba(154, 164, 255, .17)',
+meth: 'rgba(76, 195, 232, .14)',
+plan: 'rgba(79, 209, 161, .15)',
+rank: 'rgba(255, 212, 121, .15)'
 };
 
+
 function setView(v) {
-  closeDrawer();
+closeDrawer();
   store.set(KLAST, v);
-  openGroupOf(v);
+openGroupOf(v);
   document.documentElement.style.setProperty(
-    '--amb', AMB[v] || 'rgba(154, 164, 255, .15)'
+'--amb', AMB[v] || 'rgba(154, 164, 255, .15)'
   );
-  $$('.nav-item[data-view]').forEach(b => {
+$$('.nav-item[data-view]').forEach(b => {
     b.classList.toggle('active', b.dataset.view === v);
   });
-  const rv = $('#ranks-view');
-  if (rv) rv.classList.add('hidden');
-  const all = extras();
-  const ex = all[v];
-  $$(TABSEL).forEach(b => {
-    const on = b.dataset.go === (ex ? v : 'habit');
+const rv = $('#ranks-view');
+if (rv) rv.classList.add('hidden');
+const all = extras();
+const ex = all[v];
+$$(TABSEL).forEach(b => {
+const on = b.dataset.go === (ex ? v : 'habit');
     b.classList.toggle('active', on);
   });
   Object.keys(all).forEach(k => {
-    const el = $(all[k].el);
-    if (el) el.classList.toggle('hidden', k !== v);
+const el = $(all[k].el);
+if (el) el.classList.toggle('hidden', k !== v);
   });
-  $('#habit-view').classList.toggle('hidden', !!ex);
-  $('#fab').classList.toggle('hidden', !!ex);
-  if (ex) {
-    $('#page-title').textContent = ex.title();
+$('#habit-view').classList.toggle('hidden', !!ex);
+$('#fab').classList.toggle('hidden', !!ex);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+if (ex) {
+$('#page-title').textContent = ex.title();
     ex.show();
   } else {
     cur = v;
@@ -535,291 +587,303 @@ function setView(v) {
     filter = 'all';
     page = defaultPage();
     animHeat = true;
-    $('#info').classList.add('hidden');
-    $('#page-title').textContent = TRACKERS[v].name[lang];
-    renderTracker();
+$('#info').classList.add('hidden');
+$('#page-title').textContent = TRACKERS[v].name[lang];
+renderTracker();
   }
 }
 
+
 /* ===== Rendu du tableau ===== */
 function renderTracker() {
-  renderToolbar();
-  renderFilters();
-  renderStats();
-  renderHeat();
-  renderLegend();
-  if (pulseKey) {
-    const c = $(`.cell[data-k="${pulseKey}"]`);
-    if (c) c.classList.add('pulse');
+renderToolbar();
+renderFilters();
+renderStats();
+renderHeat();
+renderLegend();
+if (pulseKey) {
+const c = $(`.cell[data-k="${pulseKey}"]`);
+if (c) c.classList.add('pulse');
     pulseKey = null;
   }
 }
 
+
 function renderToolbar() {
-  $('#period').innerHTML = [13, 26, 52].map((w, i) => {
-    const on = w === periodW ? 'on' : '';
-    const lab = t(['p3', 'p6', 'p12'][i]);
-    return `<button data-w="${w}" class="${on}">${lab}</button>`;
+$('#period').innerHTML = [13, 26, 52].map((w, i) => {
+const on = w === periodW ? 'on' : '';
+const lab = t(['p3', 'p6', 'p12'][i]);
+return `<button data-w="${w}" class="${on}">${lab}</button>`;
   }).join('');
-  const first = addDays(start, page * periodW * 7);
-  const last = addDays(first, periodW * 7 - 1);
-  const f = d => d.toLocaleDateString(locale(), {
-    day: 'numeric', month: 'short', year: 'numeric'
+const first = addDays(start, page * periodW * 7);
+const last = addDays(first, periodW * 7 - 1);
+const f = d => d.toLocaleDateString(locale(), {
+day: 'numeric', month: 'short', year: 'numeric'
   });
-  $('#range').textContent = `${f(first)} – ${f(last)}`;
-  $('#prev').disabled = page <= 0;
-  $('#next').disabled = (page + 1) * periodW * 7 > todayIdx();
+$('#range').textContent = `${f(first)} – ${f(last)}`;
+$('#prev').disabled = page <= 0;
+$('#next').disabled = (page + 1) * periodW * 7 > todayIdx();
 }
 $('#period').onclick = e => {
-  const b = e.target.closest('[data-w]');
-  if (!b) return;
+const b = e.target.closest('[data-w]');
+if (!b) return;
   periodW = +b.dataset.w;
   page = defaultPage();
   animHeat = true;
-  renderTracker();
+renderTracker();
 };
 $('#prev').onclick = () => {
-  if (page > 0) { page--; animHeat = true; renderTracker(); }
+if (page > 0) { page--; animHeat = true; renderTracker(); }
 };
 $('#next').onclick = () => {
-  if ((page + 1) * periodW * 7 <= todayIdx()) {
+if ((page + 1) * periodW * 7 <= todayIdx()) {
     page++;
     animHeat = true;
-    renderTracker();
+renderTracker();
   }
 };
 
+
 function chipHTML(attr, id, label, on, color) {
-  const dot = color
-    ? `<i class="cd" style="--cc:${color}"></i>` : '';
-  return `<button class="chip${on ? ' on' : ''}" ` +
-    `${attr}="${id}">${dot}${escHTML(label)}</button>`;
+const dot = color
+? `<i class="cd" style="--cc:${color}"></i>` : '';
+return `<button class="chip${on ? ' on' : ''}" ` +
+`${attr}="${id}">${dot}${escHTML(label)}</button>`;
 }
 
+
 function renderFilters() {
-  const tr = TRACKERS[cur];
-  const el = $('#filters');
-  let h = '';
-  if (tr.cats && tr.cats.length) {
+const tr = TRACKERS[cur];
+const el = $('#filters');
+let h = '';
+if (tr.cats && tr.cats.length) {
     h += chipHTML('data-f', 'all', t('all'), filter === 'all');
     h += tr.cats.map(([id, l]) =>
-      chipHTML('data-f', id, l[lang], id === filter,
+chipHTML('data-f', id, l[lang], id === filter,
         cur === 'gym' ? sessionColor(id) : null)
     ).join('');
   }
-  if (cur === 'gym') {
-    h += `<button class="chip edit" data-act="sessions">` +
-      `${escHTML(t('sessEdit'))}</button>`;
+if (cur === 'gym') {
+    h += `<button class="chip edit chip-accent" ` +
+`data-act="sessions">${escHTML(t('sessEdit'))}</button>`;
   }
-  if (cur === 'custom') {
-    h += `<button class="chip edit" data-act="custom">` +
-      `${escHTML(t('edit'))}</button>`;
+if (cur === 'custom') {
+    h += `<button class="chip edit chip-accent" ` +
+`data-act="custom">${escHTML(t('edit'))}</button>`;
   }
   el.innerHTML = h;
 }
 $('#filters').onclick = e => {
-  const a = e.target.closest('[data-act]');
-  if (a) {
-    if (a.dataset.act === 'sessions') openSessions();
-    if (a.dataset.act === 'custom') openCustom(false);
-    return;
+const a = e.target.closest('[data-act]');
+if (a) {
+if (a.dataset.act === 'sessions') openSessions();
+if (a.dataset.act === 'custom') openCustom(false);
+return;
   }
-  const b = e.target.closest('[data-f]');
-  if (!b) return;
+const b = e.target.closest('[data-f]');
+if (!b) return;
   filter = b.dataset.f;
-  renderFilters();
-  renderStats();
-  renderHeat();
+renderFilters();
+renderStats();
+renderHeat();
 };
 
+
 function renderStats() {
-  const tr = TRACKERS[cur], rec = data[cur];
-  const keys = Object.keys(rec)
+const tr = TRACKERS[cur], rec = data[cur];
+const keys = Object.keys(rec)
     .filter(k => filter === 'all' || rec[k].cat === filter)
     .sort();
-  const set = new Set(keys);
-  let d = today0();
-  if (!set.has(iso(d))) d = addDays(d, -1);
-  let streak = 0;
-  while (set.has(iso(d))) { streak++; d = addDays(d, -1); }
-  let best = 0, run = 0, prev = null;
+const set = new Set(keys);
+let d = today0();
+if (!set.has(iso(d))) d = addDays(d, -1);
+let streak = 0;
+while (set.has(iso(d))) { streak++; d = addDays(d, -1); }
+let best = 0, run = 0, prev = null;
   keys.forEach(k => {
-    const dt = parseISO(k);
+const dt = parseISO(k);
     run = (prev && diffDays(dt, prev) === 1) ? run + 1 : 1;
-    if (run > best) best = run;
+if (run > best) best = run;
     prev = dt;
   });
-  const days = v => `${Math.round(v)} ${t('days')}`;
-  const int = v => String(Math.round(v));
-  const cards = [
+const days = v => `${Math.round(v)} ${t('days')}`;
+const int = v => String(Math.round(v));
+const cards = [
     { v: streak, f: days, l: t('streak') },
     { v: best, f: days, l: t('best') }
   ];
-  if (tr.kind === 'binary') {
-    const from = iso(addDays(today0(), -6));
+if (tr.kind === 'binary') {
+const from = iso(addDays(today0(), -6));
     cards.push({
-      v: keys.length, f: int, l: t(tr.cnt || 'sessions')
+v: keys.length, f: int, l: t(tr.cnt || 'sessions')
     });
     cards.push({
-      v: keys.filter(k => k >= from).length,
-      f: int, l: t('last7')
+v: keys.filter(k => k >= from).length,
+f: int, l: t('last7')
     });
   } else {
-    const sum = keys.reduce((s, k) => s + rec[k].value, 0);
-    const avg = keys.length ? sum / keys.length : 0;
+const sum = keys.reduce((s, k) => s + rec[k].value, 0);
+const avg = keys.length ? sum / keys.length : 0;
     cards.push({ v: keys.length, f: int, l: t('logged') });
     cards.push({ v: avg, f: fmtH, l: t('avg') });
   }
-  $('#stats').innerHTML = cards.map((c, i) =>
-    `<div class="stat" style="--i:${i}">` +
-    '<div class="s-val">0</div>' +
-    `<div class="s-lab">${escHTML(c.l)}</div></div>`
+$('#stats').innerHTML = cards.map((c, i) =>
+`<div class="stat" style="--i:${i}">` +
+'<div class="s-val">0</div>' +
+`<div class="s-lab">${escHTML(c.l)}</div></div>`
   ).join('');
-  $$('#stats .s-val').forEach((el, i) => {
-    countUp(el, cards[i].v, cards[i].f);
+$$('#stats .s-val').forEach((el, i) => {
+countUp(el, cards[i].v, cards[i].f);
   });
 }
 function countUp(el, to, f) {
-  const t0 = performance.now(), D = 700;
+const t0 = performance.now(), D = 700;
   (function step(now) {
-    const p = Math.min(1, (now - t0) / D);
-    const e = 1 - Math.pow(1 - p, 3);
+const p = Math.min(1, (now - t0) / D);
+const e = 1 - Math.pow(1 - p, 3);
     el.textContent = f(to * e);
-    if (p < 1) requestAnimationFrame(step);
+if (p < 1) requestAnimationFrame(step);
   })(t0);
 }
 
+
 /* Classe et style d'une case remplie */
 function cellOf(tr, rc) {
-  if (tr.kind === 'hours') return ['c-' + tr.rate(rc.value), ''];
-  if (cur === 'gym') {
-    const col = sessionColor(rc.cat);
-    return col ? ['c-s dot', `--cc:${col};`] : ['c-x dot', ''];
+if (tr.kind === 'hours') return ['c-' + tr.rate(rc.value), ''];
+if (cur === 'gym') {
+const col = sessionColor(rc.cat);
+return col ? ['c-s dot', `--cc:${col};`] : ['c-x dot', ''];
   }
-  return ['c-s dot', `--cc:${safeColor(tr.color)};`];
+return ['c-s dot', `--cc:${safeColor(tr.color)};`];
 }
 
-function renderHeat() {
-  const W = periodW, base = page * W * 7;
-  const ti = todayIdx(), sd = start.getDay();
-  const tr = TRACKERS[cur], rec = data[cur];
-  const en = animHeat ? ' enter' : '';
-  animHeat = false;
-  let h = '', lastM = -1, lastCol = -10;
 
-  for (let c = 0; c < W; c++) {
-    const d0 = addDays(start, base + c * 7);
-    const m = d0.getFullYear() * 12 + d0.getMonth();
-    if (m !== lastM) {
-      if (c - lastCol >= 3) {
-        const name = d0.toLocaleDateString(locale(),
+function renderHeat() {
+const W = periodW, base = page * W * 7;
+const ti = todayIdx(), sd = start.getDay();
+const tr = TRACKERS[cur], rec = data[cur];
+const en = animHeat ? ' enter' : '';
+  animHeat = false;
+let h = '', lastM = -1, lastCol = -10;
+
+
+for (let c = 0; c < W; c++) {
+const d0 = addDays(start, base + c * 7);
+const m = d0.getFullYear() * 12 + d0.getMonth();
+if (m !== lastM) {
+if (c - lastCol >= 3) {
+const name = d0.toLocaleDateString(locale(),
           { month: 'short' });
         h += `<span class="hm-mon" style="grid-column:${c + 2};` +
-          `grid-row:1">${name}</span>`;
+`grid-row:1">${name}</span>`;
         lastCol = c;
       }
       lastM = m;
     }
   }
-  for (let r = 0; r < 7; r++) {
-    const name = DAYS[lang][(sd + r) % 7];
+for (let r = 0; r < 7; r++) {
+const name = DAYS[lang][(sd + r) % 7];
     h += `<span class="hm-day" style="grid-column:1;` +
-      `grid-row:${r + 2}">${name}</span>`;
+`grid-row:${r + 2}">${name}</span>`;
   }
-  for (let c = 0; c < W; c++) {
-    for (let r = 0; r < 7; r++) {
-      const idx = base + c * 7 + r;
-      const key = iso(addDays(start, idx));
-      const rc = rec[key];
-      let cls = 'cell', st = '';
-      if (idx > ti) {
+for (let c = 0; c < W; c++) {
+for (let r = 0; r < 7; r++) {
+const idx = base + c * 7 + r;
+const key = iso(addDays(start, idx));
+const rc = rec[key];
+let cls = 'cell', st = '';
+if (idx > ti) {
         cls += ' fut';
       } else if (rc) {
-        const [cc, ss] = cellOf(tr, rc);
+const [cc, ss] = cellOf(tr, rc);
         cls += ' ' + cc;
         st = ss;
-        if (filter !== 'all' && rc.cat !== filter) cls += ' dim';
+if (filter !== 'all' && rc.cat !== filter) cls += ' dim';
       } else {
         cls += ' c-n';
       }
-      if (idx === ti) cls += ' today';
-      const dis = idx > ti ? ' disabled' : '';
+if (idx === ti) cls += ' today';
+const dis = idx > ti ? ' disabled' : '';
       h += `<button class="${cls}" data-k="${key}" ` +
-        `style="${st}--c:${c};grid-column:${c + 2};` +
-        `grid-row:${r + 2}"${dis}></button>`;
+`style="${st}--c:${c};grid-column:${c + 2};` +
+`grid-row:${r + 2}"${dis}></button>`;
     }
   }
-  const dense = W > 26 ? ' dense' : '';
-  $('#heat').innerHTML =
-    `<div class="heat-grid${dense}${en}" style="--w:${W};` +
-    'grid-template-columns:var(--lw,34px) ' +
-    `repeat(${W},minmax(var(--cmin,0px),1fr))">` +
-    `${h}</div>`;
-  if (en) scrollToday();
+const dense = W > 26 ? ' dense' : '';
+$('#heat').innerHTML =
+`<div class="heat-grid${dense}${en}" style="--w:${W};` +
+'grid-template-columns:var(--lw,34px) ' +
+`repeat(${W},minmax(var(--cmin,0px),1fr))">` +
+`${h}</div>`;
+if (en) scrollToday();
 }
+
 
 /* Sur petit écran, centre la case d'aujourd'hui si ça défile */
 function scrollToday() {
-  const c = $('#heat .cell.today'), box = $('#heat');
-  if (!c || box.scrollWidth <= box.clientWidth) return;
-  const dx = c.getBoundingClientRect().left -
+const c = $('#heat .cell.today'), box = $('#heat');
+if (!c || box.scrollWidth <= box.clientWidth) return;
+const dx = c.getBoundingClientRect().left -
     box.getBoundingClientRect().left;
   box.scrollLeft += dx - box.clientWidth / 2;
 }
 
+
 function legendItems(tr) {
-  if (cur === 'gym') {
-    const a = cfg.sessions.map(s => ({
-      c: 'c-s dot', st: `--cc:${s.color}`, l: s.name
+if (cur === 'gym') {
+const a = cfg.sessions.map(s => ({
+c: 'c-s dot', st: `--cc:${s.color}`, l: s.name
     }));
-    const old = Object.keys(data.gym).some(
-      k => !sessionColor(data.gym[k].cat)
+const old = Object.keys(data.gym).some(
+k => !sessionColor(data.gym[k].cat)
     );
-    if (old) a.push({ c: 'c-x dot', st: '', l: t('oldSession') });
-    return a;
+if (old) a.push({ c: 'c-x dot', st: '', l: t('oldSession') });
+return a;
   }
-  if (tr.kind === 'binary') {
-    return [{
-      c: 'c-s dot', st: `--cc:${safeColor(tr.color)}`,
-      l: tr.name[lang]
+if (tr.kind === 'binary') {
+return [{
+c: 'c-s dot', st: `--cc:${safeColor(tr.color)}`,
+l: tr.name[lang]
     }];
   }
-  return tr.legend.map(([c, l]) => ({
-    c: 'c-' + c, st: '', l: l[lang]
+return tr.legend.map(([c, l]) => ({
+c: 'c-' + c, st: '', l: l[lang]
   }));
 }
 
+
 function renderLegend() {
-  const tr = TRACKERS[cur];
-  let h = legendItems(tr).map(o =>
-    `<div class="lg"><i class="sw ${o.c}" style="${o.st}"></i>` +
-    `<span>${escHTML(o.l)}</span></div>`
+const tr = TRACKERS[cur];
+let h = legendItems(tr).map(o =>
+`<div class="lg"><i class="sw ${o.c}" style="${o.st}"></i>` +
+`<span>${escHTML(o.l)}</span></div>`
   ).join('');
-  const q = tr.info
-    ? '<button class="q" id="q" aria-label="?">?</button>' : '';
+const q = tr.info
+? '<button class="q" id="q" aria-label="?">?</button>' : '';
   h += '<div class="lg"><i class="sw c-n"></i>' +
-    `<span>${escHTML(tr.empty[lang])}</span>${q}</div>`;
-  $('#legend').innerHTML = h;
-  $('#info').textContent = tr.info ? t('sleepInfo') : '';
-  if (!tr.info) $('#info').classList.add('hidden');
+`<span>${escHTML(tr.empty[lang])}</span>${q}</div>`;
+$('#legend').innerHTML = h;
+$('#info').textContent = tr.info ? t('sleepInfo') : '';
+if (!tr.info) $('#info').classList.add('hidden');
 }
 $('#legend').onclick = e => {
-  if (e.target.closest('#q')) {
-    $('#info').classList.toggle('hidden');
+if (e.target.closest('#q')) {
+$('#info').classList.toggle('hidden');
   }
 };
+
 
 /* ===== Info-bulle ===== */
 const tip = $('#tip');
 $('#heat').addEventListener('mousemove', e => {
-  const c = e.target.closest('.cell[data-k]');
-  if (!c) { tip.style.opacity = 0; return; }
-  const k = c.dataset.k, r = data[cur][k], tr = TRACKERS[cur];
-  const line = r ? escHTML(valueText(tr, r)) : t('noEntry');
+const c = e.target.closest('.cell[data-k]');
+if (!c) { tip.style.opacity = 0; return; }
+const k = c.dataset.k, r = data[cur][k], tr = TRACKERS[cur];
+const line = r ? escHTML(valueText(tr, r)) : t('noEntry');
   tip.innerHTML =
-    `<b>${escHTML(longDate(parseISO(k)))}</b>\n${line}`;
+`<b>${escHTML(longDate(parseISO(k)))}</b>\n${line}`;
   tip.style.opacity = 1;
-  const x = Math.min(
+const x = Math.min(
     e.clientX + 14, innerWidth - tip.offsetWidth - 8
   );
   tip.style.left = Math.max(8, x) + 'px';
@@ -829,127 +893,131 @@ $('#heat').addEventListener('mouseleave', () => {
   tip.style.opacity = 0;
 });
 $('#heat').addEventListener('click', e => {
-  const c = e.target.closest('.cell[data-k]');
-  if (c && !c.disabled) {
+const c = e.target.closest('.cell[data-k]');
+if (c && !c.disabled) {
     tip.style.opacity = 0;
-    openEntry(c.dataset.k);
+openEntry(c.dataset.k);
   }
 });
 
+
 /* ===== Fiche de saisie ===== */
 function ensurePresets() {
-  const w = $('#e-val-wrap');
-  if (!w || $('.e-stepper', w)) return;
-  const st = document.createElement('div');
+const w = $('#e-val-wrap');
+if (!w || $('.e-stepper', w)) return;
+const st = document.createElement('div');
   st.className = 'e-stepper';
-  while (w.firstChild) st.appendChild(w.firstChild);
-  const pr = document.createElement('div');
+while (w.firstChild) st.appendChild(w.firstChild);
+const pr = document.createElement('div');
   pr.id = 'e-presets';
   pr.className = 'e-presets';
   w.appendChild(st);
   w.appendChild(pr);
 }
 function paintVal() {
-  const tr = TRACKERS[cur], el = $('#e-val');
+const tr = TRACKERS[cur], el = $('#e-val');
   el.textContent = fmtH(entryVal);
   el.className = 'tx-' + tr.rate(entryVal);
-  $$('#e-presets .e-pre').forEach(b => {
+$$('#e-presets .e-pre').forEach(b => {
     b.classList.toggle('on',
       Math.abs(+b.dataset.v - entryVal) < 0.01);
   });
 }
 function openEntry(key) {
-  ensurePresets();
-  const tr = TRACKERS[cur], ex = data[cur][key];
-  const has = tr.cats && tr.cats.length;
+ensurePresets();
+const tr = TRACKERS[cur], ex = data[cur][key];
+const has = tr.cats && tr.cats.length;
   editDate = key;
   entryVal = ex ? ex.value : tr.def;
   entryCat = ex ? ex.cat : (has ? tr.cats[0][0] : null);
-  $('#e-title').textContent = tr.name[lang];
-  $('#e-date').textContent = longDate(parseISO(key));
-  $('#e-val-wrap').classList.toggle('hidden',
+$('#e-title').textContent = tr.name[lang];
+$('#e-date').textContent = longDate(parseISO(key));
+$('#e-val-wrap').classList.toggle('hidden',
     tr.kind === 'binary');
-  const pr = $('#e-presets');
-  if (pr && tr.presets) {
+const pr = $('#e-presets');
+if (pr && tr.presets) {
     pr.innerHTML = tr.presets.map(v =>
-      `<button type="button" class="e-pre" data-v="${v}">` +
-      `${fmtH(v)}</button>`
+`<button type="button" class="e-pre" data-v="${v}">` +
+`${fmtH(v)}</button>`
     ).join('');
   } else if (pr) {
     pr.innerHTML = '';
   }
-  if (has) {
-    $('#e-cats').innerHTML = tr.cats.map(([id, l]) =>
-      chipHTML('data-c', id, l[lang], id === entryCat,
+if (has) {
+$('#e-cats').innerHTML = tr.cats.map(([id, l]) =>
+chipHTML('data-c', id, l[lang], id === entryCat,
         cur === 'gym' ? sessionColor(id) : null)
     ).join('');
   } else if (cur === 'gym') {
-    $('#e-cats').innerHTML =
-      `<span class="cfg-hint">${escHTML(t('sessNone'))}</span>`;
+$('#e-cats').innerHTML =
+`<span class="cfg-hint">${escHTML(t('sessNone'))}</span>`;
   } else {
-    $('#e-cats').innerHTML = '';
+$('#e-cats').innerHTML = '';
   }
-  $('#e-del').classList.toggle('hidden', !ex);
-  if (tr.kind !== 'binary') paintVal();
-  $('#entry-dlg').showModal();
+$('#e-del').classList.toggle('hidden', !ex);
+if (tr.kind !== 'binary') paintVal();
+$('#entry-dlg').showModal();
 }
 $('#fab').onclick = () => {
   page = defaultPage();
-  renderTracker();
-  openEntry(iso(today0()));
+renderTracker();
+openEntry(iso(today0()));
 };
 $('#e-val-wrap').onclick = e => {
-  const p = e.target.closest('[data-v]');
-  if (p) {
+const p = e.target.closest('[data-v]');
+if (p) {
     entryVal = +p.dataset.v;
-    paintVal();
-    return;
+paintVal();
+return;
   }
-  const b = e.target.closest('[data-d]');
-  if (!b) return;
-  const tr = TRACKERS[cur];
-  const v = entryVal + Number(b.dataset.d) * tr.step;
+const b = e.target.closest('[data-d]');
+if (!b) return;
+const tr = TRACKERS[cur];
+const v = entryVal + Number(b.dataset.d) * tr.step;
   entryVal = Math.min(tr.max, Math.max(0, v));
-  paintVal();
+paintVal();
 };
 $('#e-cats').onclick = e => {
-  const b = e.target.closest('[data-c]');
-  if (!b) return;
+const b = e.target.closest('[data-c]');
+if (!b) return;
   entryCat = b.dataset.c;
-  $$('#e-cats .chip').forEach(x => {
+$$('#e-cats .chip').forEach(x => {
     x.classList.toggle('on', x === b);
   });
 };
 $('#e-save').onclick = () => {
   data[cur][editDate] = { value: entryVal, cat: entryCat };
-  saveData();
+saveData();
   pulseKey = editDate;
-  $('#entry-dlg').close();
-  renderTracker();
+$('#entry-dlg').close();
+renderTracker();
 };
 $('#e-del').onclick = () => {
-  delete data[cur][editDate];
-  saveData();
-  $('#entry-dlg').close();
-  renderTracker();
+delete data[cur][editDate];
+saveData();
+$('#entry-dlg').close();
+renderTracker();
 };
 $('#e-cancel').onclick = () => $('#entry-dlg').close();
 $('#entry-dlg').addEventListener('click', e => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
+if (e.target === e.currentTarget) e.currentTarget.close();
 });
+
 
 /* ===== Fenêtres de réglage (séances, tableau perso) ===== */
 let dlg = null, cfgMode = '';
 let draft = [];
 let cu = null, cuNew = false, cuSure = false;
 
+
 const palHTML = sel => PAL.map(c =>
-  `<button type="button" class="pal-sw${c === sel ? ' on' : ''}" ` +
-  `data-col="${c}" style="--cc:${c}" aria-label="${c}"></button>`
+`<button type="button" class="pal-sw${c === sel ? ' on' : ''}" ` +
+`data-col="${c}" style="--cc:${c}" aria-label="${c}"></button>`
 ).join('');
 
+
 function getDlg() {
-  if (!dlg) {
+if (!dlg) {
     dlg = document.createElement('dialog');
     dlg.id = 'cfg-dlg';
     dlg.className = 'cfg-dlg';
@@ -958,234 +1026,246 @@ function getDlg() {
     dlg.addEventListener('click', onCfgClick);
     dlg.addEventListener('input', onCfgInput);
   }
-  return dlg;
+return dlg;
 }
+
 
 function actionsHTML(okLabel) {
-  return '<div class="dlg-actions">' +
-    '<button type="button" class="ghost" data-act="cancel">' +
-    `${escHTML(t('cancel'))}</button>` +
-    '<button type="button" class="primary" data-act="save">' +
-    `${escHTML(okLabel)}</button></div>`;
+return '<div class="dlg-actions">' +
+'<button type="button" class="ghost" data-act="cancel">' +
+`${escHTML(t('cancel'))}</button>` +
+'<button type="button" class="primary" data-act="save">' +
+`${escHTML(okLabel)}</button></div>`;
 }
+
 
 function onCfgClick(e) {
-  if (e.target === dlg) { dlg.close(); return; }
-  const sel = '[data-act],[data-col],[data-type],[data-g]';
-  const b = e.target.closest(sel);
-  if (!b) return;
-  if (b.dataset.act === 'cancel') { dlg.close(); return; }
-  if (cfgMode === 'sessions') sessClick(b);
-  else customClick(b);
+if (e.target === dlg) { dlg.close(); return; }
+const sel = '[data-act],[data-col],[data-type],[data-g]';
+const b = e.target.closest(sel);
+if (!b) return;
+if (b.dataset.act === 'cancel') { dlg.close(); return; }
+if (cfgMode === 'sessions') sessClick(b);
+else customClick(b);
 }
 
+
 function onCfgInput(e) {
-  const inp = e.target;
-  if (!inp.classList.contains('cfg-in')) return;
-  if (cfgMode === 'sessions') {
-    const row = inp.closest('.cfg-row');
-    if (row) draft[+row.dataset.i].name = inp.value;
+const inp = e.target;
+if (!inp.classList.contains('cfg-in')) return;
+if (cfgMode === 'sessions') {
+const row = inp.closest('.cfg-row');
+if (row) draft[+row.dataset.i].name = inp.value;
   } else {
     cu.name = inp.value;
   }
 }
 
+
 /* --- Séances de sport --- */
 function openSessions() {
-  const d = getDlg();
+const d = getDlg();
   cfgMode = 'sessions';
   draft = cfg.sessions.map(s => ({
-    id: s.id, name: s.name, color: s.color
+id: s.id, name: s.name, color: s.color
   }));
-  drawSessions();
+drawSessions();
   d.showModal();
 }
 
+
 function drawSessions() {
-  const rows = draft.map((s, i) =>
-    `<div class="cfg-row" data-i="${i}">` +
-    '<div class="cfg-line">' +
-    `<i class="cd big" style="--cc:${s.color}"></i>` +
-    '<input class="cfg-in" maxlength="24" ' +
-    `value="${escHTML(s.name)}" ` +
-    `placeholder="${escHTML(t('sessName'))}">` +
-    '<button type="button" class="cfg-x" data-act="del" ' +
-    `aria-label="${escHTML(t('del'))}">&times;</button></div>` +
-    `<div class="cfg-pal">${palHTML(s.color)}</div></div>`
+const rows = draft.map((s, i) =>
+`<div class="cfg-row" data-i="${i}">` +
+'<div class="cfg-line">' +
+`<i class="cd big" style="--cc:${s.color}"></i>` +
+'<input class="cfg-in" maxlength="24" ' +
+`value="${escHTML(s.name)}" ` +
+`placeholder="${escHTML(t('sessName'))}">` +
+'<button type="button" class="cfg-x" data-act="del" ' +
+`aria-label="${escHTML(t('del'))}">&times;</button></div>` +
+`<div class="cfg-pal">${palHTML(s.color)}</div></div>`
   ).join('');
-  $('#cfg-body').innerHTML =
-    `<div class="dlg-head">${escHTML(t('sessTitle'))}</div>` +
-    `<div class="cfg-list">${rows}</div>` +
-    '<button type="button" class="ghost cfg-add" ' +
-    `data-act="add">${escHTML(t('sessNew'))}</button>` +
-    `<p class="cfg-hint">${escHTML(t('sessHint'))}</p>` +
-    actionsHTML(t('save'));
+$('#cfg-body').innerHTML =
+`<div class="dlg-head">${escHTML(t('sessTitle'))}</div>` +
+`<div class="cfg-list">${rows}</div>` +
+'<button type="button" class="ghost cfg-add" ' +
+`data-act="add">${escHTML(t('sessNew'))}</button>` +
+`<p class="cfg-hint">${escHTML(t('sessHint'))}</p>` +
+actionsHTML(t('save'));
 }
 
+
 function sessClick(b) {
-  const row = b.closest('.cfg-row');
-  const i = row ? +row.dataset.i : -1;
-  const a = b.dataset.act;
-  if (b.dataset.col && row) {
+const row = b.closest('.cfg-row');
+const i = row ? +row.dataset.i : -1;
+const a = b.dataset.act;
+if (b.dataset.col && row) {
     draft[i].color = b.dataset.col;
-    $$('.pal-sw', row).forEach(x => {
+$$('.pal-sw', row).forEach(x => {
       x.classList.toggle('on', x === b);
     });
-    $('.cd', row).style.setProperty('--cc', b.dataset.col);
+$('.cd', row).style.setProperty('--cc', b.dataset.col);
   } else if (a === 'del' && row) {
     draft.splice(i, 1);
-    drawSessions();
+drawSessions();
   } else if (a === 'add') {
     draft.push({
-      id: 's' + Date.now().toString(36),
-      name: t('sessDefault'),
-      color: PAL[draft.length % PAL.length]
+id: 's' + Date.now().toString(36),
+name: t('sessDefault'),
+color: PAL[draft.length % PAL.length]
     });
-    drawSessions();
-    const ins = $$('.cfg-in', $('#cfg-body'));
-    const last = ins[ins.length - 1];
-    if (last) { last.focus(); last.select(); }
+drawSessions();
+const ins = $$('.cfg-in', $('#cfg-body'));
+const last = ins[ins.length - 1];
+if (last) { last.focus(); last.select(); }
   } else if (a === 'save') {
     cfg.sessions = draft.map(s => ({
-      id: s.id,
-      name: s.name.trim().slice(0, 24) || t('sessDefault'),
-      color: s.color
+id: s.id,
+name: s.name.trim().slice(0, 24) || t('sessDefault'),
+color: s.color
     }));
-    saveCfg();
-    syncTrackers();
-    if (filter !== 'all' &&
-        !cfg.sessions.some(s => s.id === filter)) {
+saveCfg();
+syncTrackers();
+if (filter !== 'all' &&
+!cfg.sessions.some(s => s.id === filter)) {
       filter = 'all';
     }
     dlg.close();
-    renderTracker();
+renderTracker();
   }
 }
+
 
 /* --- Tableau perso --- */
 function openCustom(isNew) {
-  const d = getDlg();
+const d = getDlg();
   cfgMode = 'custom';
   cuNew = isNew;
   cuSure = false;
-  const c = cfg.custom;
+const c = cfg.custom;
   cu = c
-    ? { name: c.name, type: c.type, goal: c.goal, color: c.color }
-    : { name: '', type: 'hours', goal: 2, color: PAL[5] };
-  drawCustom();
+? { name: c.name, type: c.type, goal: c.goal, color: c.color }
+: { name: '', type: 'hours', goal: 2, color: PAL[5] };
+drawCustom();
   d.showModal();
 }
 
+
 function drawCustom() {
-  const hours = cu.type === 'hours';
-  const seg = (id, lab) =>
-    `<button type="button" data-type="${id}" ` +
-    `class="${cu.type === id ? 'on' : ''}">` +
-    `${escHTML(lab)}</button>`;
-  const typeBlock = cuNew
-    ? '<div class="cfg-seg">' +
-      seg('hours', t('typeHours')) +
-      seg('binary', t('typeYes')) + '</div>'
-    : `<div class="cfg-fixed">` +
-      `${escHTML(t(hours ? 'typeHours' : 'typeYes'))}</div>`;
-  const opt = hours
-    ? `<label class="cfg-lab">${escHTML(t('trkGoal'))}</label>` +
-      '<div class="cfg-goal">' +
-      '<button type="button" class="step" data-g="-1">−</button>' +
-      `<b id="cg-v">${fmtH(cu.goal)}</b>` +
-      '<button type="button" class="step" data-g="1">+</button>' +
-      '</div>'
-    : `<label class="cfg-lab">${escHTML(t('trkColor'))}</label>` +
-      `<div class="cfg-pal">${palHTML(cu.color)}</div>`;
-  const del = cuNew ? '' :
-    '<button type="button" class="ghost danger cfg-del" ' +
-    `data-act="cdel">${escHTML(t('trkDel'))}</button>`;
-  $('#cfg-body').innerHTML =
-    '<div class="dlg-head">' +
-    `${escHTML(t(cuNew ? 'trkTitleNew' : 'trkTitleEdit'))}</div>` +
-    `<label class="cfg-lab">${escHTML(t('trkName'))}</label>` +
-    '<input class="cfg-in cfg-name" maxlength="24" ' +
-    `value="${escHTML(cu.name)}" ` +
-    `placeholder="${escHTML(t('trkNamePh'))}">` +
-    `<label class="cfg-lab">${escHTML(t('trkType'))}</label>` +
+const hours = cu.type === 'hours';
+const seg = (id, lab) =>
+`<button type="button" data-type="${id}" ` +
+`class="${cu.type === id ? 'on' : ''}">` +
+`${escHTML(lab)}</button>`;
+const typeBlock = cuNew
+? '<div class="cfg-seg">' +
+seg('hours', t('typeHours')) +
+seg('binary', t('typeYes')) + '</div>'
+: `<div class="cfg-fixed">` +
+`${escHTML(t(hours ? 'typeHours' : 'typeYes'))}</div>`;
+const opt = hours
+? `<label class="cfg-lab">${escHTML(t('trkGoal'))}</label>` +
+'<div class="cfg-goal">' +
+'<button type="button" class="step" data-g="-1">−</button>' +
+`<b id="cg-v">${fmtH(cu.goal)}</b>` +
+'<button type="button" class="step" data-g="1">+</button>' +
+'</div>'
+: `<label class="cfg-lab">${escHTML(t('trkColor'))}</label>` +
+`<div class="cfg-pal">${palHTML(cu.color)}</div>`;
+const del = cuNew ? '' :
+'<button type="button" class="ghost danger cfg-del" ' +
+`data-act="cdel">${escHTML(t('trkDel'))}</button>`;
+$('#cfg-body').innerHTML =
+'<div class="dlg-head">' +
+`${escHTML(t(cuNew ? 'trkTitleNew' : 'trkTitleEdit'))}</div>` +
+`<label class="cfg-lab">${escHTML(t('trkName'))}</label>` +
+'<input class="cfg-in cfg-name" maxlength="24" ' +
+`value="${escHTML(cu.name)}" ` +
+`placeholder="${escHTML(t('trkNamePh'))}">` +
+`<label class="cfg-lab">${escHTML(t('trkType'))}</label>` +
     typeBlock + opt +
-    `<p class="cfg-hint">` +
-    `${escHTML(t(hours ? 'hintHours' : 'hintYes'))}</p>` +
+`<p class="cfg-hint">` +
+`${escHTML(t(hours ? 'hintHours' : 'hintYes'))}</p>` +
     del + actionsHTML(t(cuNew ? 'create' : 'save'));
 }
 
+
 function customClick(b) {
-  const a = b.dataset.act;
-  if (b.dataset.type) {
+const a = b.dataset.act;
+if (b.dataset.type) {
     cu.type = b.dataset.type;
-    drawCustom();
+drawCustom();
   } else if (b.dataset.g) {
-    const g = cu.goal + Number(b.dataset.g) * 0.5;
+const g = cu.goal + Number(b.dataset.g) * 0.5;
     cu.goal = Math.min(16, Math.max(0.5, g));
-    $('#cg-v').textContent = fmtH(cu.goal);
+$('#cg-v').textContent = fmtH(cu.goal);
   } else if (b.dataset.col) {
     cu.color = b.dataset.col;
-    $$('.pal-sw', $('#cfg-body')).forEach(x => {
+$$('.pal-sw', $('#cfg-body')).forEach(x => {
       x.classList.toggle('on', x === b);
     });
   } else if (a === 'cdel') {
-    if (!cuSure) {
+if (!cuSure) {
       cuSure = true;
       b.textContent = t('trkSure');
       b.classList.add('sure');
-      return;
+return;
     }
     cfg.custom = null;
-    delete data.custom;
-    saveData();
-    saveCfg();
-    syncTrackers();
+delete data.custom;
+saveData();
+saveCfg();
+syncTrackers();
     dlg.close();
-    renderCustomNav();
-    setView('sleep');
+renderCustomNav();
+setView('sleep');
   } else if (a === 'save') {
     cfg.custom = {
-      name: cu.name.trim().slice(0, 24) || t('trkDefault'),
-      type: cu.type, goal: cu.goal, color: cu.color
+name: cu.name.trim().slice(0, 24) || t('trkDefault'),
+type: cu.type, goal: cu.goal, color: cu.color
     };
-    if (cuNew) data.custom = {};
-    saveData();
-    saveCfg();
-    syncTrackers();
+if (cuNew) data.custom = {};
+saveData();
+saveCfg();
+syncTrackers();
     dlg.close();
-    renderCustomNav();
-    setView('custom');
+renderCustomNav();
+setView('custom');
   }
 }
 
+
 /* ===== Effet de vague au clic ===== */
 const RIPPLE =
-  '.primary, .ghost, .nav-item, .nav-add, .chip, .fab, .step, ' +
-  '#tabbar button, .pomo-go, .pomo-tabs button, #period button, ' +
-  '.cfg-seg button';
+'.primary, .ghost, .nav-item, .nav-add, .chip, .fab, .step, ' +
+'#tabbar button, .pomo-go, .pomo-tabs button, #period button, ' +
+'.cfg-seg button';
 document.addEventListener('pointerdown', e => {
-  const b = e.target.closest(RIPPLE);
-  if (!b || b.disabled) return;
-  const r = b.getBoundingClientRect();
-  const d = Math.max(r.width, r.height) * 2;
-  const s = document.createElement('span');
+const b = e.target.closest(RIPPLE);
+if (!b || b.disabled) return;
+const r = b.getBoundingClientRect();
+const d = Math.max(r.width, r.height) * 2;
+const s = document.createElement('span');
   s.className = 'rip';
   s.style.cssText =
-    `width:${d}px;height:${d}px;` +
-    `left:${e.clientX - r.left - d / 2}px;` +
-    `top:${e.clientY - r.top - d / 2}px`;
+`width:${d}px;height:${d}px;` +
+`left:${e.clientX - r.left - d / 2}px;` +
+`top:${e.clientY - r.top - d / 2}px`;
   b.appendChild(s);
-  setTimeout(() => s.remove(), 650);
+setTimeout(() => s.remove(), 650);
 });
+
 
 /* ===== Langue + fonctions console ===== */
 $$('#lang-screen [data-lang]').forEach(b => {
   b.onclick = () => {
     lang = b.dataset.lang;
     localStorage.setItem('justdo-lang', lang);
-    startApp();
+startApp();
   };
 });
+
 
 window.resetAll = function () {
   Object.keys(localStorage)
@@ -1194,46 +1274,47 @@ window.resetAll = function () {
   location.reload();
 };
 window.demo = function (n = 120) {
-  const tr = TRACKERS[cur], s = addDays(today0(), -n), rec = {};
+const tr = TRACKERS[cur], s = addDays(today0(), -n), rec = {};
   localStorage.setItem('justdo-start', iso(s));
   start = s;
-  const top = tr.goal ? tr.goal * 1.4 : 4;
-  for (let i = 0; i <= n; i++) {
-    if (Math.random() < 0.2) continue;
-    const key = iso(addDays(s, i));
-    let value;
-    if (tr.kind === 'binary') {
-      if (Math.random() < 0.5) continue;
-      value = 1;
+const top = tr.goal ? tr.goal * 1.4 : 4;
+for (let i = 0; i <= n; i++) {
+if (Math.random() < 0.2) continue;
+const key = iso(addDays(s, i));
+let value;
+if (tr.kind === 'binary') {
+if (Math.random() < 0.5) continue;
+value = 1;
     } else if (cur === 'sleep') {
-      value = Math.round((4.5 + Math.random() * 5.5) * 2) / 2;
+value = Math.round((4.5 + Math.random() * 5.5) * 2) / 2;
     } else {
-      value = Math.round(Math.random() * top * 4) / 4;
+value = Math.round(Math.random() * top * 4) / 4;
     }
-    const cat = tr.cats && tr.cats.length
-      ? tr.cats[Math.floor(Math.random() * tr.cats.length)][0]
-      : null;
-    rec[key] = { value, cat };
+const cat = tr.cats && tr.cats.length
+? tr.cats[Math.floor(Math.random() * tr.cats.length)][0]
+: null;
+rec[key] = { value, cat };
   }
-  data[cur] = rec;
-  saveData();
-  page = defaultPage();
-  animHeat = true;
-  renderTracker();
+data[cur] = rec;
+saveData();
+page = defaultPage();
+animHeat = true;
+renderTracker();
 };
 window.setDay = function (n = 5) {
-  store.set('justdo-visits',
+store.set('justdo-visits',
     { count: n, last: iso(addDays(today0(), -1)) });
-  location.reload();
+location.reload();
 };
+
 
 /* ===== Lancement ===== */
 function boot() {
-  if (lang) startApp();
-  else $('#lang-screen').classList.remove('hidden');
+if (lang) startApp();
+else $('#lang-screen').classList.remove('hidden');
 }
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', boot);
+document.addEventListener('DOMContentLoaded', boot);
 } else {
-  boot();
+boot();
 }

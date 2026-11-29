@@ -4,16 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport"
 content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#010103">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style"
+content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Just do">
 <title>Just do</title>
 <link rel="icon" href="logo-square.png">
-<link rel="stylesheet" href="style.css?v=1.0.0">
-<link rel="stylesheet" href="methodes.css?v=1.0.0">
-<link rel="stylesheet" href="rangs.css?v=1.0.0">
-<link rel="stylesheet" href="compte.css?v=1.0.0">
-<link rel="stylesheet" href="planning.css?v=1.0.0">
+<link rel="apple-touch-icon" href="logo-square.png">
+<link rel="manifest" href="manifest.json?v=1.0.1">
+<link rel="stylesheet" href="style.css?v=1.0.1">
+<link rel="stylesheet" href="methodes.css?v=1.0.1">
+<link rel="stylesheet" href="rangs.css?v=1.0.1">
+<link rel="stylesheet" href="compte.css?v=1.0.1">
+<link rel="stylesheet" href="planning.css?v=1.0.1">
 </head>
 <body>
+
 
 
 
@@ -34,8 +42,10 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
 
 
 
+
 <div id="app" class="hidden">
 <div id="scrim"></div>
+
 
 
 
@@ -46,6 +56,7 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
 <div class="logo logo-md"></div>
 <div class="brand-name">Just do</div>
 </div>
+
 
 
 
@@ -70,6 +81,7 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
 
 
 
+
 <div class="grp" data-g="work">
 <button class="grp-head" data-grp="work">
 <span data-t="work"></span>
@@ -80,6 +92,8 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
 data-view="pomo"></button>
 <button class="nav-item" id="nav-meth"
 data-view="meth"></button>
+<button class="nav-item" id="nav-plan"
+data-view="plan"></button>
 </div></div>
 </div>
 </nav>
@@ -88,8 +102,10 @@ data-view="meth"></button>
 
 
 
-<div class="ver">v1.0.0</div>
+
+<div class="ver">v1.0.1</div>
 </aside>
+
 
 
 
@@ -102,6 +118,7 @@ aria-label="Menu">Menu</button>
 <h2 id="page-title"></h2>
 <span id="day-badge" class="badge"></span>
 </header>
+
 
 
 
@@ -127,15 +144,19 @@ aria-label="Menu">Menu</button>
 
 
 
+
 <section id="pomo-view" class="hidden"></section>
 <section id="meth-view" class="hidden"></section>
+<section id="plan-view" class="hidden"></section>
 </main>
 
 
 
 
 
+
 <button id="fab" class="fab primary" data-t="fab"></button>
+
 
 
 
@@ -177,6 +198,7 @@ aria-label="Menu">Menu</button>
 
 
 
+
 <dialog id="entry-dlg">
 <div class="dlg-in">
 <div class="dlg-head">
@@ -205,6 +227,7 @@ data-t="save"></button>
 
 
 
+
 <div id="tip"></div>
 </div>
 
@@ -212,11 +235,20 @@ data-t="save"></button>
 
 
 
-<script src="app.js?v=1.0.0"></script>
-<script src="pomodoro.js?v=1.0.0"></script>
-<script src="methodes.js?v=1.0.0"></script>
-<script src="rangs.js?v=1.0.0"></script>
-<script src="compte.js?v=1.0.0"></script>
-<script src="planning.js?v=1.0.0"></script>
+
+<script src="app.js?v=1.0.1"></script>
+<script src="pomodoro.js?v=1.0.1"></script>
+<script src="methodes.js?v=1.0.1"></script>
+<script src="rangs.js?v=1.0.1"></script>
+<script src="compte.js?v=1.0.1"></script>
+<script src="planning.js?v=1.0.1"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js?v=1.0.1')
+      .catch(() => {});
+  });
+}
+</script>
 </body>
 </html>
