@@ -1,651 +1,792 @@
-/* Just do v0.7.0 - rangs.js : points, rangs, bonhommes */
+/* ==========================================================================
+   Just do - Ranks, Points & Stickman Art (v0.7.0 Obsidian Stickman Edition)
+   ========================================================================== */
 (function () {
-'use strict';
+  "use strict";
 
-const R_MAX = 'justdo-rank-max';
-const R_LOG = 'justdo-pomo-log';
-const R_WARN = 'justdo-rank-warn';
-const L = () => (lang === 'en' ? 'en' : 'fr');
-const fmt = n => Math.round(n).toLocaleString(locale());
+  var K_PTS = "justdo-points";
+  var K_MAX = "justdo-rank-max";
+  var K_WARN = "justdo-honesty-warn-ts";
+  var K_POMO = "justdo-pomo-stats";
+  var K_POMO2 = "justdo-pomo-v2";
 
+  var RANKS = [
+    {
+      id: 0,
+      min: 0,
+      color: "#8c8c96",
+      fr: "Sans vie",
+      en: "Lifeless",
+      dFr: "« Tu ne vis pas, t'existes seulement. »",
+      dEn: "“You don't live, you merely exist.”"
+    },
+    {
+      id: 1,
+      min: 100,
+      color: "#7d8aa6",
+      fr: "Procrastination",
+      en: "Procrastination",
+      dFr: "« Dans 5 min je le ferai. »",
+      dEn: "“I'll do it in 5 minutes.”"
+    },
+    {
+      id: 2,
+      min: 400,
+      color: "#f2c14e",
+      fr: "Motivation",
+      en: "Motivation",
+      dFr: "« J'ai eu ma dose, je refais dans 2 semaines. »",
+      dEn: "“I got my fix, I'll do it again in 2 weeks.”"
+    },
+    {
+      id: 3,
+      min: 1200,
+      color: "#ff5a5f",
+      fr: "Rage",
+      en: "Rage",
+      dFr: "« Je donne TOUT, le reste on verra plus tard. »",
+      dEn: "“I give EVERYTHING, the rest can wait.”"
+    },
+    {
+      id: 4,
+      min: 3000,
+      color: "#4cc3e8",
+      fr: "Confiance",
+      en: "Confidence",
+      dFr: "« La chose la plus rassurante au monde est le fruit " +
+           "de ses efforts. »",
+      dEn: "“The most reassuring thing in the world is the fruit " +
+           "of your own efforts.”"
+    },
+    {
+      id: 5,
+      min: 6500,
+      color: "#4fd1a1",
+      fr: "Discipline",
+      en: "Discipline",
+      dFr: "« J'ai planifié, je fais, point. »",
+      dEn: "“I planned it, I do it, period.”"
+    },
+    {
+      id: 6,
+      min: 12000,
+      color: "#b07cff",
+      fr: "Signes d'obsession",
+      en: "Signs of obsession",
+      dFr: "« Je la veux, j'ai envie, j'ai besoin, je dois, JE VAIS... »",
+      dEn: "“I want it, I crave it, I need it, I must, I WILL...”"
+    },
+    {
+      id: 7,
+      min: 25000,
+      color: "#ffd479",
+      fr: "Obsession",
+      en: "Obsession",
+      dFr: "<s>« Il faut imaginer Sisyphe heureux » — Albert Camus</s> " +
+           "<b>Sisyphe EST heureux !</b>",
+      dEn: "<s>“One must imagine Sisyphus happy” — Albert Camus</s> " +
+           "<b>Sisyphus IS happy!</b>"
+    }
+  ];
 
-/* ===== Rangs (seuils en points : a ajuster ici) ===== */
-const RANKS = [
-  { th: 0, c: '#8c8c96',
-    n: { fr: 'Sans vie', en: 'Lifeless' },
-    s: { fr: 'Allongé à côté du canapé. Même ses « z » ont ' +
-         'du mal à décoller.',
-         en: 'Lying next to the couch. Even his "z"s can ' +
-         'barely take off.' } },
-  { th: 100, c: '#7d8aa6',
-    n: { fr: 'Procrastination', en: 'Procrastination' },
-    s: { fr: 'Les livres sont fermés, le téléphone est ' +
-         'ouvert. « Encore 5 minutes. »',
-         en: 'Books closed, phone open. "Just 5 more ' +
-         'minutes."' } },
-  { th: 400, c: '#f2c14e',
-    n: { fr: 'Motivation', en: 'Motivation' },
-    s: { fr: 'Un déclic. Il se lève d\'un bond et ouvre ' +
-         'enfin son cahier.',
-         en: 'A spark. He jumps up and finally opens his ' +
-         'notebook.' } },
-  { th: 1200, c: '#ff5a5f',
-    n: { fr: 'Rage', en: 'Rage' },
-    s: { fr: 'Il transforme sa frustration en énergie. Le ' +
-         'sac de frappe en fait les frais.',
-         en: 'He turns frustration into energy. The ' +
-         'punching bag pays for it.' } },
-  { th: 3000, c: '#4cc3e8',
-    n: { fr: 'Confiance', en: 'Confidence' },
-    s: { fr: 'Il sait ce qu\'il vaut. Bras croisés, ' +
-         'regard droit, cape au vent.',
-         en: 'He knows his worth. Arms crossed, eyes ' +
-         'forward, cape in the wind.' } },
-  { th: 6500, c: '#4fd1a1',
-    n: { fr: 'Discipline', en: 'Discipline' },
-    s: { fr: 'Même sans l\'envie, la case est cochée. ' +
-         'Chaque jour, sans discuter.',
-         en: 'Even without the urge, the box gets ticked. ' +
-         'Every day, no questions.' } },
-  { th: 12000, c: '#b07cff',
-    n: { fr: 'Signes d\'obsession',
-         en: 'Signs of obsession' },
-    s: { fr: 'Les post-it couvrent les murs, le café ' +
-         's\'empile. Il ne pense plus qu\'à ça.',
-         en: 'Sticky notes cover the walls, coffee cups ' +
-         'pile up. He thinks of nothing else.' } },
-  { th: 25000, c: '#ffd479',
-    n: { fr: 'Obsession', en: 'Obsession' },
-    s: { fr: 'Il pousse son rocher jusqu\'au sommet, et ' +
-         'il sourit. Clin d\'œil à Sisyphe.',
-         en: 'He pushes his boulder to the top, and ' +
-         'smiles. A nod to Sisyphus.' } }
-];
-const TH = RANKS.map(r => r.th);
-const rankIdx = p => {
-  let i = 0;
-  TH.forEach((v, j) => { if (p >= v) i = j; });
-  return i;
-};
-/* Un rang ne redescend jamais */
-const shown = p => Math.max(rankIdx(p), store.get(R_MAX, 0));
-
-
-/* ===== Textes ===== */
-const TX = {
-  fr: {
-    title: 'Rang', pts: 'pts', today: "Aujourd'hui",
-    week: '7 derniers jours', mult: 'Multiplicateur',
-    max: 'Rang maximum atteint',
-    toNext: (n, m) => `${n} pts avant ${m}`,
-    det: 'Détail des points', ladder: 'Les rangs',
-    how: 'Comment gagner des points',
-    empty: 'Pas encore de points. Enregistre une case ' +
-      'pour commencer.',
-    bonus: 'Bonus', up: 'Nouveau rang', go: 'Continuer',
-    ok: 'Compris', warnT: "Petit moment d'honnêteté",
-    warnB: "Tu viens de passer d'une activité presque nulle " +
-      'à une très grosse journée. Tricher sur ses points, ' +
-      "c'est se mentir à soi-même : ça ne t'apporte rien et " +
-      "ça n'a aucun intérêt. Mais si ce travail est bien " +
-      "réel, alors continue comme ça, c'est du sérieux.",
-    rules: [
-      'Sommeil : 10 pts en vert (7 – 9 h), 5 en jaune, 2 en rouge.',
-      'Sport : 15 pts par séance.',
-      'Productivité : 10 pts la 1re heure, 12 la 2e, 15 la 3e, ' +
-        '18 chaque heure suivante.',
-      'Pomodoro : 8 pts pour 25 min, 18 pts pour 50 min.',
-      'Tableau perso : comme la productivité (moitié moins) ' +
-        'ou 8 pts pour un oui/non.',
-      'Série : ×1,1 dès 3 jours, ×1,25 dès 7, ×1,5 dès 14, ' +
-        '×2 dès 30 (maximum).',
-      'Bonus : jour parfait +20. Séries de 7, 30 et 100 jours : ' +
-        '+50, +200, +500.',
-      'Un rang ne redescend jamais.'
-    ]
-  },
-  en: {
-    title: 'Rank', pts: 'pts', today: 'Today',
-    week: 'Last 7 days', mult: 'Multiplier',
-    max: 'Top rank reached',
-    toNext: (n, m) => `${n} pts to ${m}`,
-    det: 'Points breakdown', ladder: 'The ranks',
-    how: 'How to earn points',
-    empty: 'No points yet. Log a square to get started.',
-    bonus: 'Bonus', up: 'New rank', go: 'Continue',
-    ok: 'Got it', warnT: 'A moment of honesty',
-    warnB: 'You just went from almost no activity to a very ' +
-      'big day. Cheating on your points is lying to ' +
-      'yourself: it brings you nothing and it is pointless. ' +
-      'But if this work is real, then keep going, that is ' +
-      'serious.',
-    rules: [
-      'Sleep: 10 pts in green (7 – 9 h), 5 in yellow, 2 in red.',
-      'Workout: 15 pts per session.',
-      'Productivity: 10 pts for the 1st hour, 12 for the 2nd, ' +
-        '15 for the 3rd, 18 for each following hour.',
-      'Pomodoro: 8 pts for 25 min, 18 pts for 50 min.',
-      'Custom tracker: like productivity (half as much) ' +
-        'or 8 pts for yes / no.',
-      'Streak: ×1.1 from 3 days, ×1.25 from 7, ×1.5 from 14, ' +
-        '×2 from 30 (maximum).',
-      'Bonus: perfect day +20. 7, 30 and 100 day streaks: ' +
-        '+50, +200, +500.',
-      'A rank never goes back down.'
-    ]
-  }
-};
-
-
-/* ===== Calcul des points (recalcule depuis les donnees) ===== */
-const TRK = ['sleep', 'gym', 'prod', 'custom'];
-const MILES = [[7, 50], [30, 200], [100, 500]];
-const TIERS = [10, 12, 15, 18];
-
-const mult = r =>
-  (r >= 30 ? 2 : r >= 14 ? 1.5 : r >= 7 ? 1.25 :
-    r >= 3 ? 1.1 : 1);
-
-function hoursPts(h, k) {
-  let p = 0, left = h;
-  for (let i = 0; left > 1e-9; i++) {
-    const part = Math.min(1, left);
-    p += TIERS[Math.min(i, 3)] * part;
-    left -= part;
-  }
-  return p * k;
-}
-const pomoPts = m => (m >= 45 ? 18 * m / 50 : 8 * m / 25);
-
-function basePts(k, r) {
-  const tr = TRACKERS[k];
-  if (!tr || !r) return 0;
-  const v = Number(r.value) || 0;
-  if (k === 'sleep') {
-    const c = tr.rate(v);
-    return c === 'g' ? 10 : c === 'y' ? 5 : 2;
-  }
-  if (k === 'gym') return 15;
-  if (k === 'prod') return hoursPts(v, 1);
-  if (tr.kind === 'binary') return 8;
-  return hoursPts(v, 0.5);
-}
-
-function compute() {
-  const ev = [], run0 = {};
-  const add = (d, p, s) => {
-    const q = Math.round(p);
-    if (q > 0) ev.push({ d, p: q, s });
+  var TXT = {
+    fr: {
+      title: "Rangs & Progression",
+      current: "Rang atteint",
+      next: "Prochain palier",
+      maxed: "Rang suprême atteint",
+      pts: "Points totaux",
+      mult: "Multiplicateur série",
+      strk: "Série active",
+      days: "jours",
+      scale: "Échelle des 8 Rangs",
+      unlocked: "Débloqué",
+      locked: "Verrouillé",
+      active: "Actuel",
+      howTitle: "Barème & Règles d'Honneur",
+      how1: "Productivité : +40 pts par heure enregistrée (sans plafond).",
+      how2: "Pomodoro : +18 pts par session complétée (sans plafond).",
+      how3: "Sommeil sain (7h à 9h) : +35 pts (aucun bonus si tu dors moins).",
+      how4: "Musculation / Sport : +45 pts par séance validée.",
+      how5: "Série régulière : bonus progressif plafonné à x2 maximum.",
+      noDrop: "Un rang débloqué est acquis à vie : tu ne redescends jamais.",
+      warnTitle: "Vérification d'intégrité",
+      warnBody: "Cette saisie paraît inhabituellement élevée par rapport à " +
+        "ta moyenne récente. Les rangs n'ont de valeur que s'ils reflètent " +
+        "tes vrais efforts. Confirmer tout de même ?",
+      warnOk: "Je confirme l'exactitude"
+    },
+    en: {
+      title: "Ranks & Progression",
+      current: "Achieved Rank",
+      next: "Next tier",
+      maxed: "Supreme rank reached",
+      pts: "Total points",
+      mult: "Streak multiplier",
+      strk: "Active streak",
+      days: "days",
+      scale: "The 8 Ranks Ladder",
+      unlocked: "Unlocked",
+      locked: "Locked",
+      active: "Current",
+      howTitle: "Scoring & Honor Code",
+      how1: "Productivity: +40 pts per logged hour (no hour cap).",
+      how2: "Pomodoro: +18 pts per completed session (no cap).",
+      how3: "Healthy sleep (7h to 9h): +35 pts (never a bonus for less sleep).",
+      how4: "Workout / Gym: +45 pts per logged session.",
+      how5: "Consistency streak: progressive multiplier capped at x2 max.",
+      noDrop: "Once unlocked, a rank is yours forever: you never drop down.",
+      warnTitle: "Integrity Check",
+      warnBody: "This entry looks unusually high compared to your recent " +
+        "average. Ranks only matter if they reflect real effort. Confirm?",
+      warnOk: "I confirm it is accurate"
+    }
   };
-  TRK.forEach(k => {
-    const rec = data[k];
-    if (!rec || !TRACKERS[k]) return;
-    let run = 0, prev = null;
-    const done = {};
-    Object.keys(rec).sort().forEach(key => {
-      const b = basePts(k, rec[key]);
-      if (b <= 0) { run = 0; prev = null; return; }
-      const dt = parseISO(key);
-      run = prev && diffDays(dt, prev) === 1 ? run + 1 : 1;
-      prev = dt;
-      add(key, b * mult(run), k);
-      MILES.forEach(([n, p]) => {
-        if (run === n && !done[n]) {
-          done[n] = 1;
-          add(key, p, 'bonus');
+
+  function getLang() {
+    var l = localStorage.getItem("justdo-lang");
+    return l === "en" ? "en" : "fr";
+  }
+
+  function safeParse(k, fallback) {
+    try {
+      var raw = localStorage.getItem(k);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function fmtDate(d) {
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function readHabitMap(keys) {
+    for (var i = 0; i < keys.length; i++) {
+      var obj = safeParse(keys[i], null);
+      if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+        return obj;
+      }
+    }
+    var main = safeParse("justdo-data", null) ||
+               safeParse("justdo-state", null);
+    if (main && typeof main === "object") {
+      for (var j = 0; j < keys.length; j++) {
+        var sub = keys[j].replace("justdo-", "");
+        if (main[sub] && typeof main[sub] === "object") return main[sub];
+      }
+    }
+    return {};
+  }
+
+  function numVal(entry) {
+    if (typeof entry === "number") return entry;
+    if (typeof entry === "string") return parseFloat(entry) || 0;
+    if (entry && typeof entry === "object") {
+      return parseFloat(entry.val || entry.value || entry.hours || 0) || 0;
+    }
+    return 0;
+  }
+
+  function computeStats() {
+    var prod = readHabitMap(["justdo-prod", "justdo-productivity"]);
+    var sleep = readHabitMap(["justdo-sleep"]);
+    var gym = readHabitMap(["justdo-gym", "justdo-workout"]);
+    var pomo = safeParse(K_POMO, { sessions: 0, minutes: 0 });
+    var pomo2 = safeParse(K_POMO2, { doneCount: 0 });
+
+    var activeDays = {};
+    var prodPts = 0;
+    var sleepPts = 0;
+    var gymPts = 0;
+
+    Object.keys(prod).forEach(function (d) {
+      var h = numVal(prod[d]);
+      if (h > 0) {
+        prodPts += h * 40;
+        activeDays[d] = true;
+      }
+    });
+
+    Object.keys(sleep).forEach(function (d) {
+      var h = numVal(sleep[d]);
+      if (h >= 7 && h <= 9) {
+        sleepPts += 35;
+        activeDays[d] = true;
+      } else if ((h >= 6 && h < 7) || (h > 9 && h <= 10)) {
+        sleepPts += 15;
+        activeDays[d] = true;
+      }
+    });
+
+    Object.keys(gym).forEach(function (d) {
+      var v = gym[d];
+      var ok = (typeof v === "string" && v !== "" && v !== "none") ||
+               (typeof v === "number" && v > 0) ||
+               (v && typeof v === "object" && (v.cat || v.type || v. value));
+      if (ok) {
+        gymPts += 45;
+        activeDays[d] = true;
+      }
+    });
+
+    var c1 = parseInt(pomo.sessions || pomo.count || 0, 10) || 0;
+    var c2 = parseInt(pomo2.doneCount || 0, 10) || 0;
+    var pomoCount = Math.max(c1, c2);
+    if (pomo.history && typeof pomo.history === "object") {
+      var sum = 0;
+      Object.keys(pomo.history).forEach(function (d) {
+        var c = parseInt(pomo.history[d], 10) || 0;
+        if (c > 0) {
+          sum += c;
+          activeDays[d] = true;
         }
       });
-    });
-    run0[k] = prev && diffDays(today0(), prev) <= 1 ? run : 0;
-  });
-  const sl = data.sleep || {}, gy = data.gym || {};
-  const pr = data.prod || {};
-  Object.keys(sl).forEach(d => {
-    if (TRACKERS.sleep.rate(sl[d].value) === 'g' && gy[d] &&
-        pr[d] && TRACKERS.prod.rate(pr[d].value) === 'g') {
-      add(d, 20, 'bonus');
+      if (sum > pomoCount) pomoCount = sum;
     }
-  });
-  const log = store.get(R_LOG, {});
-  Object.keys(log).forEach(d => {
-    if (!Array.isArray(log[d])) return;
-    log[d].forEach(m => {
-      if (m > 0) add(d, pomoPts(m), 'pomo');
+    var pomoPts = pomoCount * 18;
+
+    var streak = 0;
+    var cur = new Date();
+    for (var i = 0; i < 365; i++) {
+      var ds = fmtDate(cur);
+      if (activeDays[ds]) {
+        streak++;
+      } else if (i > 0) {
+        break;
+      }
+      cur.setDate(cur.getDate() - 1);
+    }
+
+    var mult = Math.min(2, +(1 + streak * 0.05).toFixed(2));
+    var base = prodPts + sleepPts + gymPts + pomoPts;
+    var total = Math.round(base * mult);
+
+    localStorage.setItem(K_PTS, String(total));
+
+    var calcId = 0;
+    for (var r = 0; r < RANKS.length; r++) {
+      if (total >= RANKS[r].min) calcId = RANKS[r].id;
+    }
+    var savedMax = parseInt(localStorage.getItem(K_MAX) || "0", 10) || 0;
+    var finalId = Math.max(calcId, savedMax);
+    if (finalId > savedMax) {
+      localStorage.setItem(K_MAX, String(finalId));
+    }
+
+    return {
+      points: total,
+      streak: streak,
+      mult: mult,
+      rankId: finalId,
+      rank: RANKS[finalId]
+    };
+  }
+
+  function art(id, c) {
+    var head =
+      '<svg class="rk-svg rk-s' + id + '" viewBox="0 0 140 140" ' +
+      'style="--c:' + c + '" aria-hidden="true">' +
+      '<defs>' +
+      '<radialGradient id="rg' + id + '" cx="50%" cy="50%" r="55%">' +
+      '<stop offset="0%" stop-color="' + c + '" stop-opacity="0.28"/>' +
+      '<stop offset="65%" stop-color="' + c + '" stop-opacity="0.05"/>' +
+      '<stop offset="100%" stop-color="' + c + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '</defs>' +
+      '<circle cx="70" cy="70" r="62" fill="url(#rg' + id + ')"/>' +
+      '<circle class="rk-orbit" cx="70" cy="70" r="56" stroke="' + c + '" ' +
+      'stroke-opacity="0.2" stroke-dasharray="3 7"/>';
+
+    var body = "";
+
+    if (id === 0) {
+      /* 0 - Sans vie : Enchaîné au canapé + manette de jeu + écran TV */
+      body =
+        '<path d="M22 68 V106 H82 V92 H34 V68 Z" fill="#07070c" ' +
+        'stroke="' + c + '" stroke-width="2.2" stroke-linejoin="round"/>' +
+        '<rect class="s0-tv" x="104" y="48" width="12" height="34" rx="2" ' +
+        'fill="#07070c" stroke="' + c + '" stroke-width="2"/>' +
+        '<polygon class="s0-beam" points="104,52 64,40 64,90 104,78" ' +
+        'fill="' + c + '" opacity="0.18"/>' +
+        '<g class="s0-chain" stroke="' + c + '" stroke-width="2.2" ' +
+        'fill="none">' +
+        '<ellipse cx="36" cy="96" rx="4" ry="2.5"/>' +
+        '<ellipse cx="43" cy="100" rx="4" ry="2.5"/>' +
+        '<ellipse cx="50" cy="104" rx="4" ry="2.5"/>' +
+        '<circle cx="58" cy="108" r="6" fill="#07070c"/>' +
+        '</g>' +
+        '<g class="s0-stick" stroke="' + c + '" stroke-width="3" ' +
+        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<circle cx="44" cy="56" r="8" fill="#07070c"/>' +
+        '<path d="M46 64 C48 78 54 86 64 88"/>' +
+        '<path d="M64 88 L78 86 L84 106"/>' +
+        '<path d="M50 74 L66 72 L74 66"/>' +
+        '</g>' +
+        '<rect class="s0-pad" x="71" y="61" width="11" height="7" rx="3" ' +
+        'fill="' + c + '"/>';
+    } else if (id === 1) {
+      /* 1 - Procrastination : Au lit + bulle rêve de travail + horloge */
+      body =
+        '<path d="M20 92 V112 M120 98 V112 M20 104 H120" stroke="' + c + '" ' +
+        'stroke-width="2.6" stroke-linecap="round"/>' +
+        '<rect x="24" y="96" width="18" height="7" rx="3.5" ' +
+        'fill="#07070c" stroke="' + c + '" stroke-width="1.8"/>' +
+        '<g class="s1-stick" stroke="' + c + '" stroke-width="3" ' +
+        'stroke-linecap="round" fill="none">' +
+        '<circle cx="35" cy="88" r="7.5" fill="#07070c"/>' +
+        '<line x1="43" y1="92" x2="82" y2="94"/>' +
+        '<path d="M56 93 L64 84 L74 93"/>' +
+        '<path d="M82 94 L106 90 L114 96"/>' +
+        '</g>' +
+        '<g class="s1-dream">' +
+        '<circle cx="42" cy="70" r="2.2" fill="' + c + '"/>' +
+        '<circle cx="48" cy="58" r="3.5" fill="' + c + '"/>' +
+        '<ellipse cx="66" cy="36" rx="22" ry="15" fill="#07070c" ' +
+        'stroke="' + c + '" stroke-width="2"/>' +
+        '<path d="M56 40 H76 M60 32 H72 M63 26 L67 30 L74 23" ' +
+        'stroke="' + c + '" stroke-width="2" stroke-linecap="round" ' +
+        'fill="none"/>' +
+        '</g>' +
+        '<g class="s1-clock" transform="translate(106 44)">' +
+        '<circle cx="0" cy="0" r="14" fill="#07070c" stroke="' + c + '" ' +
+        'stroke-width="2"/>' +
+        '<line class="s1-h1" x1="0" y1="0" x2="0" y2="-9" ' +
+        'stroke="' + c + '" stroke-width="2" stroke-linecap="round"/>' +
+        '<line class="s1-h2" x1="0" y1="0" x2="7" y2="0" ' +
+        'stroke="' + c + '" stroke-width="1.8" stroke-linecap="round"/>' +
+        '</g>';
+    } else if (id === 2) {
+      /* 2 - Motivation : Phase 1 Sprint avec aura -> Phase 2 Épuisé */
+      body =
+        '<g class="s2-run">' +
+        '<path class="s2-aura" d="M36 98 C28 70 46 30 78 26 ' +
+        'C104 30 114 66 98 98" fill="none" stroke="' + c + '" ' +
+        'stroke-width="2" stroke-dasharray="6 4"/>' +
+        '<line class="s2-spd" x1="18" y1="52" x2="42" y2="52" ' +
+        'stroke="' + c + '" stroke-width="2" stroke-linecap="round"/>' +
+        '<line class="s2-spd" x1="14" y1="74" x2="36" y2="74" ' +
+        'stroke="' + c + '" stroke-width="2" stroke-linecap="round"/>' +
+        '<g stroke="' + c + '" stroke-width="3.2" stroke-linecap="round" ' +
+        'stroke-linejoin="round" fill="none">' +
+        '<circle cx="84" cy="44" r="8" fill="#07070c"/>' +
+        '<line x1="80" y1="52" x2="64" y2="80"/>' +
+        '<path d="M74 62 L94 56 L102 46"/>' +
+        '<path d="M74 62 L54 60 L46 70"/>' +
+        '<path d="M64 80 L88 86 L96 106"/>' +
+        '<path d="M64 80 L44 96 L32 92"/>' +
+        '</g>' +
+        '</g>' +
+        '<g class="s2-tired">' +
+        '<g stroke="' + c + '" stroke-width="3.2" stroke-linecap="round" ' +
+        'stroke-linejoin="round" fill="none">' +
+        '<circle cx="78" cy="64" r="8" fill="#07070c"/>' +
+        '<path d="M72 68 C58 70 52 80 54 92"/>' +
+        '<path d="M64 76 L68 92"/>' +
+        '<path d="M54 92 L48 112"/>' +
+        '<path d="M54 92 L68 112"/>' +
+        '</g>' +
+        '<circle class="s2-drop" cx="90" cy="56" r="2" fill="' + c + '"/>' +
+        '<circle class="s2-drop" cx="94" cy="66" r="1.6" fill="' + c + '"/>' +
+        '</g>';
+    } else if (id === 3) {
+      /* 3 - Rage : Phase 1 Frappe sac de boxe -> Phase 2 Étudie vite */
+      body =
+        '<g class="s3-box">' +
+        '<line x1="98" y1="16" x2="98" y2="34" stroke="' + c + '" ' +
+        'stroke-width="2"/>' +
+        '<rect class="s3-bag" x="86" y="34" width="24" height="54" rx="10" ' +
+        'fill="#07070c" stroke="' + c + '" stroke-width="2.6"/>' +
+        '<path class="s3-hit" d="M78 52 L84 46 M76 60 L83 60 M78 68 L84 74" ' +
+        'stroke="' + c + '" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<g class="s3-fighter" stroke="' + c + '" stroke-width="3.2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<circle cx="46" cy="48" r="8" fill="#07070c"/>' +
+        '<line x1="48" y1="56" x2="44" y2="86"/>' +
+        '<line x1="47" y1="62" x2="82" y2="58"/>' +
+        '<path d="M47 64 L62 72 L70 64"/>' +
+        '<path d="M44 86 L30 112"/>' +
+        '<path d="M44 86 L62 112"/>' +
+        '</g>' +
+        '</g>' +
+        '<g class="s3-study">' +
+        '<line x1="28" y1="92" x2="112" y2="92" stroke="' + c + '" ' +
+        'stroke-width="2.8" stroke-linecap="round"/>' +
+        '<line x1="38" y1="92" x2="38" y2="114" stroke="' + c + '" ' +
+        'stroke-width="2.4"/>' +
+        '<line x1="102" y1="92" x2="102" y2="114" stroke="' + c + '" ' +
+        'stroke-width="2.4"/>' +
+        '<g stroke="' + c + '" stroke-width="3.2" stroke-linecap="round" ' +
+        'stroke-linejoin="round" fill="none">' +
+        '<circle cx="56" cy="54" r="8" fill="#07070c"/>' +
+        '<path d="M54 62 L46 88"/>' +
+        '<path class="s3-arm" d="M52 70 L74 86 L88 82"/>' +
+        '<path d="M46 88 L64 98 L64 114"/>' +
+        '</g>' +
+        '<line class="s3-pen" x1="88" y1="82" x2="95" y2="72" ' +
+        'stroke="' + c + '" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<polyline class="s3-bolt" points="70,28 62,44 72,46 64,60" ' +
+        'fill="none" stroke="' + c + '" stroke-width="2"/>' +
+        '</g>';
+    } else if (id === 4) {
+      /* 4 - Confiance : Orateur sur podium devant un public */
+      body =
+        '<path class="s4-wave w1" d="M46 36 A28 28 0 0 1 94 36" ' +
+        'fill="none" stroke="' + c + '" stroke-width="1.8" ' +
+        'stroke-linecap="round"/>' +
+        '<path class="s4-wave w2" d="M36 28 A40 40 0 0 1 104 28" ' +
+        'fill="none" stroke="' + c + '" stroke-width="1.4" ' +
+        'stroke-linecap="round"/>' +
+        '<g class="s4-stick" stroke="' + c + '" stroke-width="3" ' +
+        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<circle cx="70" cy="42" r="8" fill="#07070c"/>' +
+        '<line x1="70" y1="50" x2="70" y2="72"/>' +
+        '<path class="s4-arm" d="M70 58 L90 46 L98 36"/>' +
+        '<path d="M70 58 L54 68"/>' +
+        '</g>' +
+        '<polygon points="52,72 88,72 82,98 58,98" fill="#07070c" ' +
+        'stroke="' + c + '" stroke-width="2.2" stroke-linejoin="round"/>' +
+        '<g class="s4-crowd" fill="#07070c" stroke="' + c + '" ' +
+        'stroke-width="2">' +
+        '<circle cx="32" cy="108" r="6"/>' +
+        '<path d="M22 122 C22 114 42 114 42 122"/>' +
+        '<circle cx="56" cy="110" r="6"/>' +
+        '<path d="M46 124 C46 116 66 116 66 124"/>' +
+        '<circle cx="84" cy="110" r="6"/>' +
+        '<path d="M74 124 C74 116 94 116 94 124"/>' +
+        '<circle cx="108" cy="108" r="6"/>' +
+        '<path d="M98 122 C98 114 118 114 118 122"/>' +
+        '</g>';
+    } else if (id === 5) {
+      /* 5 - Discipline : Soldat au garde-à-vous + aura froide glaciale */
+      body =
+        '<polygon class="s5-aura" ' +
+        'points="70,14 114,42 114,98 70,126 26,98 26,42" ' +
+        'fill="none" stroke="' + c + '" stroke-width="1.8" ' +
+        'stroke-dasharray="8 4"/>' +
+        '<polygon class="s5-ice" ' +
+        'points="70,22 104,70 70,118 36,70" ' +
+        'fill="#07070c" fill-opacity="0.75" stroke="' + c + '" ' +
+        'stroke-width="1.6"/>' +
+        '<g class="s5-soldier" stroke="' + c + '" stroke-width="3.2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<circle cx="70" cy="44" r="8.5" fill="#07070c"/>' +
+        '<path d="M60 39 L82 36 L78 32 L62 34 Z" fill="' + c + '"/>' +
+        '<line x1="70" y1="53" x2="70" y2="86"/>' +
+        '<line x1="58" y1="60" x2="82" y2="60"/>' +
+        '<path d="M58 60 L56 84"/>' +
+        '<path d="M82 60 L92 48 L80 42"/>' +
+        '<line x1="65" y1="86" x2="65" y2="114"/>' +
+        '<line x1="75" y1="86" x2="75" y2="114"/>' +
+        '</g>' +
+        '<circle class="s5-frost f1" cx="42" cy="52" r="2" fill="' + c + '"/>' +
+        '<circle class="s5-frost f2" cx="98" cy="84" r="2.2" ' +
+        'fill="' + c + '"/>' +
+        '<circle class="s5-frost f3" cx="46" cy="92" r="1.6" ' +
+        'fill="' + c + '"/>';
+    } else if (id === 6) {
+      /* 6 - Signes d'obsession : Court, tombe, tend la main vers l'étoile */
+      body =
+        '<line x1="18" y1="112" x2="122" y2="88" stroke="' + c + '" ' +
+        'stroke-width="2" stroke-opacity="0.4" stroke-linecap="round"/>' +
+        '<polygon class="s6-star" ' +
+        'points="106,20 109,28 117,30 109,33 106,41 103,33 95,30 103,28" ' +
+        'fill="' + c + '"/>' +
+        '<g class="s6-run" stroke="' + c + '" stroke-width="3.2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<circle cx="64" cy="54" r="7.5" fill="#07070c"/>' +
+        '<line x1="62" y1="62" x2="48" y2="86"/>' +
+        '<path d="M58 68 L82 52 L96 40"/>' +
+        '<path d="M56 72 L40 78"/>' +
+        '<path d="M48 86 L68 92 L74 104"/>' +
+        '<path d="M48 86 L30 102"/>' +
+        '</g>' +
+        '<g class="s6-fall" stroke="' + c + '" stroke-width="3.2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<circle cx="76" cy="78" r="7.5" fill="#07070c"/>' +
+        '<line x1="68" y1="82" x2="42" y2="96"/>' +
+        '<path d="M66 83 L88 64 L100 48"/>' +
+        '<path d="M58 88 L66 98"/>' +
+        '<path d="M42 96 L28 92"/>' +
+        '<path d="M42 96 L32 104"/>' +
+        '</g>';
+    } else {
+      /* 7 - Obsession : Sisyphe poussant son rocher solaire colossal */
+      body =
+        '<line x1="18" y1="116" x2="122" y2="62" stroke="' + c + '" ' +
+        'stroke-width="3" stroke-linecap="round"/>' +
+        '<circle class="s7-aura" cx="86" cy="46" r="27"/>' +
+        '<g class="s7-rock">' +
+        '<circle cx="86" cy="46" r="21" fill="#0b0905" ' +
+        'stroke="' + c + '" stroke-width="2.8"/>' +
+        '<path d="M74 36 L86 46 L98 38 M86 46 L82 60" ' +
+        'stroke="' + c + '" stroke-width="1.8" fill="none"/>' +
+        '</g>' +
+        '<g class="s7-body" stroke="' + c + '" stroke-width="3.4" ' +
+        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<circle cx="52" cy="66" r="7.5" fill="#07070c"/>' +
+        '<line x1="52" y1="74" x2="40" y2="94"/>' +
+        '<path d="M48 78 L66 64 L72 56"/>' +
+        '<path d="M46 82 L68 72 L76 62"/>' +
+        '<path d="M40 94 L56 90 L58 100"/>' +
+        '<path d="M40 94 L26 112"/>' +
+        '</g>' +
+        '<circle class="s7-sp p1" cx="64" cy="30" r="2"/>' +
+        '<circle class="s7-sp p2" cx="110" cy="28" r="2.3"/>' +
+        '<circle class="s7-sp p3" cx="98" cy="72" r="1.8"/>';
+    }
+
+    return head + body + "</svg>";
+  }
+
+  function renderRanksView() {
+    var sec = document.getElementById("ranks-view");
+    if (!sec) return;
+    var l = getLang();
+    var t = TXT[l];
+    var st = computeStats();
+    var rk = st.rank;
+    var next = RANKS[st.rankId + 1] || null;
+
+    var pct = 100;
+    var nextLabel = t.maxed;
+    if (next) {
+      var span = next.min - rk.min;
+      var done = Math.max(0, st.points - rk.min);
+      pct = Math.min(100, Math.round((done / span) * 100));
+      nextLabel = t.next + " : " + (l === "en" ? next.en : next.fr) +
+                  " (" + st.points + " / " + next.min + " pts)";
+    }
+
+    var cards = "";
+    for (var i = 0; i < RANKS.length; i++) {
+      var item = RANKS[i];
+      var isUnl = i <= st.rankId;
+      var isCur = i === st.rankId;
+      var cls = "rk-item" + (isCur ? " cur" : "") + (isUnl ? " unl" : " lck");
+      var badge = isCur ? t.active : (isUnl ? t.unlocked : t.locked);
+      var rName = l === "en" ? item.en : item.fr;
+      var rDesc = l === "en" ? item.dEn : item.dFr;
+
+      cards +=
+        '<article class="' + cls + '" style="--rc:' + item.color + '">' +
+          '<div class="rk-art">' + art(item.id, item.color) + '</div>' +
+          '<div class="rk-meta">' +
+            '<div class="rk-row">' +
+              '<span class="rk-tier">#' + (i + 1) + '</span>' +
+              '<span class="rk-state">' + badge + '</span>' +
+            '</div>' +
+            '<h4 class="rk-name">' + rName + '</h4>' +
+            '<p class="rk-desc">' + rDesc + '</p>' +
+            '<div class="rk-req">' + item.min + ' pts</div>' +
+          '</div>' +
+        '</article>';
+    }
+
+    var curName = l === "en" ? rk.en : rk.fr;
+    var curDesc = l === "en" ? rk.dEn : rk.dFr;
+
+    sec.innerHTML =
+      '<div class="rk-wrap">' +
+        '<div class="rk-hero" style="--rc:' + rk.color + '">' +
+          '<div class="rk-hero-art">' + art(rk.id, rk.color) + '</div>' +
+          '<div class="rk-hero-info">' +
+            '<span class="rk-kicker">' + t.current + '</span>' +
+            '<h3 class="rk-title">' + curName + '</h3>' +
+            '<p class="rk-sub">' + curDesc + '</p>' +
+            '<div class="rk-bar-wrap">' +
+              '<div class="rk-bar-head">' +
+                '<span class="rk-pts"><b>' + st.points + '</b> pts</span>' +
+                '<span class="rk-next">' + nextLabel + '</span>' +
+              '</div>' +
+              '<div class="rk-bar"><i style="width:' + pct + '%"></i></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rk-stats">' +
+          '<div class="rk-stat">' +
+            '<span>' + t.pts + '</span>' +
+            '<b>' + st.points + '</b>' +
+          '</div>' +
+          '<div class="rk-stat">' +
+            '<span>' + t.strk + '</span>' +
+            '<b>' + st.streak + ' ' + t.days + '</b>' +
+          '</div>' +
+          '<div class="rk-stat">' +
+            '<span>' + t.mult + '</span>' +
+            '<b>x' + st.mult + '</b>' +
+          '</div>' +
+          '<div class="rk-stat">' +
+            '<span>' + t.current + '</span>' +
+            '<b style="color:' + rk.color + '">' +
+              (st.rankId + 1) + ' / ' + RANKS.length +
+            '</b>' +
+          '</div>' +
+        '</div>' +
+        '<h3 class="rk-sec-t">' + t.scale + '</h3>' +
+        '<div class="rk-grid">' + cards + '</div>' +
+        '<div class="rk-rules">' +
+          '<h4>' + t.howTitle + '</h4>' +
+          '<ul class="rk-ul">' +
+            '<li>' + t.how1 + '</li>' +
+            '<li>' + t.how2 + '</li>' +
+            '<li>' + t.how3 + '</li>' +
+            '<li>' + t.how4 + '</li>' +
+            '<li>' + t.how5 + '</li>' +
+          '</ul>' +
+          '<p class="rk-note">' + t.noDrop + '</p>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function updateTopChip() {
+    var st = computeStats();
+    var l = getLang();
+    var rName = l === "en" ? st.rank.en : st.rank.fr;
+    var chip = document.getElementById("rk-chip");
+    if (chip) {
+      chip.style.setProperty("--rc", st.rank.color);
+      chip.innerHTML =
+        '<span class="rk-dot"></span>' +
+        '<span class="rk-chip-n">' + rName + '</span>' +
+        '<span class="rk-chip-p">' + st.points + ' pts</span>';
+    }
+  }
+
+  function showRanks() {
+    var ids = ["habit-view", "pomo-view", "meth-view", "ranks-view"];
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle("hidden", id !== "ranks-view");
     });
-  });
-  const ti = iso(today0());
-  const wk = iso(addDays(today0(), -6));
-  let total = 0, today = 0, week = 0, m = 1;
-  const src = {};
-  ev.forEach(e => {
-    total += e.p;
-    src[e.s] = (src[e.s] || 0) + e.p;
-    if (e.d === ti) today += e.p;
-    if (e.d >= wk && e.d <= ti) week += e.p;
-  });
-  Object.keys(run0).forEach(k => {
-    m = Math.max(m, mult(run0[k]));
-  });
-  return { total, today, week, src, mult: m };
-}
+    var fab = document.getElementById("fab");
+    if (fab) fab.classList.add("hidden");
 
+    document.querySelectorAll(".nav-item").forEach(function (b) {
+      b.classList.remove("active");
+    });
 
-/* ===== Les bonhommes (SVG dessinés en code) ===== */
-const GROUND =
-  '<path d="M8 106h104" stroke-width="2" opacity=".3"/>';
-const SOLID = 'fill="currentColor" stroke="none"';
+    var pt = document.getElementById("page-title");
+    if (pt) pt.textContent = TXT[getLang()].title;
 
-const BODY = [
-  /* 0 Sans vie */
-  () => GROUND +
-    '<rect x="78" y="74" width="34" height="30" rx="7" ' +
-    `${SOLID} opacity=".18"/>` +
-    '<circle cx="28" cy="92" r="9"/>' +
-    '<path d="M37 96L80 101M80 101L98 93M80 101L99 106"/>' +
-    '<path d="M50 98L58 88M54 99L64 106"/>' +
-    '<path d="M24 89.5l3 3m0-3l-3 3M30.5 89.5l3 3m0-3l-3 3" ' +
-    'stroke-width="1.6"/>' +
-    '<path d="M25 97h6" stroke-width="1.6"/>' +
-    `<g class="k-z" ${SOLID} font-size="11">` +
-    '<text x="38" y="76">z</text>' +
-    '<text x="48" y="64" font-size="14">z</text>' +
-    '<text x="60" y="50" font-size="17">Z</text></g>',
-  /* 1 Procrastination */
-  () => GROUND +
-    '<path d="M40 82h34M42 82v22" stroke-width="2" ' +
-    'opacity=".35"/>' +
-    '<circle cx="50" cy="42" r="8"/>' +
-    '<path d="M50 50V78H74V104M50 58L66 66"/>' +
-    `<rect x="65" y="59" width="7" height="12" rx="1.5" ${SOLID}/>` +
-    '<rect x="10" y="97" width="32" height="8" rx="2"/>' +
-    '<rect x="14" y="89" width="28" height="8" rx="2"/>' +
-    '<rect x="12" y="81" width="30" height="8" rx="2"/>' +
-    '<circle cx="98" cy="62" r="10" stroke-width="2.5"/>' +
-    '<path d="M98 62l5 3" stroke-width="2.5"/>' +
-    '<g class="k-hand"><path d="M98 62V54" ' +
-    'stroke-width="2.5"/></g>' +
-    `<circle cx="60" cy="32" r="1.5" ${SOLID}/>` +
-    `<circle cx="64" cy="27" r="2" ${SOLID}/>` +
-    '<ellipse cx="80" cy="16" rx="20" ry="9" stroke-width="2"/>' +
-    `<text x="80" y="19.5" font-size="9" text-anchor="middle" ` +
-    `${SOLID}>5 min</text>`,
-  /* 2 Motivation */
-  () => GROUND +
-    '<g class="k-jump"><circle cx="52" cy="46" r="8"/>' +
-    '<path d="M52 54V82M52 62L36 50M52 62L68 50' +
-    'M52 82L40 98M52 82L64 96"/></g>' +
-    '<g class="k-glow"><circle cx="52" cy="16" r="7"/>' +
-    '<path d="M49 24h6M50 27h4M40 12l-5-2M64 12l5-2' +
-    'M43 4l-3-3M61 4l3-3" stroke-width="2.5"/></g>' +
-    '<rect x="82" y="92" width="24" height="14" rx="2"/>' +
-    '<path d="M94 92v14" stroke-width="2"/>',
-  /* 3 Rage */
-  () => GROUND +
-    '<g class="k-bag"><path d="M96 4V30"/>' +
-    '<rect x="86" y="30" width="20" height="44" rx="8"/></g>' +
-    '<circle cx="34" cy="44" r="8"/>' +
-    '<path d="M34 52L32 82M34 60L24 70M32 82L22 104' +
-    'M32 82L46 104"/>' +
-    '<g class="k-punch"><path d="M34 60L62 56"/>' +
-    `<circle cx="66" cy="56" r="4.5" ${SOLID}/></g>` +
-    '<path d="M29 41l5 2M39 41l-5 2" stroke-width="2"/>' +
-    '<path class="k-flame" d="M34 34c-7-4-6-11-2-18 1 5 5 6 ' +
-    '6 10 1-2 1-4 0-7 6 5 8 12 3 17-2 2-5 2-7-2z" ' +
-    `${SOLID} opacity=".9"/>`,
-  /* 4 Confiance */
-  () => GROUND +
-    '<path class="k-cape" d="M58 48c20 0 34 10 38 28-12-7-24-9' +
-    `-38-9z" ${SOLID} opacity=".3"/>` +
-    '<circle cx="58" cy="32" r="9"/>' +
-    '<path d="M53 35q5 4 10 0" stroke-width="2"/>' +
-    `<circle cx="54.5" cy="30" r="1.3" ${SOLID}/>` +
-    `<circle cx="61.5" cy="30" r="1.3" ${SOLID}/>` +
-    '<path d="M58 41V76M58 50L44 60L64 64M58 50L72 60L52 64"/>' +
-    '<path d="M58 76L44 104M58 76L72 104"/>',
-  /* 5 Discipline */
-  () => GROUND +
-    '<rect x="76" y="8" width="34" height="30" rx="3" ' +
-    'stroke-width="2.5"/>' +
-    '<path d="M76 16h34" stroke-width="2.5"/>' +
-    '<path class="k-tick" d="M80 24l2 2 4-4M91 24l2 2 4-4' +
-    'M101 24l2 2 4-4M80 32l2 2 4-4M91 32l2 2 4-4' +
-    'M101 32l2 2 4-4" stroke-width="1.8"/>' +
-    '<circle cx="40" cy="40" r="8"/>' +
-    '<path d="M40 48V76H62V104M40 56L62 66"/>' +
-    '<path d="M54 70H104M100 70V104"/>' +
-    '<path d="M70 70v-8h16v8" stroke-width="2.5"/>' +
-    '<path d="M10 100h20M12 94v12M28 94v12" stroke-width="3"/>',
-  /* 6 Signes d'obsession */
-  () => GROUND +
-    `<g class="k-note" ${SOLID} opacity=".4">` +
-    '<rect x="66" y="10" width="14" height="14" ' +
-    'transform="rotate(-6 73 17)"/>' +
-    '<rect x="84" y="6" width="14" height="14"/>' +
-    '<rect x="102" y="14" width="14" height="14" ' +
-    'transform="rotate(7 109 21)"/>' +
-    '<rect x="74" y="28" width="14" height="14"/>' +
-    '<rect x="94" y="30" width="14" height="14" ' +
-    'transform="rotate(-5 101 37)"/></g>' +
-    '<circle cx="42" cy="50" r="10"/>' +
-    '<circle cx="38" cy="48" r="3.6" stroke-width="1.8"/>' +
-    '<circle cx="47" cy="48" r="3.6" stroke-width="1.8"/>' +
-    `<g class="k-eyes" ${SOLID}><circle cx="38" cy="48" r="1.4"/>` +
-    '<circle cx="47" cy="48" r="1.4"/></g>' +
-    '<path d="M38 57h8" stroke-width="2"/>' +
-    '<path d="M42 60V88M42 68L28 60M42 68L60 76' +
-    'M42 88L34 106M42 88L52 106"/>' +
-    '<rect x="78" y="96" width="14" height="10" rx="2" ' +
-    'stroke-width="2.5"/>' +
-    '<path d="M92 98h3a3.5 3.5 0 0 1 0 6h-3" ' +
-    'stroke-width="2.5"/>' +
-    '<rect x="80" y="86" width="14" height="10" rx="2" ' +
-    'stroke-width="2.5"/>' +
-    '<rect x="78" y="76" width="14" height="10" rx="2" ' +
-    'stroke-width="2.5"/>' +
-    '<path class="k-steam" d="M85 70c-3-4 3-6 0-10" ' +
-    'stroke-width="2" opacity=".6"/>',
-  /* 7 Obsession */
-  () => '<defs><radialGradient id="rk-aura">' +
-    '<stop offset="0" stop-color="#ffd479" stop-opacity=".55"/>' +
-    '<stop offset="1" stop-color="#ffd479" stop-opacity="0"/>' +
-    '</radialGradient></defs>' +
-    '<circle class="k-aura" cx="72" cy="50" r="52" ' +
-    'fill="url(#rk-aura)" stroke="none"/>' +
-    '<path d="M8 106L108 36" stroke-width="3"/>' +
-    '<path d="M108 36V18l10 5-10 5" stroke-width="2.5"/>' +
-    '<g class="k-roll"><circle cx="85" cy="37" r="13"/>' +
-    '<path d="M78 32l6 4-2 7M90 44l5-3" stroke-width="2" ' +
-    'opacity=".6"/></g>' +
-    '<circle cx="63" cy="35" r="8"/>' +
-    '<path d="M60 37q3 3 6 0" stroke-width="1.8"/>' +
-    '<path d="M48 56L58 42M58 42L73 44M58 42L75.5 46' +
-    'M48 56L60 71M48 56L36 85"/>'
-];
+    var drw = document.getElementById("drawer");
+    var scr = document.getElementById("scrim");
+    if (drw) drw.classList.remove("open");
+    if (scr) scr.classList.remove("show");
 
-const fig = i =>
-  `<svg class="fig f${i}" viewBox="0 0 120 120" ` +
-  `aria-hidden="true" style="color:${RANKS[i].c}">` +
-  '<g fill="none" stroke="currentColor" stroke-width="4" ' +
-  'stroke-linecap="round" stroke-linejoin="round">' +
-  `${BODY[i]()}</g></svg>`;
-
-
-/* ===== Page "Rang" ===== */
-function ensure() {
-  let el = $('#rank-view');
-  if (!el) {
-    el = document.createElement('section');
-    el.id = 'rank-view';
-    el.className = 'hidden';
-    ($('main') || document.body).appendChild(el);
+    renderRanksView();
+    updateTopChip();
   }
-  return el;
-}
 
-function render() {
-  const el = ensure();
-  const c = compute(), x = TX[L()];
-  const i = shown(c.total), R = RANKS[i];
-  let pct = 100, nxt = x.max;
-  if (i < RANKS.length - 1) {
-    const lo = TH[i], hi = TH[i + 1];
-    pct = Math.max(0, Math.min(100, (c.total - lo) / (hi - lo) * 100));
-    nxt = x.toNext(fmt(Math.max(0, hi - c.total)),
-      RANKS[i + 1].n[L()]);
+  function maybeWarnHonesty() {
+    var inp = document.getElementById("e-val");
+    if (!inp) return;
+    var raw = inp.value || inp.textContent || "0";
+    var val = parseFloat(raw) || 0;
+    if (val < 6) return;
+
+    var activeNav = document.querySelector(".nav-item.active");
+    var isProd = activeNav && activeNav.getAttribute("data-view") === "prod";
+    if (!isProd) return;
+
+    var lastTs = parseInt(localStorage.getItem(K_WARN) || "0", 10) || 0;
+    if (Date.now() - lastTs < 86400000 * 3) return;
+
+    var prod = readHabitMap(["justdo-prod", "justdo-productivity"]);
+    var keys = Object.keys(prod).sort().slice(-14);
+    var sum = 0;
+    var cnt = 0;
+    keys.forEach(function (k) {
+      var v = numVal(prod[k]);
+      if (v > 0) { sum += v; cnt++; }
+    });
+    var avg = cnt > 0 ? sum / cnt : 0;
+    if (cnt >= 2 && avg >= 1.5) return;
+
+    localStorage.setItem(K_WARN, String(Date.now()));
+    openWarnModal();
   }
-  const nameOf = s => (s === 'pomo' ? 'Pomodoro' :
-    s === 'bonus' ? x.bonus :
-    TRACKERS[s] ? TRACKERS[s].name[L()] : s);
-  const order = ['sleep', 'gym', 'prod', 'custom', 'pomo', 'bonus'];
-  const rows = order.filter(s => c.src[s] > 0);
-  const top = Math.max(1, ...rows.map(s => c.src[s]));
-  const det = rows.length
-    ? rows.map(s =>
-      `<div class="rk-row"><span>${escHTML(nameOf(s))}</span>` +
-      '<div class="rk-rb">' +
-      `<i style="width:${(c.src[s] / top * 100).toFixed(0)}%"></i>` +
-      `</div><b>${fmt(c.src[s])}</b></div>`).join('')
-    : `<p class="rk-empty">${escHTML(x.empty)}</p>`;
-  const lad = RANKS.map((r, j) => {
-    const st = j < i ? 'done' : j === i ? 'cur' : 'lock';
-    return `<div class="rk-step ${st}" style="--rc:${r.c}">` +
-      `<div class="rk-sf">${fig(j)}</div><div class="rk-sn">` +
-      `<b>${escHTML(r.n[L()])}</b>` +
-      `<span>${fmt(r.th)} ${x.pts}</span>` +
-      `<em>${escHTML(r.s[L()])}</em></div></div>`;
-  }).join('');
-  const mu = '×' + String(c.mult)
-    .replace('.', L() === 'fr' ? ',' : '.');
-  el.innerHTML =
-    '<div class="rk-wrap">' +
-    `<div class="rk-hero" style="--rc:${R.c}">` +
-    `<div class="rk-fig">${fig(i)}</div>` +
-    `<div class="rk-name">${escHTML(R.n[L()])}</div>` +
-    `<div class="rk-sit">${escHTML(R.s[L()])}</div>` +
-    `<div class="rk-total"><b>0</b> ${x.pts}</div>` +
-    '<div class="rk-bar"><i style="width:0"></i></div>' +
-    `<div class="rk-next">${escHTML(nxt)}</div></div>` +
-    '<div class="rk-stats">' +
-    `<div class="stat" style="--i:0"><div class="s-val">` +
-    `+${fmt(c.today)}</div><div class="s-lab">` +
-    `${escHTML(x.today)}</div></div>` +
-    `<div class="stat" style="--i:1"><div class="s-val">` +
-    `+${fmt(c.week)}</div><div class="s-lab">` +
-    `${escHTML(x.week)}</div></div>` +
-    `<div class="stat" style="--i:2"><div class="s-val">` +
-    `${mu}</div><div class="s-lab">` +
-    `${escHTML(x.mult)}</div></div></div>` +
-    `<div class="rk-sec">${escHTML(x.det)}</div>` +
-    `<div class="card rk-det">${det}</div>` +
-    `<div class="rk-sec">${escHTML(x.ladder)}</div>` +
-    `<div class="rk-ladder">${lad}</div>` +
-    `<div class="rk-sec">${escHTML(x.how)}</div>` +
-    '<ul class="card rk-how">' +
-    x.rules.map(r => `<li>${escHTML(r)}</li>`).join('') +
-    '</ul></div>';
-  countUp($('.rk-total b', el), c.total, v => fmt(v));
-  setTimeout(() => {
-    const b = $('.rk-bar i', el);
-    if (b) b.style.width = pct.toFixed(1) + '%';
-  }, 60);
-  updateChip(c);
-}
 
-
-/* ===== Pastille dans la barre du haut ===== */
-function updateChip(c) {
-  const chip = $('#rk-chip');
-  if (!chip) return;
-  const R = RANKS[shown(c.total)];
-  chip.style.setProperty('--rc', R.c);
-  chip.innerHTML = '<i class="rk-dot"></i>' +
-    `<span class="rk-cn">${escHTML(R.n[L()])}</span>` +
-    `<b>${fmt(c.total)}</b>`;
-  chip.classList.remove('hidden');
-}
-
-function inject() {
-  ensure();
-  const nav = $('#drawer nav');
-  if (nav && !$('.rk-nav')) {
-    const b = document.createElement('button');
-    b.className = 'nav-item rk-nav';
-    b.dataset.view = 'rank';
-    b.textContent = TX[L()].title;
-    b.onclick = () => setView('rank');
-    nav.insertBefore(b, nav.firstChild);
+  function openWarnModal() {
+    var l = getLang();
+    var t = TXT[l];
+    var dlg = document.getElementById("rk-warn-dlg");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "rk-warn-dlg";
+      document.body.appendChild(dlg);
+    }
+    dlg.innerHTML =
+      '<div class="dlg-in">' +
+        '<div class="dlg-head"><h3>' + t.warnTitle + '</h3></div>' +
+        '<p class="rk-warn-p">' + t.warnBody + '</p>' +
+        '<div class="dlg-actions">' +
+          '<span class="sp"></span>' +
+          '<button type="button" id="rk-warn-ok" class="primary">' +
+            t.warnOk +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    if (typeof dlg.showModal === "function") {
+      dlg.showModal();
+    }
+    var ok = document.getElementById("rk-warn-ok");
+    if (ok) {
+      ok.onclick = function () { dlg.close(); };
+    }
   }
-  const bar = $('.topbar');
-  if (bar && !$('#rk-chip')) {
-    const c = document.createElement('button');
-    c.id = 'rk-chip';
-    c.className = 'rk-chip hidden';
-    c.onclick = () => setView('rank');
-    bar.insertBefore(c, $('#day-badge') || null);
+
+  function mountUI() {
+    var main = document.querySelector("main");
+    if (main && !document.getElementById("ranks-view")) {
+      var sec = document.createElement("section");
+      sec.id = "ranks-view";
+      sec.className = "hidden";
+      main.appendChild(sec);
+    }
+
+    var oldBtn = document.getElementById("nav-ranks");
+    if (oldBtn && oldBtn.parentNode) {
+      oldBtn.parentNode.removeChild(oldBtn);
+    }
+
+    var topbar = document.querySelector(".topbar");
+    if (topbar && !document.getElementById("rk-chip")) {
+      var chip = document.createElement("button");
+      chip.type = "button";
+      chip.id = "rk-chip";
+      chip.className = "rk-chip";
+      chip.addEventListener("click", showRanks);
+      topbar.appendChild(chip);
+    }
+
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest(".nav-item, #tabbar button");
+      if (!btn) return;
+      var sec = document.getElementById("ranks-view");
+      if (sec) sec.classList.add("hidden");
+      setTimeout(updateTopChip, 80);
+    });
+
+    var saveBtn = document.getElementById("e-save");
+    if (saveBtn) {
+      saveBtn.addEventListener("click", function () {
+        maybeWarnHonesty();
+        setTimeout(updateTopChip, 120);
+      });
+    }
+
+    window.addEventListener("storage", updateTopChip);
+    setInterval(updateTopChip, 4000);
+    updateTopChip();
   }
-}
 
-
-/* ===== Fenêtres plein écran (montée de rang, message) ===== */
-const queue = [];
-let busy = false;
-
-function pump() {
-  if (busy || !queue.length) return;
-  busy = true;
-  const q = queue.shift(), x = TX[L()];
-  const o = document.createElement('div');
-  o.className = 'rk-up';
-  if (q.t === 'up') {
-    const R = RANKS[q.i];
-    o.innerHTML = `<div class="rk-card" style="--rc:${R.c}">` +
-      `<div class="rk-kicker">${escHTML(x.up)}</div>` +
-      `<div class="rk-fig big">${fig(q.i)}</div>` +
-      `<div class="rk-name">${escHTML(R.n[L()])}</div>` +
-      `<div class="rk-sit">${escHTML(R.s[L()])}</div>` +
-      '<button class="primary" data-close>' +
-      `${escHTML(x.go)}</button></div>`;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountUI);
   } else {
-    o.innerHTML = '<div class="rk-card warn">' +
-      `<div class="rk-name">${escHTML(x.warnT)}</div>` +
-      `<p class="rk-sit">${escHTML(x.warnB)}</p>` +
-      '<button class="primary" data-close>' +
-      `${escHTML(x.ok)}</button></div>`;
+    mountUI();
   }
-  document.body.appendChild(o);
-  requestAnimationFrame(() => o.classList.add('show'));
-  const close = () => {
-    o.classList.remove('show');
-    setTimeout(() => { o.remove(); busy = false; pump(); }, 320);
-  };
-  o.addEventListener('click', e => {
-    if (e.target === o || e.target.closest('[data-close]')) close();
-  });
-}
-
-function floatPts(n) {
-  const e = document.createElement('div');
-  e.className = 'rk-pts';
-  e.textContent = `+${fmt(n)} ${TX[L()].pts}`;
-  document.body.appendChild(e);
-  setTimeout(() => e.remove(), 2100);
-}
-
-
-/* ===== Rang, message d'honnêteté ===== */
-function checkRank(c, announce) {
-  const idx = rankIdx(c.total);
-  const st = store.get(R_MAX, null);
-  if (st === null) { store.set(R_MAX, idx); return; }
-  if (idx > st) {
-    store.set(R_MAX, idx);
-    if (announce) queue.push({ t: 'up', i: idx });
-  }
-}
-
-/* 6 h ou plus d'un coup alors que la moyenne récente est
-   très basse : message, au plus une fois tous les 3 jours */
-function suspicious(key) {
-  const rec = data.prod || {}, r = rec[key];
-  if (!r || !(r.value >= 6)) return false;
-  const prev = Object.keys(rec).filter(d => d < key).sort()
-    .slice(-14);
-  const avg = prev.length
-    ? prev.reduce((s, d) => s + (rec[d].value || 0), 0) / prev.length
-    : 0;
-  if (avg >= 1.5) return false;
-  const lw = store.get(R_WARN, '');
-  if (lw && diffDays(today0(), parseISO(lw)) < 3) return false;
-  store.set(R_WARN, iso(today0()));
-  return true;
-}
-
-function after(before, saved, trk, key) {
-  const c = compute();
-  const diff = c.total - before;
-  if (saved && diff > 0) floatPts(diff);
-  checkRank(c, true);
-  if (saved && trk === 'prod' && key && suspicious(key)) {
-    queue.push({ t: 'warn' });
-  }
-  updateChip(c);
-  const v = $('#rank-view');
-  if (v && !v.classList.contains('hidden')) render();
-  pump();
-}
-
-
-/* ===== Branchement sur l'enregistrement des cases ===== */
-let snap = null, snapId = '';
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('#e-save,#e-del');
-  if (b) { snap = compute().total; snapId = b.id; }
-}, true);
-document.addEventListener('click', () => {
-  if (snap === null) return;
-  const s = snap, saved = snapId === 'e-save';
-  snap = null;
-  const trk = cur, key = editDate;
-  setTimeout(() => after(s, saved, trk, key), 0);
-});
-
-/* Journal des pomodoros (appelé par pomodoro.js) */
-window.rangsLogPomo = function (min) {
-  const m = Math.round(Number(min));
-  if (!(m >= 1 && m <= 600)) return;
-  const before = compute().total;
-  const log = store.get(R_LOG, {});
-  const d = iso(today0());
-  if (!Array.isArray(log[d])) log[d] = [];
-  log[d].push(m);
-  store.set(R_LOG, log);
-  after(before, true, 'pomo', null);
-};
-
-/* demo() de app.js : on met aussi les points à jour */
-const demo0 = window.demo;
-if (typeof demo0 === 'function') {
-  window.demo = function () {
-    demo0.apply(this, arguments);
-    const c = compute();
-    checkRank(c, true);
-    updateChip(c);
-    pump();
-  };
-}
-
-
-/* ===== Démarrage ===== */
-let started = false;
-function start() {
-  if (started || !lang) return;
-  started = true;
-  const c = compute();
-  checkRank(c, true);
-  updateChip(c);
-  const nb = $('.rk-nav');
-  if (nb) nb.textContent = TX[L()].title;
-  pump();
-}
-window.rangsStart = start;
-
-document.addEventListener('click', e => {
-  if (e.target.closest('#lang-screen [data-lang]')) {
-    setTimeout(start, 50);
-  }
-});
-
-window.EXTRA_VIEWS = window.EXTRA_VIEWS || {};
-window.EXTRA_VIEWS.rank = {
-  el: '#rank-view',
-  title: () => TX[L()].title,
-  show: render
-};
-
-inject();
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', start);
-} else {
-  start();
-}
 })();

@@ -1,0 +1,699 @@
+/* ==========================================================================
+   Just do - Comptes Cloud (Supabase) & Sauvegarde Locale (v1.0.0)
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var SB_URL = 'https://ydkjxejhfwfxqjyxxfey.supabase.co';
+  var SB_KEY = 'sb_publishable_RfZupKG9Or_q_rNKnS9Luw_gBqeCxHI';
+
+  var K_AUTH = 'justdo-auth-session';
+  var K_LOCAL = 'justdo-local-profile';
+
+  var SYNC_KEYS = [
+    'justdo-data',
+    'justdo-cats',
+    'justdo-custom-trackers',
+    'justdo-visits',
+    'justdo-pomo-settings',
+    'justdo-pomo-tasks',
+    'justdo-pomo-state',
+    'justdo-pomo-stats',
+    'justdo-rank-max',
+    'justdo-lang'
+  ];
+
+  var TX = {
+    fr: {
+      btnAcc: 'Compte',
+      dlgTitle: 'Mon Compte',
+      tabCloud: 'Compte Cloud',
+      tabLocal: 'Mode Local',
+      cloudSub: 'Synchronise ta progression entre ton PC et ton ' +
+        'téléphone et débloque tes accès Premium.',
+      modeSignup: 'Créer un compte',
+      modeLogin: 'Se connecter',
+      pseudoLab: 'Pseudo',
+      pseudoPh: 'Ex : Sisyphus',
+      emailLab: 'Adresse e-mail',
+      emailPh: 'ton@email.com',
+      passLab: 'Mot de passe (6 caractères min.)',
+      passPh: '••••••••',
+      signupBtn: 'Créer mon compte Cloud',
+      loginBtn: 'Me connecter',
+      statusLab: 'Statut du compte',
+      planStd: 'Standard',
+      planPro: 'Premium PRO',
+      syncNow: 'Synchroniser maintenant',
+      logout: 'Se déconnecter',
+      savePseudo: 'Mettre à jour le pseudo',
+      localSub: 'Utilise Just do sans e-mail sur cet appareil et ' +
+        'sauvegarde tes données dans un fichier.',
+      localPseudoLab: 'Pseudo sur cet appareil',
+      localSave: 'Enregistrer le pseudo local',
+      backupTitle: 'Sauvegarde & Transfert (.json)',
+      backupSub: 'Exporte ta progression en un fichier pour la ' +
+        'restaurer sur un autre appareil.',
+      exportBtn: 'Exporter mes données',
+      importBtn: 'Importer une sauvegarde',
+      errFields: 'Remplis bien ton e-mail et un mot de passe ' +
+        '(6 caractères minimum).',
+      errAuth: 'Identifiants incorrects ou compte existant.',
+      errNet: 'Impossible de joindre le serveur Cloud.',
+      okSignup: 'Compte créé et synchronisé avec succès !',
+      okLogin: 'Connexion réussie, données synchronisées !',
+      okSync: 'Synchronisation Cloud terminée.',
+      okLocal: 'Profil local enregistré.',
+      okImport: 'Sauvegarde importée avec succès !',
+      errImport: 'Fichier de sauvegarde invalide.'
+    },
+    en: {
+      btnAcc: 'Account',
+      dlgTitle: 'My Account',
+      tabCloud: 'Cloud Account',
+      tabLocal: 'Local Mode',
+      cloudSub: 'Sync your progress across PC and phone and ' +
+        'unlock your Premium access.',
+      modeSignup: 'Sign up',
+      modeLogin: 'Log in',
+      pseudoLab: 'Username',
+      pseudoPh: 'E.g. Sisyphus',
+      emailLab: 'Email address',
+      emailPh: 'you@email.com',
+      passLab: 'Password (min. 6 chars)',
+      passPh: '••••••••',
+      signupBtn: 'Create Cloud account',
+      loginBtn: 'Log in',
+      statusLab: 'Account status',
+      planStd: 'Standard',
+      planPro: 'Premium PRO',
+      syncNow: 'Sync now',
+      logout: 'Log out',
+      savePseudo: 'Update username',
+      localSub: 'Use Just do without email on this device and ' +
+        'back up your data to a file.',
+      localPseudoLab: 'Username on this device',
+      localSave: 'Save local username',
+      backupTitle: 'Backup & Transfer (.json)',
+      backupSub: 'Export your progress to a file to restore it ' +
+        'on another device.',
+      exportBtn: 'Export my data',
+      importBtn: 'Import a backup',
+      errFields: 'Please enter a valid email and password ' +
+        '(at least 6 characters).',
+      errAuth: 'Invalid credentials or account already exists.',
+      errNet: 'Could not reach Cloud server.',
+      okSignup: 'Account created and synced!',
+      okLogin: 'Logged in and synced!',
+      okSync: 'Cloud sync complete.',
+      okLocal: 'Local profile saved.',
+      okImport: 'Backup imported successfully!',
+      errImport: 'Invalid backup file.'
+    }
+  };
+
+  function lg() {
+    var l = localStorage.getItem('justdo-lang');
+    return l === 'en' ? 'en' : 'fr';
+  }
+  function t(k) { return TX[lg()][k] || TX.fr[k] || k; }
+
+  function readJSON(k, fb) {
+    try {
+      var r = localStorage.getItem(k);
+      return r ? JSON.parse(r) : fb;
+    } catch (e) { return fb; }
+  }
+  function writeJSON(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+  }
+
+  var session = readJSON(K_AUTH, null);
+  var localProf = readJSON(K_LOCAL, { pseudo: '' });
+  var uiTab = 'cloud';
+  var authMode = 'signup';
+  var msgState = null;
+  var busy = false;
+
+  function collectSnapshot() {
+    var snap = {};
+    SYNC_KEYS.forEach(function (k) {
+      var raw = localStorage.getItem(k);
+      if (raw !== null) {
+        try { snap[k] = JSON.parse(raw); }
+        catch (e) { snap[k] = raw; }
+      }
+    });
+    return snap;
+  }
+
+  function mergeById(a, b) {
+    var map = {};
+    var out = [];
+    (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : [])
+      .forEach(function (item) {
+        if (!item || typeof item !== 'object') return;
+        var id = item.id || JSON.stringify(item);
+        if (!map[id]) {
+          map[id] = true;
+          out.push(item);
+        }
+      });
+    return out;
+  }
+
+  function mergeSnapshot(cloudSnap) {
+    if (!cloudSnap || typeof cloudSnap !== 'object') return;
+    var localSnap = collectSnapshot();
+
+    var lData = localSnap['justdo-data'] || {};
+    var cData = cloudSnap['justdo-data'] || {};
+    var mData = {};
+    Object.keys(cData).concat(Object.keys(lData)).forEach(function (tk) {
+      mData[tk] = Object.assign({}, cData[tk] || {}, lData[tk] || {});
+    });
+    writeJSON('justdo-data', mData);
+
+    var lVis = Array.isArray(localSnap['justdo-visits'])
+      ? localSnap['justdo-visits'] : [];
+    var cVis = Array.isArray(cloudSnap['justdo-visits'])
+      ? cloudSnap['justdo-visits'] : [];
+    var vSet = {};
+    lVis.concat(cVis).forEach(function (d) {
+      if (typeof d === 'string') vSet[d] = true;
+    });
+    writeJSON('justdo-visits', Object.keys(vSet).sort());
+
+    var lMax = parseInt(localSnap['justdo-rank-max'], 10) || 0;
+    var cMax = parseInt(cloudSnap['justdo-rank-max'], 10) || 0;
+    localStorage.setItem('justdo-rank-max', String(Math.max(lMax, cMax)));
+
+    if (cloudSnap['justdo-cats'] || localSnap['justdo-cats']) {
+      writeJSON('justdo-cats',
+        mergeById(localSnap['justdo-cats'], cloudSnap['justdo-cats']));
+    }
+    if (cloudSnap['justdo-custom-trackers'] ||
+        localSnap['justdo-custom-trackers']) {
+      writeJSON('justdo-custom-trackers',
+        mergeById(localSnap['justdo-custom-trackers'],
+          cloudSnap['justdo-custom-trackers']));
+    }
+    if (cloudSnap['justdo-pomo-tasks'] ||
+        localSnap['justdo-pomo-tasks']) {
+      writeJSON('justdo-pomo-tasks',
+        mergeById(localSnap['justdo-pomo-tasks'],
+          cloudSnap['justdo-pomo-tasks']));
+    }
+
+    var lPomo = localSnap['justdo-pomo-stats'] || {};
+    var cPomo = cloudSnap['justdo-pomo-stats'] || {};
+    if (lPomo.totalMinutes || cPomo.totalMinutes) {
+      var byDay = Object.assign({}, cPomo.byDay || {});
+      Object.keys(lPomo.byDay || {}).forEach(function (d) {
+        byDay[d] = Math.max(byDay[d] || 0, lPomo.byDay[d] || 0);
+      });
+      writeJSON('justdo-pomo-stats', {
+        totalMinutes: Math.max(lPomo.totalMinutes || 0,
+          cPomo.totalMinutes || 0),
+        sessions: Math.max(lPomo.sessions || 0, cPomo.sessions || 0),
+        byDay: byDay
+      });
+    }
+  }
+
+  function refreshAppUI() {
+    if (typeof window.rangsRefresh === 'function') window.rangsRefresh();
+    if (typeof window.pomoShow === 'function' &&
+        !document.getElementById('pomo-view').classList.contains('hidden')) {
+      window.pomoShow();
+    }
+    paintChip();
+  }
+
+  function sbAuth(path, body) {
+    return fetch(SB_URL + path, {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (d) {
+        if (!r.ok) throw new Error(d.msg || d.error_description || 'err');
+        return d;
+      });
+    });
+  }
+
+  function fetchProfile() {
+    if (!session || !session.access_token || !session.user) {
+      return Promise.resolve(null);
+    }
+    var uid = encodeURIComponent(session.user.id);
+    return fetch(SB_URL + '/rest/v1/profiles?id=eq.' + uid + '&select=*', {
+      method: 'GET',
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + session.access_token
+      }
+    }).then(function (r) {
+      if (!r.ok) throw new Error('status ' + r.status);
+      return r.json();
+    }).then(function (rows) {
+      return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    });
+  }
+
+  function pushProfile(pseudoOverride) {
+    if (!session || !session.access_token || !session.user) {
+      return Promise.resolve(null);
+    }
+    var pseudo = (pseudoOverride !== undefined
+      ? pseudoOverride
+      : (session.pseudo || localProf.pseudo || '')).trim().slice(0, 40);
+    var payload = {
+      id: session.user.id,
+      email: session.user.email || '',
+      pseudo: pseudo,
+      app_data: collectSnapshot()
+    };
+    return fetch(SB_URL + '/rest/v1/profiles?on_conflict=id', {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + session.access_token,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates,return=representation'
+      },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      if (!r.ok) throw new Error('push ' + r.status);
+      return r.json();
+    }).then(function (rows) {
+      var row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (row) {
+        session.pseudo = row.pseudo || pseudo;
+        session.is_premium = !!row.is_premium;
+        writeJSON(K_AUTH, session);
+      }
+      return row;
+    });
+  }
+
+  function syncWithCloud() {
+    if (!session || !session.access_token) return Promise.resolve();
+    return fetchProfile().then(function (prof) {
+      if (prof && prof.app_data) {
+        mergeSnapshot(prof.app_data);
+      }
+      var pName = (prof && prof.pseudo) || session.pseudo ||
+        localProf.pseudo || '';
+      return pushProfile(pName);
+    }).then(function () {
+      refreshAppUI();
+    });
+  }
+
+  function displayName() {
+    if (session && session.pseudo) return session.pseudo;
+    if (session && session.user && session.user.email) {
+      return session.user.email.split('@')[0];
+    }
+    if (localProf && localProf.pseudo) return localProf.pseudo;
+    return t('btnAcc');
+  }
+
+  function paintChip() {
+    var topbar = document.querySelector('.topbar');
+    if (!topbar) return;
+    var chip = document.getElementById('acc-chip');
+    if (!chip) {
+      chip = document.createElement('button');
+      chip.id = 'acc-chip';
+      chip.type = 'button';
+      chip.className = 'acc-chip';
+      chip.onclick = openDialog;
+      topbar.appendChild(chip);
+    }
+    var isOnline = !!(session && session.access_token);
+    var isPro = !!(session && session.is_premium);
+    chip.className = 'acc-chip' + (isOnline ? ' online' : '');
+    chip.innerHTML =
+      '<svg class="acc-chip-ico" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<circle cx="12" cy="8" r="4"/>' +
+        '<path d="M4 20c1.8-4 14.2-4 16 0"/>' +
+      '</svg>' +
+      '<span class="acc-chip-txt">' + esc(displayName()) + '</span>' +
+      (isPro ? '<span class="acc-chip-pro">PRO</span>' : '') +
+      '<span class="acc-chip-dot"></span>';
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, function (c) {
+      return {
+        '&': '&amp;', '<': '&lt;', '>': '&gt;',
+        '"': '&quot;', "'": '&#39;'
+      }[c];
+    });
+  }
+
+  function ensureDialog() {
+    var dlg = document.getElementById('acc-dlg');
+    if (dlg) return dlg;
+    dlg = document.createElement('dialog');
+    dlg.id = 'acc-dlg';
+    dlg.onclick = function (e) { if (e.target === dlg) dlg.close(); };
+    document.body.appendChild(dlg);
+    return dlg;
+  }
+
+  function openDialog() {
+    msgState = null;
+    var dlg = ensureDialog();
+    renderDialog();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  function renderDialog() {
+    var dlg = ensureDialog();
+    var isLogged = !!(session && session.access_token && session.user);
+    var isPro = !!(session && session.is_premium);
+    var pName = displayName();
+    var initLetter = (pName.charAt(0) || 'J').toUpperCase();
+
+    var msgHtml = msgState
+      ? '<div class="acc-msg ' + msgState.type + '">' +
+          esc(msgState.text) + '</div>'
+      : '';
+
+    var cloudHtml = '';
+    if (isLogged) {
+      cloudHtml =
+        '<div class="acc-box">' +
+          '<div class="acc-prof-head">' +
+            '<div class="acc-avatar">' + esc(initLetter) + '</div>' +
+            '<div class="acc-prof-info">' +
+              '<div class="acc-prof-name">' + esc(pName) + '</div>' +
+              '<div class="acc-prof-mail">' +
+                esc(session.user.email || '') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="acc-status-row">' +
+            '<span>' + t('statusLab') + '</span>' +
+            '<span class="acc-plan' + (isPro ? ' pro' : '') + '">' +
+              (isPro ? t('planPro') : t('planStd')) + '</span>' +
+          '</div>' +
+          '<div class="acc-field">' +
+            '<label>' + t('pseudoLab') + '</label>' +
+            '<input type="text" class="acc-in" id="acc-up-pseudo" ' +
+              'maxlength="40" value="' + esc(session.pseudo || '') + '">' +
+          '</div>' +
+          msgHtml +
+          '<div class="acc-btn-row">' +
+            '<button type="button" class="ghost" id="acc-save-p">' +
+              t('savePseudo') + '</button>' +
+            '<button type="button" class="primary" id="acc-sync">' +
+              t('syncNow') + '</button>' +
+          '</div>' +
+          '<div class="acc-btn-row">' +
+            '<button type="button" class="ghost danger" id="acc-out">' +
+              t('logout') + '</button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      cloudHtml =
+        '<div class="acc-box">' +
+          '<p class="acc-sub">' + t('cloudSub') + '</p>' +
+          '<div class="acc-switch">' +
+            '<button type="button" class="' +
+              (authMode === 'signup' ? 'on' : '') +
+              '" data-amode="signup">' + t('modeSignup') + '</button>' +
+            '<button type="button" class="' +
+              (authMode === 'login' ? 'on' : '') +
+              '" data-amode="login">' + t('modeLogin') + '</button>' +
+          '</div>' +
+          (authMode === 'signup'
+            ? '<div class="acc-field">' +
+                '<label>' + t('pseudoLab') + '</label>' +
+                '<input type="text" class="acc-in" id="acc-pseudo" ' +
+                  'maxlength="40" placeholder="' + t('pseudoPh') + '" ' +
+                  'value="' + esc(localProf.pseudo || '') + '">' +
+              '</div>'
+            : '') +
+          '<div class="acc-field">' +
+            '<label>' + t('emailLab') + '</label>' +
+            '<input type="email" class="acc-in" id="acc-email" ' +
+              'placeholder="' + t('emailPh') + '">' +
+          '</div>' +
+          '<div class="acc-field">' +
+            '<label>' + t('passLab') + '</label>' +
+            '<input type="password" class="acc-in" id="acc-pass" ' +
+              'placeholder="' + t('passPh') + '">' +
+          '</div>' +
+          msgHtml +
+          '<div class="acc-btn-row">' +
+            '<button type="button" class="primary" id="acc-submit">' +
+              (authMode === 'signup' ? t('signupBtn') : t('loginBtn')) +
+            '</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var localHtml =
+      '<div class="acc-box">' +
+        '<p class="acc-sub">' + t('localSub') + '</p>' +
+        '<div class="acc-field">' +
+          '<label>' + t('localPseudoLab') + '</label>' +
+          '<input type="text" class="acc-in" id="acc-loc-pseudo" ' +
+            'maxlength="40" placeholder="' + t('pseudoPh') + '" ' +
+            'value="' + esc(localProf.pseudo || '') + '">' +
+        '</div>' +
+        '<div class="acc-btn-row">' +
+          '<button type="button" class="primary" id="acc-loc-save">' +
+            t('localSave') + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="acc-box">' +
+        '<div class="acc-field"><label>' + t('backupTitle') + '</label></div>' +
+        '<p class="acc-sub">' + t('backupSub') + '</p>' +
+        msgHtml +
+        '<div class="acc-btn-row">' +
+          '<button type="button" class="ghost" id="acc-exp">' +
+            t('exportBtn') + '</button>' +
+          '<button type="button" class="ghost" id="acc-imp">' +
+            t('importBtn') + '</button>' +
+          '<input type="file" id="acc-file" accept=".json" class="hidden">' +
+        '</div>' +
+      '</div>';
+
+    dlg.innerHTML =
+      '<div class="dlg-in">' +
+        '<div class="dlg-head">' +
+          '<h3>' + t('dlgTitle') + '</h3>' +
+          '<button type="button" class="ghost sq" id="acc-x">&times;</button>' +
+        '</div>' +
+        '<div class="acc-tabs">' +
+          '<button type="button" class="' +
+            (uiTab === 'cloud' ? 'on' : '') + '" data-atab="cloud">' +
+            t('tabCloud') + '</button>' +
+          '<button type="button" class="' +
+            (uiTab === 'local' ? 'on' : '') + '" data-atab="local">' +
+            t('tabLocal') + '</button>' +
+        '</div>' +
+        (uiTab === 'cloud' ? cloudHtml : localHtml) +
+      '</div>';
+
+    bindDialog(dlg);
+  }
+
+  function bindDialog(dlg) {
+    var xBtn = dlg.querySelector('#acc-x');
+    if (xBtn) xBtn.onclick = function () { dlg.close(); };
+
+    dlg.querySelectorAll('[data-atab]').forEach(function (b) {
+      b.onclick = function () {
+        uiTab = b.dataset.atab;
+        msgState = null;
+        renderDialog();
+      };
+    });
+
+    dlg.querySelectorAll('[data-amode]').forEach(function (b) {
+      b.onclick = function () {
+        authMode = b.dataset.amode;
+        msgState = null;
+        renderDialog();
+      };
+    });
+
+    var subBtn = dlg.querySelector('#acc-submit');
+    if (subBtn) {
+      subBtn.onclick = function () {
+        if (busy) return;
+        var email = (dlg.querySelector('#acc-email').value || '').trim();
+        var pass = dlg.querySelector('#acc-pass').value || '';
+        var pInp = dlg.querySelector('#acc-pseudo');
+        var pseudo = pInp ? pInp.value.trim().slice(0, 40) : '';
+        if (!email || pass.length < 6) {
+          msgState = { type: 'err', text: t('errFields') };
+          renderDialog();
+          return;
+        }
+        busy = true;
+        var path = authMode === 'signup'
+          ? '/auth/v1/signup'
+          : '/auth/v1/token?grant_type=password';
+        var body = authMode === 'signup'
+          ? { email: email, password: pass, data: { pseudo: pseudo } }
+          : { email: email, password: pass };
+
+        sbAuth(path, body).then(function (res) {
+          session = {
+            access_token: res.access_token,
+            refresh_token: res.refresh_token,
+            user: res.user,
+            pseudo: pseudo ||
+              (res.user && res.user.user_metadata &&
+                res.user.user_metadata.pseudo) || '',
+            is_premium: false
+          };
+          writeJSON(K_AUTH, session);
+          return syncWithCloud();
+        }).then(function () {
+          busy = false;
+          msgState = {
+            type: 'ok',
+            text: authMode === 'signup' ? t('okSignup') : t('okLogin')
+          };
+          renderDialog();
+          setTimeout(function () { window.location.reload(); }, 900);
+        }).catch(function () {
+          busy = false;
+          msgState = { type: 'err', text: t('errAuth') };
+          renderDialog();
+        });
+      };
+    }
+
+    var syncBtn = dlg.querySelector('#acc-sync');
+    if (syncBtn) {
+      syncBtn.onclick = function () {
+        if (busy) return;
+        busy = true;
+        syncWithCloud().then(function () {
+          busy = false;
+          msgState = { type: 'ok', text: t('okSync') };
+          renderDialog();
+        }).catch(function () {
+          busy = false;
+          msgState = { type: 'err', text: t('errNet') };
+          renderDialog();
+        });
+      };
+    }
+
+    var saveP = dlg.querySelector('#acc-save-p');
+    if (saveP) {
+      saveP.onclick = function () {
+        var val = (dlg.querySelector('#acc-up-pseudo').value || '').trim();
+        pushProfile(val).then(function () {
+          msgState = { type: 'ok', text: t('okSync') };
+          paintChip();
+          renderDialog();
+        });
+      };
+    }
+
+    var outBtn = dlg.querySelector('#acc-out');
+    if (outBtn) {
+      outBtn.onclick = function () {
+        session = null;
+        localStorage.removeItem(K_AUTH);
+        msgState = null;
+        paintChip();
+        renderDialog();
+      };
+    }
+
+    var locSave = dlg.querySelector('#acc-loc-save');
+    if (locSave) {
+      locSave.onclick = function () {
+        var v = (dlg.querySelector('#acc-loc-pseudo').value || '').trim();
+        localProf.pseudo = v.slice(0, 40);
+        writeJSON(K_LOCAL, localProf);
+        msgState = { type: 'ok', text: t('okLocal') };
+        paintChip();
+        renderDialog();
+      };
+    }
+
+    var expBtn = dlg.querySelector('#acc-exp');
+    if (expBtn) {
+      expBtn.onclick = function () {
+        var blob = new Blob([JSON.stringify({
+          version: '1.0.0',
+          exportedAt: new Date().toISOString(),
+          pseudo: displayName(),
+          data: collectSnapshot()
+        }, null, 2)], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'justdo-backup-' +
+          new Date().toISOString().slice(0, 10) + '.json';
+        a.click();
+      };
+    }
+
+    var impBtn = dlg.querySelector('#acc-imp');
+    var fileInp = dlg.querySelector('#acc-file');
+    if (impBtn && fileInp) {
+      impBtn.onclick = function () { fileInp.click(); };
+      fileInp.onchange = function () {
+        var f = fileInp.files && fileInp.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var parsed = JSON.parse(reader.result);
+            var snap = parsed.data || parsed;
+            mergeSnapshot(snap);
+            msgState = { type: 'ok', text: t('okImport') };
+            renderDialog();
+            setTimeout(function () { window.location.reload(); }, 800);
+          } catch (e) {
+            msgState = { type: 'err', text: t('errImport') };
+            renderDialog();
+          }
+        };
+        reader.readAsText(f);
+      };
+    }
+  }
+
+  function init() {
+    paintChip();
+    if (session && session.access_token) {
+      syncWithCloud().catch(function () {});
+    }
+    document.addEventListener('click', function (e) {
+      var tEl = e.target && e.target.closest('#e-save, #e-del, #p-toggle');
+      if (tEl && session && session.access_token) {
+        setTimeout(function () {
+          pushProfile().catch(function () {});
+        }, 400);
+      }
+    });
+  }
+
+  window.justdoIsPremium = function () {
+    return !!(session && session.is_premium);
+  };
+  window.justdoOpenAccount = openDialog;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

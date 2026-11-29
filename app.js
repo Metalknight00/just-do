@@ -1,6 +1,5 @@
 'use strict';
 
-
 /* ===== Utilitaires ===== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) =>
@@ -16,7 +15,8 @@ const store = {
 };
 const pad = n => String(n).padStart(2, '0');
 const iso = d =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-` +
+  `${pad(d.getDate())}`;
 const parseISO = s => {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
@@ -40,6 +40,36 @@ function fmtH(v) {
   return m ? `${h} h ${pad(m)}` : `${h} h`;
 }
 
+/* ===== Icônes vectorielles du tiroir ===== */
+const NAV_ICO = {
+  rank: '<path d="M12 3l8 5v8l-8 5-8-5V8z"/>' +
+    '<path d="M12 8l4 2.5v5L12 18l-4-2.5v-5z"/>',
+  sleep: '<path d="M21 12.8A9 9 0 1 1 11.2 3 ' +
+    '7 7 0 0 0 21 12.8z"/>',
+  gym: '<path d="M6.5 6.5L17.5 17.5M3 10l7-7M14 21l7-7' +
+    'M2 6l4-4M18 22l4-4"/>',
+  prod: '<rect x="2" y="6" width="20" height="12" rx="2.5"/>' +
+    '<circle cx="12" cy="12" r="2.8"/>' +
+    '<path d="M6 10v4M18 10v4"/>',
+  custom: '<rect x="3" y="3" width="18" height="18" rx="4"/>' +
+    '<path d="M9 12l2 2 4-4"/>',
+  pomo: '<circle cx="12" cy="13" r="8"/>' +
+    '<path d="M12 9v4l2.5 2M9 2h6"/>',
+  meth: '<path d="M12 5.5A3 3 0 0 0 6.5 7a3.2 3.2 0 0 0-2.5 ' +
+    '3.2 3.2 3.2 0 0 0 1.2 2.5A3.2 3.2 0 0 0 6.5 18 3 3 0 0 ' +
+    '0 12 18.5"/>' +
+    '<path d="M12 5.5A3 3 0 0 1 17.5 7a3.2 3.2 0 0 1 2.5 ' +
+    '3.2 3.2 3.2 0 0 1-1.2 2.5A3.2 3.2 0 0 1 17.5 18 3 3 0 0 ' +
+    '1 12 18.5"/>' +
+    '<path d="M12 5.5v13M9 10c1 0 1.5.8 1.5 1.8M15 10c-1 ' +
+    '0-1.5.8-1.5 1.8"/>'
+};
+const navBtnHTML = (v, label) => {
+  const p = NAV_ICO[v] || NAV_ICO.custom;
+  return `<svg class="nav-ico" viewBox="0 0 24 24" ` +
+    `aria-hidden="true">${p}</svg>` +
+    `<span class="nav-tx">${escHTML(label)}</span>`;
+};
 
 /* ===== Textes FR / EN ===== */
 const I18N = {
@@ -144,12 +174,12 @@ const longDate = d => d.toLocaleDateString(locale(), {
   weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
 });
 
-
 /* ===== Configuration des tableaux ===== */
 const TRACKERS = {
   sleep: {
     name: { fr: 'Sommeil', en: 'Sleep' },
     kind: 'hours', max: 14, step: 0.5, def: 7.5,
+    presets: [6, 7, 7.5, 8, 8.5, 9],
     info: true, cats: null,
     rate: v => {
       if (v >= 7 && v <= 9) return 'g';
@@ -175,7 +205,8 @@ const TRACKERS = {
   },
   prod: {
     name: { fr: 'Productivité', en: 'Productivity' },
-    kind: 'hours', max: 12, step: 0.25, def: 2,
+    kind: 'hours', max: 24, step: 0.25, def: 2,
+    presets: [0.5, 1, 2, 3, 4, 6],
     cats: null,
     rate: v => (v >= 2 ? 'g' : v >= 1 ? 'y' : 'r'),
     legend: [
@@ -200,7 +231,6 @@ const valueText = (tr, r) => {
   return fmtH(r.value);
 };
 
-
 /* ===== Configuration personnelle (justdo-cfg) ===== */
 const KCFG = 'justdo-cfg';
 const PAL = [
@@ -211,7 +241,6 @@ const safeColor = c =>
   (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : '#8b8b8b');
 let cfg = null;
 const saveCfg = () => store.set(KCFG, cfg);
-
 
 function defaultSessions() {
   const fr = lang === 'fr';
@@ -247,7 +276,8 @@ function loadCfg() {
     c.custom = null;
   }
   cfg = c;
-  if (cfg.custom && (!data.custom || typeof data.custom !== 'object')) {
+  if (cfg.custom &&
+      (!data.custom || typeof data.custom !== 'object')) {
     data.custom = {};
   }
   saveCfg();
@@ -273,6 +303,7 @@ function syncTrackers() {
     const L = s => ({ fr: s, en: s });
     TRACKERS.custom = {
       name: nm, kind: 'hours', max: 16, step: 0.25, def: g,
+      presets: [h, g, g * 1.5],
       cats: null, goal: g, color: c.color,
       rate: v => (v >= g ? 'g' : v >= h ? 'y' : 'r'),
       legend: [
@@ -291,11 +322,9 @@ function syncTrackers() {
   }
 }
 
-
 /* ===== État ===== */
 let lang = localStorage.getItem('justdo-lang');
 if (lang !== 'fr' && lang !== 'en') lang = null;
-
 
 let data = store.get('justdo-data', {});
 ['sleep', 'gym', 'prod'].forEach(k => {
@@ -303,10 +332,8 @@ let data = store.get('justdo-data', {});
 });
 const saveData = () => store.set('justdo-data', data);
 
-
 const small = () =>
   !!(window.matchMedia && matchMedia('(max-width: 700px)').matches);
-
 
 let start = null, visits = null;
 let cur = 'sleep', page = 0, filter = 'all';
@@ -314,13 +341,10 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
-
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
-
-/* Pages hors tableaux : Pomodoro ici, les autres outils
-   s'enregistrent dans window.EXTRA_VIEWS (voir methodes.js) */
+/* Pages hors tableaux */
 const BUILTIN = {
   pomo: {
     el: '#pomo-view',
@@ -333,11 +357,9 @@ const extras = () =>
 const isView = v =>
   typeof v === 'string' && (!!TRACKERS[v] || !!extras()[v]);
 
-
 const todayIdx = () => diffDays(today0(), start);
 const defaultPage = () =>
   Math.max(0, Math.floor(todayIdx() / (periodW * 7)));
-
 
 /* ===== Démarrage ===== */
 function startApp() {
@@ -355,7 +377,6 @@ function startApp() {
   }
   start = parseISO(s);
 
-
   const ti = iso(today0());
   let firstToday = false;
   visits = store.get('justdo-visits', null);
@@ -369,11 +390,9 @@ function startApp() {
   }
   store.set('justdo-visits', visits);
 
-
   applyStatic();
   tickRing();
   setInterval(tickRing, 60000);
-
 
   let v = 'sleep';
   if (!firstToday) {
@@ -390,7 +409,6 @@ function tickRing() {
   $('#day-badge').style.setProperty('--p', p.toFixed(1));
 }
 
-
 function navLabel(v) {
   if (v === 'pomo') return 'Pomodoro';
   if (v === 'meth') return t('study');
@@ -399,14 +417,16 @@ function navLabel(v) {
   return ex ? ex.title() : v;
 }
 
-
 function applyStatic() {
   $$('[data-t]').forEach(e => {
     e.textContent = t(e.dataset.t);
   });
   $$('.nav-item[data-view]').forEach(b => {
-    b.textContent = navLabel(b.dataset.view);
+    const v = b.dataset.view;
+    b.innerHTML = navBtnHTML(v, navLabel(v));
   });
+  const tabMethSvg = $('#tabbar [data-go="meth"] svg');
+  if (tabMethSvg) tabMethSvg.innerHTML = NAV_ICO.meth;
   $('#day-badge').textContent = `${t('day')} ${visits.count}`;
   renderCustomNav();
 }
@@ -416,17 +436,17 @@ function renderCustomNav() {
   const box = $('#custom-nav');
   const c = cfg.custom;
   box.innerHTML = c
-    ? '<button class="nav-item" data-view="custom"></button>' : '';
+    ? '<button class="nav-item" data-view="custom"></button>'
+    : '';
   const b = $('.nav-item', box);
   if (b) {
-    b.textContent = c.name;
+    b.innerHTML = navBtnHTML('custom', c.name);
     b.onclick = () => setView('custom');
   }
   const add = $('#trk-add');
   add.textContent = c ? t('trkSoon') : t('trkNew');
   add.disabled = !!c;
 }
-
 
 /* ===== Navigation ===== */
 const openDrawer = () => {
@@ -466,21 +486,34 @@ $$(TABSEL).forEach(b => {
   b.onclick = () => goTab(b.dataset.go);
 });
 
-
 function openGroupOf(v) {
   const b = $(`.nav-item[data-view="${v}"]`);
   const g = b && b.closest('.grp');
   if (g) g.classList.add('open');
 }
 
+/* Halo d'ambiance dynamique selon la page */
+const AMB = {
+  sleep: 'rgba(120, 145, 255, .16)',
+  gym: 'rgba(255, 107, 107, .14)',
+  prod: 'rgba(45, 212, 123, .14)',
+  pomo: 'rgba(154, 164, 255, .17)',
+  meth: 'rgba(76, 195, 232, .14)',
+  rank: 'rgba(255, 212, 121, .15)'
+};
 
 function setView(v) {
   closeDrawer();
   store.set(KLAST, v);
   openGroupOf(v);
+  document.documentElement.style.setProperty(
+    '--amb', AMB[v] || 'rgba(154, 164, 255, .15)'
+  );
   $$('.nav-item[data-view]').forEach(b => {
     b.classList.toggle('active', b.dataset.view === v);
   });
+  const rv = $('#ranks-view');
+  if (rv) rv.classList.add('hidden');
   const all = extras();
   const ex = all[v];
   $$(TABSEL).forEach(b => {
@@ -508,7 +541,6 @@ function setView(v) {
   }
 }
 
-
 /* ===== Rendu du tableau ===== */
 function renderTracker() {
   renderToolbar();
@@ -522,7 +554,6 @@ function renderTracker() {
     pulseKey = null;
   }
 }
-
 
 function renderToolbar() {
   $('#period').innerHTML = [13, 26, 52].map((w, i) => {
@@ -557,7 +588,6 @@ $('#next').onclick = () => {
     renderTracker();
   }
 };
-
 
 function chipHTML(attr, id, label, on, color) {
   const dot = color
@@ -601,7 +631,6 @@ $('#filters').onclick = e => {
   renderStats();
   renderHeat();
 };
-
 
 function renderStats() {
   const tr = TRACKERS[cur], rec = data[cur];
@@ -660,7 +689,6 @@ function countUp(el, to, f) {
   })(t0);
 }
 
-
 /* Classe et style d'une case remplie */
 function cellOf(tr, rc) {
   if (tr.kind === 'hours') return ['c-' + tr.rate(rc.value), ''];
@@ -678,7 +706,6 @@ function renderHeat() {
   const en = animHeat ? ' enter' : '';
   animHeat = false;
   let h = '', lastM = -1, lastCol = -10;
-
 
   for (let c = 0; c < W; c++) {
     const d0 = addDays(start, base + c * 7);
@@ -740,7 +767,6 @@ function scrollToday() {
   box.scrollLeft += dx - box.clientWidth / 2;
 }
 
-
 function legendItems(tr) {
   if (cur === 'gym') {
     const a = cfg.sessions.map(s => ({
@@ -778,9 +804,10 @@ function renderLegend() {
   if (!tr.info) $('#info').classList.add('hidden');
 }
 $('#legend').onclick = e => {
-  if (e.target.closest('#q')) $('#info').classList.toggle('hidden');
+  if (e.target.closest('#q')) {
+    $('#info').classList.toggle('hidden');
+  }
 };
-
 
 /* ===== Info-bulle ===== */
 const tip = $('#tip');
@@ -790,10 +817,11 @@ $('#heat').addEventListener('mousemove', e => {
   const k = c.dataset.k, r = data[cur][k], tr = TRACKERS[cur];
   const line = r ? escHTML(valueText(tr, r)) : t('noEntry');
   tip.innerHTML =
-    `<b>${escHTML(longDate(parseISO(k)))}</b>
-${line}`;
+    `<b>${escHTML(longDate(parseISO(k)))}</b>\n${line}`;
   tip.style.opacity = 1;
-  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  const x = Math.min(
+    e.clientX + 14, innerWidth - tip.offsetWidth - 8
+  );
   tip.style.left = Math.max(8, x) + 'px';
   tip.style.top = (e.clientY + 16) + 'px';
 });
@@ -808,14 +836,30 @@ $('#heat').addEventListener('click', e => {
   }
 });
 
-
 /* ===== Fiche de saisie ===== */
+function ensurePresets() {
+  const w = $('#e-val-wrap');
+  if (!w || $('.e-stepper', w)) return;
+  const st = document.createElement('div');
+  st.className = 'e-stepper';
+  while (w.firstChild) st.appendChild(w.firstChild);
+  const pr = document.createElement('div');
+  pr.id = 'e-presets';
+  pr.className = 'e-presets';
+  w.appendChild(st);
+  w.appendChild(pr);
+}
 function paintVal() {
   const tr = TRACKERS[cur], el = $('#e-val');
   el.textContent = fmtH(entryVal);
   el.className = 'tx-' + tr.rate(entryVal);
+  $$('#e-presets .e-pre').forEach(b => {
+    b.classList.toggle('on',
+      Math.abs(+b.dataset.v - entryVal) < 0.01);
+  });
 }
 function openEntry(key) {
+  ensurePresets();
   const tr = TRACKERS[cur], ex = data[cur][key];
   const has = tr.cats && tr.cats.length;
   editDate = key;
@@ -823,7 +867,17 @@ function openEntry(key) {
   entryCat = ex ? ex.cat : (has ? tr.cats[0][0] : null);
   $('#e-title').textContent = tr.name[lang];
   $('#e-date').textContent = longDate(parseISO(key));
-  $('#e-val-wrap').classList.toggle('hidden', tr.kind === 'binary');
+  $('#e-val-wrap').classList.toggle('hidden',
+    tr.kind === 'binary');
+  const pr = $('#e-presets');
+  if (pr && tr.presets) {
+    pr.innerHTML = tr.presets.map(v =>
+      `<button type="button" class="e-pre" data-v="${v}">` +
+      `${fmtH(v)}</button>`
+    ).join('');
+  } else if (pr) {
+    pr.innerHTML = '';
+  }
   if (has) {
     $('#e-cats').innerHTML = tr.cats.map(([id, l]) =>
       chipHTML('data-c', id, l[lang], id === entryCat,
@@ -845,6 +899,12 @@ $('#fab').onclick = () => {
   openEntry(iso(today0()));
 };
 $('#e-val-wrap').onclick = e => {
+  const p = e.target.closest('[data-v]');
+  if (p) {
+    entryVal = +p.dataset.v;
+    paintVal();
+    return;
+  }
   const b = e.target.closest('[data-d]');
   if (!b) return;
   const tr = TRACKERS[cur];
@@ -877,7 +937,6 @@ $('#e-cancel').onclick = () => $('#entry-dlg').close();
 $('#entry-dlg').addEventListener('click', e => {
   if (e.target === e.currentTarget) e.currentTarget.close();
 });
-
 
 /* ===== Fenêtres de réglage (séances, tableau perso) ===== */
 let dlg = null, cfgMode = '';
@@ -931,13 +990,13 @@ function onCfgInput(e) {
   }
 }
 
-
 /* --- Séances de sport --- */
 function openSessions() {
   const d = getDlg();
   cfgMode = 'sessions';
-  draft = cfg.sessions.map(s => ({ id: s.id, name: s.name,
-    color: s.color }));
+  draft = cfg.sessions.map(s => ({
+    id: s.id, name: s.name, color: s.color
+  }));
   drawSessions();
   d.showModal();
 }
@@ -995,12 +1054,13 @@ function sessClick(b) {
     saveCfg();
     syncTrackers();
     if (filter !== 'all' &&
-        !cfg.sessions.some(s => s.id === filter)) filter = 'all';
+        !cfg.sessions.some(s => s.id === filter)) {
+      filter = 'all';
+    }
     dlg.close();
     renderTracker();
   }
 }
-
 
 /* --- Tableau perso --- */
 function openCustom(isNew) {
@@ -1009,8 +1069,8 @@ function openCustom(isNew) {
   cuNew = isNew;
   cuSure = false;
   const c = cfg.custom;
-  cu = c ? { name: c.name, type: c.type, goal: c.goal,
-    color: c.color }
+  cu = c
+    ? { name: c.name, type: c.type, goal: c.goal, color: c.color }
     : { name: '', type: 'hours', goal: 2, color: PAL[5] };
   drawCustom();
   d.showModal();
@@ -1024,8 +1084,8 @@ function drawCustom() {
     `${escHTML(lab)}</button>`;
   const typeBlock = cuNew
     ? '<div class="cfg-seg">' +
-      seg('hours', t('typeHours')) + seg('binary', t('typeYes')) +
-      '</div>'
+      seg('hours', t('typeHours')) +
+      seg('binary', t('typeYes')) + '</div>'
     : `<div class="cfg-fixed">` +
       `${escHTML(t(hours ? 'typeHours' : 'typeYes'))}</div>`;
   const opt = hours
@@ -1049,9 +1109,9 @@ function drawCustom() {
     `placeholder="${escHTML(t('trkNamePh'))}">` +
     `<label class="cfg-lab">${escHTML(t('trkType'))}</label>` +
     typeBlock + opt +
-    `<p class="cfg-hint">${escHTML(t(hours ? 'hintHours' : 'hintYes'))}` +
-    '</p>' + del +
-    actionsHTML(t(cuNew ? 'create' : 'save'));
+    `<p class="cfg-hint">` +
+    `${escHTML(t(hours ? 'hintHours' : 'hintYes'))}</p>` +
+    del + actionsHTML(t(cuNew ? 'create' : 'save'));
 }
 
 function customClick(b) {
@@ -1098,7 +1158,6 @@ function customClick(b) {
   }
 }
 
-
 /* ===== Effet de vague au clic ===== */
 const RIPPLE =
   '.primary, .ghost, .nav-item, .nav-add, .chip, .fab, .step, ' +
@@ -1119,7 +1178,6 @@ document.addEventListener('pointerdown', e => {
   setTimeout(() => s.remove(), 650);
 });
 
-
 /* ===== Langue + fonctions console ===== */
 $$('#lang-screen [data-lang]').forEach(b => {
   b.onclick = () => {
@@ -1128,7 +1186,6 @@ $$('#lang-screen [data-lang]').forEach(b => {
     startApp();
   };
 });
-
 
 window.resetAll = function () {
   Object.keys(localStorage)
@@ -1170,9 +1227,7 @@ window.setDay = function (n = 5) {
   location.reload();
 };
 
-
 /* ===== Lancement ===== */
-/* On attend que pomodoro.js et methodes.js soient chargés */
 function boot() {
   if (lang) startApp();
   else $('#lang-screen').classList.remove('hidden');

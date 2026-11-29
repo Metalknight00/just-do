@@ -1,0 +1,263 @@
+/* ==========================================================================
+   Just do - Comptes Cloud & Local (v1.0.0 Obsidian Edition)
+   ========================================================================== */
+
+.acc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 9px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .05),
+      rgba(255, 255, 255, .015)),
+    var(--panel);
+  border: 1px solid var(--line2);
+  color: var(--txt);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform .2s var(--ease), border-color .25s,
+    box-shadow .25s, background .25s;
+}
+.acc-chip:hover {
+  transform: translateY(-1.5px);
+  border-color: var(--acc);
+  box-shadow: 0 6px 20px -6px rgba(154, 164, 255, .45);
+}
+.acc-chip:active {
+  transform: scale(.96);
+}
+.acc-chip-ico {
+  width: 15px;
+  height: 15px;
+  stroke: var(--acc);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex: none;
+}
+.acc-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mut);
+  flex: none;
+}
+.acc-chip.online .acc-chip-dot {
+  background: var(--g);
+  box-shadow: 0 0 8px var(--g);
+}
+.acc-chip-pro {
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #ffd479, #f0b438);
+  color: #050508;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+/* Fenêtre modale Compte */
+#acc-dlg {
+  width: min(94vw, 460px);
+}
+.acc-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 18px;
+  background: rgba(255, 255, 255, .025);
+  border: 1px solid var(--line2);
+  border-radius: var(--rad-m);
+}
+.acc-tabs button {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: var(--rad-s);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mut);
+  transition: background .25s, color .25s, box-shadow .25s;
+}
+.acc-tabs button.on {
+  background: var(--acc-d);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(154, 164, 255, .32);
+}
+
+.acc-box {
+  padding: 16px;
+  border-radius: var(--rad-m);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .035),
+      rgba(255, 255, 255, .01)),
+    var(--panel2);
+  border: 1px solid var(--line2);
+  margin-bottom: 14px;
+  animation: fade .3s var(--ease);
+}
+.acc-sub {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mut);
+  margin-bottom: 14px;
+}
+
+.acc-switch {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.acc-switch button {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: var(--rad-s);
+  border: 1px solid var(--line2);
+  background: rgba(255, 255, 255, .02);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mut);
+  transition: border-color .2s, color .2s, background .2s;
+}
+.acc-switch button.on {
+  border-color: var(--acc);
+  background: var(--acc-d);
+  color: #fff;
+}
+
+.acc-field {
+  margin-bottom: 12px;
+}
+.acc-field label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+}
+.acc-in {
+  width: 100%;
+  padding: 10px 13px;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--rad-s);
+  color: var(--txt);
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.acc-in:focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px rgba(154, 164, 255, .15);
+}
+
+.acc-msg {
+  padding: 10px 12px;
+  border-radius: var(--rad-s);
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin: 10px 0;
+  border: 1px solid var(--line2);
+  background: rgba(255, 255, 255, .03);
+  color: var(--txt);
+}
+.acc-msg.ok {
+  border-color: rgba(45, 212, 123, .45);
+  background: rgba(45, 212, 123, .1);
+  color: #8affc1;
+}
+.acc-msg.err {
+  border-color: rgba(239, 75, 80, .45);
+  background: rgba(239, 75, 80, .1);
+  color: #ff9498;
+}
+
+/* Carte de profil connecté */
+.acc-prof-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.acc-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--acc-d);
+  border: 1.5px solid var(--acc);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff;
+  box-shadow: 0 0 18px -4px rgba(154, 164, 255, .5);
+  flex: none;
+}
+.acc-prof-info {
+  flex: 1;
+  min-width: 0;
+}
+.acc-prof-name {
+  font-size: 16px;
+  font-weight: 750;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acc-prof-mail {
+  font-size: 12px;
+  color: var(--mut);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acc-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--rad-s);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  margin-bottom: 10px;
+  font-size: 12.5px;
+}
+.acc-plan {
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 750;
+  border: 1px solid var(--line2);
+  color: var(--mut);
+}
+.acc-plan.pro {
+  background: linear-gradient(135deg, #ffd479, #f0b438);
+  color: #050508;
+  border-color: #ffd479;
+  box-shadow: 0 0 14px rgba(255, 212, 121, .35);
+}
+
+.acc-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.acc-btn-row > button {
+  flex: 1 1 auto;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .acc-chip-txt {
+    max-width: 78px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

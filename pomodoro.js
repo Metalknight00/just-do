@@ -1,707 +1,659 @@
+/* ==========================================================================
+   Just do - Pomodoro (v0.7.0 Obsidian Deep Focus)
+   ========================================================================== */
 (function () {
-  'use strict';
+  var KS = 'justdo-pomo-settings';
+  var KT = 'justdo-pomo-tasks';
+  var KST = 'justdo-pomo-state';
 
-
-  const KS = 'justdo-pomo-settings';
-  const KT = 'justdo-pomo-tasks';
-  const KST = 'justdo-pomo-state';
-  const DEF = {
+  var DEF = {
     a: 25, b: 50, short: 5, long: 15, every: 4,
-    autoBreaks: false, autoPomos: false, autoCheck: false,
-    bottom: true, sound: true
+    autoBreaks: false, autoPomos: false,
+    autoCheck: false, bottom: true, sound: true
   };
 
-
-  const PT = {
+  var P = {
     fr: {
-      pomodoro: 'Pomodoro', short: 'Pause courte',
-      long: 'Pause longue',
-      start: 'DÉMARRER', pause: 'PAUSE', skip: 'Passer',
-      reset: 'Remettre à zéro',
-      noTask: 'Aucune tâche sélectionnée', tasks: 'Tâches',
-      none: "Aucune tâche pour l'instant. " +
-        'Ajoute-en une pour commencer.',
-      add: 'Ajouter une tâche',
-      pomos: 'Pomos', finish: 'Fin prévue',
-      settings: 'Réglages',
+      focus: 'Focus', short: 'Pause courte', long: 'Pause longue',
+      start: 'Démarrer', pause: 'Pause',
+      reset: 'Réinitialiser', skip: 'Passer',
+      cycle: 'Session', settings: 'Réglages',
+      tasks: 'Tâches', actions: 'Actions',
+      addTask: '+ Ajouter une tâche',
+      titlePh: 'Que dois-tu accomplir ?',
+      notePh: 'Ajouter une note (optionnel)...',
+      estLab: 'Pomodoros estimés (terminés / objectif)',
+      edit: 'Éditer', save: 'Enregistrer', cancel: 'Annuler',
+      del: 'Supprimer', emptyTasks: 'Aucune tâche pour le moment.',
       clearDone: 'Supprimer les tâches terminées',
-      clearAct: 'Remettre les pomodoros à 0',
-      clearAll: 'Tout supprimer',
-      confirmAll: 'Supprimer toutes les tâches ?',
-      confirmSwitch: 'Le minuteur tourne. Changer de minuteur ?',
-      confirmSkip: 'Le minuteur tourne. Passer à la suite ?',
-      titlePh: 'Sur quoi vas-tu travailler ?',
-      actEst: 'Réalisés / Estimés',
-      type: 'Type de pomodoro',
-      notePh: 'Note (optionnel)',
-      del: 'Supprimer', cancel: 'Annuler', save: 'Enregistrer',
-      setTitle: 'Réglages', sTimes: 'Durées (minutes)',
-      sA: 'Pomodoro type A', sB: 'Pomodoro type B',
-      sShort: 'Pause courte', sLong: 'Pause longue',
-      sEvery: 'Pause longue tous les (pomodoros)',
-      sAuto: 'Automatisme',
-      sAutoB: 'Démarrer les pauses automatiquement',
-      sAutoP: 'Démarrer les pomodoros automatiquement',
-      sAutoC: 'Cocher la tâche quand elle est finie',
-      sBottom: 'Mettre les tâches terminées en bas',
-      sSound: 'Son à la fin', min: 'min',
-      doneTitle: 'Terminé',
-      doneBody: 'Bien joué. Prends ta pause.',
-      backBody: 'On reprend.'
+      unchkAll: 'Tout décocher',
+      clearAll: 'Tout effacer',
+      pomos: 'Pomos', finishAt: 'Fin estimée',
+      cfgTitle: 'Réglages du Pomodoro',
+      timers: 'Durées (minutes)',
+      pomoA: 'Focus court', pomoB: 'Focus long',
+      sBreak: 'Pause courte', lBreak: 'Pause longue',
+      lEvery: 'Pause longue tous les (sessions)',
+      auto: 'Automatisation',
+      autoB: 'Démarrer les pauses automatiquement',
+      autoP: 'Démarrer les pomodoros automatiquement',
+      taskOpt: 'Gestion des tâches',
+      autoC: 'Cocher la tâche quand ses pomodoros sont atteints',
+      bot: 'Déplacer les tâches cochées en bas',
+      snd: 'Signal sonore en fin de session',
+      done: 'Fermer'
     },
     en: {
-      pomodoro: 'Pomodoro', short: 'Short break',
-      long: 'Long break',
-      start: 'START', pause: 'PAUSE', skip: 'Skip',
-      reset: 'Reset',
-      noTask: 'No task selected', tasks: 'Tasks',
-      none: 'No tasks yet. Add one to get started.',
-      add: 'Add task',
-      pomos: 'Pomos', finish: 'Finish at',
-      settings: 'Settings',
-      clearDone: 'Clear finished tasks',
-      clearAct: 'Clear act pomodoros',
-      clearAll: 'Clear all tasks',
-      confirmAll: 'Delete all tasks?',
-      confirmSwitch: 'The timer is running. Switch timer?',
-      confirmSkip: 'The timer is running. Skip to the next one?',
+      focus: 'Focus', short: 'Short break', long: 'Long break',
+      start: 'Start', pause: 'Pause',
+      reset: 'Reset', skip: 'Skip',
+      cycle: 'Session', settings: 'Settings',
+      tasks: 'Tasks', actions: 'Actions',
+      addTask: '+ Add task',
       titlePh: 'What are you working on?',
-      actEst: 'Act / Est Pomodoros',
-      type: 'Pomodoro type',
-      notePh: 'Note (optional)',
-      del: 'Delete', cancel: 'Cancel', save: 'Save',
-      setTitle: 'Settings', sTimes: 'Durations (minutes)',
-      sA: 'Pomodoro type A', sB: 'Pomodoro type B',
-      sShort: 'Short break', sLong: 'Long break',
-      sEvery: 'Long break every (pomodoros)',
-      sAuto: 'Automation',
-      sAutoB: 'Auto start breaks',
-      sAutoP: 'Auto start pomodoros',
-      sAutoC: 'Auto check tasks when finished',
-      sBottom: 'Move finished tasks to the bottom',
-      sSound: 'Sound at the end', min: 'min',
-      doneTitle: 'Done',
-      doneBody: 'Well done. Take your break.',
-      backBody: "Let's go again."
+      notePh: 'Add a note (optional)...',
+      estLab: 'Estimated pomodoros (done / target)',
+      edit: 'Edit', save: 'Save', cancel: 'Cancel',
+      del: 'Delete', emptyTasks: 'No tasks yet.',
+      clearDone: 'Clear completed tasks',
+      unchkAll: 'Uncheck all',
+      clearAll: 'Clear all',
+      pomos: 'Pomos', finishAt: 'Finish at',
+      cfgTitle: 'Pomodoro settings',
+      timers: 'Timers (minutes)',
+      pomoA: 'Short focus', pomoB: 'Long focus',
+      sBreak: 'Short break', lBreak: 'Long break',
+      lEvery: 'Long break interval (sessions)',
+      auto: 'Automation',
+      autoB: 'Auto-start breaks',
+      autoP: 'Auto-start pomodoros',
+      taskOpt: 'Task behavior',
+      autoC: 'Auto-complete task when target is reached',
+      bot: 'Move completed tasks to bottom',
+      snd: 'Play sound when timer ends',
+      done: 'Close'
     }
   };
-  const L = () => PT[lang] || PT.fr;
-  const ESC = {
-    '&': '&amp;', '<': '&lt;', '>': '&gt;',
-    '"': '&quot;', "'": '&#39;'
-  };
-  const esc = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
-  const mmss = s => {
-    s = Math.max(0, Math.round(s));
-    return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
-  };
-  const clamp = (v, a, b, d) => {
-    v = parseInt(v, 10);
-    return isNaN(v) ? d : Math.min(b, Math.max(a, v));
-  };
 
+  function lg() { return (typeof lang === 'string' && P[lang]) ? lang : 'fr'; }
+  function tr(k) { return P[lg()][k] || P.fr[k] || k; }
 
-  /* ===== État ===== */
-  let S = Object.assign({}, DEF, store.get(KS, {}));
-  let tasks = store.get(KT, []);
-  if (!Array.isArray(tasks)) tasks = [];
-  let st = Object.assign({
-    mode: 'pomo', running: false, endAt: 0,
-    remaining: null, total: 0,
-    cycle: 0, count: 0, day: '', active: null
-  }, store.get(KST, {}));
-  let editing = null, draft = null;
+  function num(v, d, min, max) {
+    var n = parseInt(v, 10);
+    if (!Number.isFinite(n)) return d;
+    return Math.max(min, Math.min(max, n));
+  }
 
+  var cfgP = loadS();
+  var tasks = loadT();
+  var st = loadSt();
+  var tickId = null;
+  var editId = null;
+  var menuOpen = false;
 
-  const persist = () => {
-    store.set(KS, S);
-    store.set(KT, tasks);
-    store.set(KST, st);
-  };
-  const visible = () => {
-    const v = $('#pomo-view');
-    return v && !v.classList.contains('hidden');
-  };
-  const ordered = () => S.bottom
-    ? tasks.filter(x => !x.done).concat(tasks.filter(x => x.done))
-    : tasks.slice();
+  function loadS() {
+    var r = store.get(KS, {}) || {};
+    return {
+      a: num(r.a, DEF.a, 1, 180),
+      b: num(r.b, DEF.b, 1, 240),
+      short: num(r.short, DEF.short, 1, 60),
+      long: num(r.long, DEF.long, 1, 90),
+      every: num(r.every, DEF.every, 1, 12),
+      autoBreaks: !!r.autoBreaks,
+      autoPomos: !!r.autoPomos,
+      autoCheck: !!r.autoCheck,
+      bottom: r.bottom !== undefined ? !!r.bottom : DEF.bottom,
+      sound: r.sound !== undefined ? !!r.sound : DEF.sound
+    };
+  }
+  function saveS() { store.set(KS, cfgP); }
 
+  function loadT() {
+    var a = store.get(KT, []);
+    if (!Array.isArray(a)) return [];
+    return a.filter(function (x) { return x && typeof x.txt === 'string'; })
+      .map(function (x) {
+        return {
+          id: String(x.id || Math.random().toString(36).slice(2, 9)),
+          txt: x.txt.slice(0, 140),
+          note: typeof x.note === 'string' ? x.note.slice(0, 400) : '',
+          est: num(x.est, 1, 1, 99),
+          done: num(x.done, 0, 0, 999),
+          checked: !!x.checked
+        };
+      });
+  }
+  function saveT() { store.set(KT, tasks); }
+
+  function durSec(mode, preset) {
+    var pr = preset || (st ? st.preset : 'a');
+    if (mode === 'short') return cfgP.short * 60;
+    if (mode === 'long') return cfgP.long * 60;
+    return (pr === 'b' ? cfgP.b : cfgP.a) * 60;
+  }
+
+  function loadSt() {
+    var r = store.get(KST, null) || {};
+    var mode = ['focus', 'short', 'long'].includes(r.mode) ? r.mode : 'focus';
+    var preset = r.preset === 'b' ? 'b' : 'a';
+    var d = durSec(mode, preset);
+    return {
+      mode: mode,
+      preset: preset,
+      rem: Number.isFinite(r.rem) && r.rem > 0 ? Math.min(r.rem, 86400) : d,
+      run: !!r.run,
+      endAt: Number.isFinite(r.endAt) ? r.endAt : null,
+      doneCount: num(r.doneCount, 0, 0, 9999),
+      activeId: typeof r.activeId === 'string' ? r.activeId : null
+    };
+  }
+  function saveSt() { store.set(KST, st); }
+
+  function fmt(sec) {
+    var s = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return pad(m) + ':' + pad(r);
+  }
+
+  function beep() {
+    if (!cfgP.sound) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      [0, 0.22, 0.44].forEach(function (t0, i) {
+        var o = ctx.createOscillator();
+        var g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = i === 2 ? 784 : 587.33;
+        g.gain.setValueAtTime(0.0001, ctx.currentTime + t0);
+        g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t0 + 0.18);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(ctx.currentTime + t0);
+        o.stop(ctx.currentTime + t0 + 0.19);
+      });
+    } catch (e) {}
+  }
+
+  function syncClock() {
+    if (!st.run || !st.endAt) return;
+    var left = (st.endAt - Date.now()) / 1000;
+    if (left <= 0) complete(false);
+    else st.rem = left;
+  }
+
+  function startLoop() {
+    stopLoop();
+    tickId = setInterval(function () {
+      if (!st.run) return stopLoop();
+      var left = (st.endAt - Date.now()) / 1000;
+      if (left <= 0) complete(false);
+      else {
+        st.rem = left;
+        paintTime();
+      }
+    }, 250);
+  }
+
+  function stopLoop() {
+    if (tickId) { clearInterval(tickId); tickId = null; }
+  }
+
+  function toggleRun() {
+    syncClock();
+    if (st.run) {
+      st.rem = Math.max(1, Math.ceil((st.endAt - Date.now()) / 1000));
+      st.run = false;
+      st.endAt = null;
+      stopLoop();
+    } else {
+      if (st.rem <= 0) st.rem = durSec(st.mode);
+      st.run = true;
+      st.endAt = Date.now() + st.rem * 1000;
+      startLoop();
+    }
+    saveSt();
+    render();
+  }
+
+  function resetTimer() {
+    stopLoop();
+    st.run = false;
+    st.endAt = null;
+    st.rem = durSec(st.mode);
+    saveSt();
+    render();
+  }
+
+  function switchMode(mode) {
+    stopLoop();
+    st.mode = mode;
+    st.run = false;
+    st.endAt = null;
+    st.rem = durSec(mode);
+    saveSt();
+    render();
+  }
+
+  function switchPreset(pr) {
+    st.preset = pr === 'b' ? 'b' : 'a';
+    if (st.mode === 'focus' && !st.run) st.rem = durSec('focus');
+    saveSt();
+    render();
+  }
 
   function activeTask() {
-    let a = tasks.find(x => x.id === st.active && !x.done);
-    if (!a) {
-      a = ordered().find(x => !x.done) || null;
-      st.active = a ? a.id : null;
-    }
-    return a;
-  }
-  function duration(m) {
-    if (m === 'short') return S.short * 60;
-    if (m === 'long') return S.long * 60;
-    const a = activeTask();
-    return (a && a.type === 'b' ? S.b : S.a) * 60;
-  }
-  const remainingNow = () => st.running
-    ? Math.max(0, Math.round((st.endAt - Date.now()) / 1000))
-    : st.remaining;
-
-
-  function ensureDay() {
-    const d = iso(today0());
-    if (st.day !== d) { st.day = d; st.count = 0; }
-  }
-  function refreshIdle() {
-    if (!st.running && st.remaining === st.total) {
-      st.remaining = st.total = duration(st.mode);
-    }
-  }
-  function commit() {
-    refreshIdle();
-    persist();
-    if (visible()) render();
-    paintTime();
+    if (!tasks.length) return null;
+    var found = tasks.find(function (x) { return x.id === st.activeId; });
+    if (found) return found;
+    var un = tasks.find(function (x) { return !x.checked; }) || tasks[0];
+    st.activeId = un ? un.id : null;
+    return un;
   }
 
+  function sortTasks() {
+    if (!cfgP.bottom) return;
+    tasks.sort(function (a, b) {
+      return (a.checked === b.checked) ? 0 : (a.checked ? 1 : -1);
+    });
+  }
 
-  /* ===== Points (rangs) ===== */
   function logPomo(sec) {
-    const min = Math.round(sec / 60);
-    const go = () => {
-      if (typeof window.rangsLogPomo === 'function') {
-        window.rangsLogPomo(min);
-      }
-    };
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', go);
-    } else {
-      go();
+    if (typeof window.rangsLogPomo === 'function') {
+      window.rangsLogPomo(Math.max(1, Math.round(sec / 60)));
     }
   }
 
-
-  /* ===== Son et notification ===== */
-  let actx = null;
-  function audio() {
-    if (!actx) {
-      const C = window.AudioContext || window.webkitAudioContext;
-      actx = C ? new C() : null;
-    }
-    if (actx && actx.state === 'suspended') actx.resume();
-    return actx;
-  }
-  function beep() {
-    if (!S.sound) return;
-    try {
-      const c = audio();
-      if (!c) return;
-      [0, 0.28, 0.56].forEach(d => {
-        const o = c.createOscillator();
-        const g = c.createGain();
-        const t0 = c.currentTime + d;
-        o.frequency.value = 880;
-        o.connect(g);
-        g.connect(c.destination);
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
-        o.start(t0);
-        o.stop(t0 + 0.22);
-      });
-    } catch (e) { /* ignore */ }
-  }
-  function notify(was) {
-    try {
-      if ('Notification' in window &&
-          Notification.permission === 'granted') {
-        const l = L();
-        new Notification(l.doneTitle + ' · Just do', {
-          body: was === 'pomo' ? l.doneBody : l.backBody
-        });
-      }
-    } catch (e) { /* ignore */ }
-  }
-
-
-  /* ===== Minuteur ===== */
-  function startTimer() {
-    if (st.running) return;
-    if (st.remaining <= 0) {
-      st.remaining = st.total = duration(st.mode);
-    }
-    audio();
-    if ('Notification' in window &&
-        Notification.permission === 'default') {
-      Notification.requestPermission();
-    }
-    st.endAt = Date.now() + st.remaining * 1000;
-    st.running = true;
-  }
-  function pauseTimer() {
-    if (!st.running) return;
-    st.remaining = remainingNow();
-    st.running = false;
-  }
   function complete(silent) {
-    const was = st.mode;
-    st.running = false;
-    ensureDay();
-    if (was === 'pomo') {
-      logPomo(st.total || duration('pomo'));
-      st.count++;
-      st.cycle++;
-      const a = activeTask();
-      if (a) {
-        a.act++;
-        if (S.autoCheck && a.act >= a.est) a.done = true;
+    stopLoop();
+    if (!silent) beep();
+    var wasFocus = st.mode === 'focus';
+    if (wasFocus) {
+      if (!silent) logPomo(durSec('focus'));
+      st.doneCount += 1;
+      var tk = activeTask();
+      if (tk) {
+        tk.done += 1;
+        if (cfgP.autoCheck && tk.done >= tk.est) tk.checked = true;
+        sortTasks();
+        saveT();
       }
-      st.mode = (st.cycle % S.every === 0) ? 'long' : 'short';
+      var isLong = (st.doneCount % cfgP.every) === 0;
+      st.mode = isLong ? 'long' : 'short';
+      st.rem = durSec(st.mode);
+      st.run = !!cfgP.autoBreaks && !silent;
     } else {
-      st.mode = 'pomo';
+      st.mode = 'focus';
+      st.rem = durSec('focus');
+      st.run = !!cfgP.autoPomos && !silent;
     }
-    st.remaining = st.total = duration(st.mode);
-    if (!silent) {
-      beep();
-      notify(was);
-      const auto = st.mode === 'pomo' ? S.autoPomos : S.autoBreaks;
-      if (auto) startTimer();
-    }
-    persist();
-    if (visible()) render();
-    paintTime();
+    st.endAt = st.run ? Date.now() + st.rem * 1000 : null;
+    saveSt();
+    if (st.run) startLoop();
+    render();
   }
-
 
   function paintTime() {
-    const rem = remainingNow();
-    const pt = $('#pt');
-    if (pt) pt.textContent = mmss(rem);
-    const pb = $('#pb');
-    if (pb) {
-      const p = st.total ? (1 - rem / st.total) * 100 : 0;
-      pb.style.width = Math.min(100, Math.max(0, p)) + '%';
+    var s = Math.max(0, st.rem);
+    var tot = Math.max(1, durSec(st.mode));
+    var ratio = Math.max(0, Math.min(1, s / tot));
+    var el = $('#pt');
+    if (el) el.textContent = fmt(s);
+    var pr = $('#pr');
+    if (pr) {
+      var C = 666.02;
+      pr.style.strokeDashoffset = (C * (1 - ratio)).toFixed(2);
     }
-    document.title = st.running ? `${mmss(rem)} · Just do` : 'Just do';
+    var pb = $('#pb');
+    if (pb) pb.style.width = ((1 - ratio) * 100).toFixed(1) + '%';
+    var pc = $('#pomo-view .pomo-card');
+    if (pc) pc.classList.toggle('running', !!st.run);
   }
-  function tick() {
-    if (st.running && remainingNow() <= 0) {
-      complete(false);
-      return;
-    }
+
+  function editorHTML(tk) {
+    var isNew = !tk;
+    var title = isNew ? '' : tk.txt;
+    var note = isNew ? '' : (tk.note || '');
+    var est = isNew ? 1 : tk.est;
+    var done = isNew ? 0 : tk.done;
+    return '<div class="ped" id="p-ed">' +
+      '<input type="text" class="ed-title" id="ed-txt" maxlength="140" ' +
+        'placeholder="' + tr('titlePh') + '" value="' + escHTML(title) + '">' +
+      '<div class="ed-row">' +
+        '<span class="ed-lab">' + tr('estLab') + '</span>' +
+        '<div class="ed-nums">' +
+          (!isNew
+            ? '<input type="number" class="num" id="ed-done" min="0" ' +
+                'max="999" value="' + done + '"><span>/</span>'
+            : '') +
+          '<input type="number" class="num" id="ed-est" min="1" max="99" ' +
+            'value="' + est + '">' +
+          '<button type="button" class="step sm" data-ed="-1">&minus;</button>' +
+          '<button type="button" class="step sm" data-ed="1">+</button>' +
+        '</div>' +
+      '</div>' +
+      '<textarea class="ed-note" id="ed-note" maxlength="400" ' +
+        'placeholder="' + tr('notePh') + '">' + escHTML(note) + '</textarea>' +
+      '<div class="ed-actions">' +
+        (!isNew
+          ? '<button type="button" class="ghost danger" id="ed-del">' +
+              tr('del') + '</button>'
+          : '') +
+        '<span class="sp"></span>' +
+        '<button type="button" class="ghost" id="ed-can">' +
+          tr('cancel') + '</button>' +
+        '<button type="button" class="primary" id="ed-ok">' +
+          tr('save') + '</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function render() {
+    var root = $('#pomo-view');
+    if (!root) return;
+    syncClock();
+    if (st.run && !tickId) startLoop();
+
+    var curTk = activeTask();
+    var curLabel = curTk ? curTk.txt : tr(st.mode);
+
+    var tkHtml = tasks.map(function (tk) {
+      if (editId === tk.id) return editorHTML(tk);
+      var act = curTk && tk.id === curTk.id;
+      return '<div class="task' + (tk.checked ? ' done' : '') +
+        (act ? ' active' : '') + '" data-id="' + tk.id + '">' +
+        '<button class="chk" data-act="chk" aria-label="Check"></button>' +
+        '<div class="t-body" data-act="sel">' +
+          '<div class="t-title">' + escHTML(tk.txt) + '</div>' +
+          (tk.note
+            ? '<div class="t-note">' + escHTML(tk.note) + '</div>'
+            : '') +
+        '</div>' +
+        '<div class="t-count">' + tk.done + ' / ' + tk.est + '</div>' +
+        '<button class="t-edit" data-act="edit">' + tr('edit') + '</button>' +
+      '</div>';
+    }).join('');
+
+    var totDone = 0, totEst = 0, remPomos = 0;
+    tasks.forEach(function (tk) {
+      totDone += tk.done;
+      totEst += tk.est;
+      if (!tk.checked) remPomos += Math.max(0, tk.est - tk.done);
+    });
+    var fMin = st.preset === 'b' ? cfgP.b : cfgP.a;
+    var remMin = remPomos * fMin;
+    var endDt = new Date(Date.now() + remMin * 60000);
+    var endStr = pad(endDt.getHours()) + ':' + pad(endDt.getMinutes());
+
+    root.innerHTML =
+      '<div class="pomo-wrap">' +
+        '<div class="pomo-top">' +
+          '<div class="pomo-tabs">' +
+            '<button class="' + (st.preset === 'a' ? 'on' : '') +
+              '" data-pr="a">' + cfgP.a + ' / ' + cfgP.short + ' min</button>' +
+            '<button class="' + (st.preset === 'b' ? 'on' : '') +
+              '" data-pr="b">' + cfgP.b + ' / ' + cfgP.long + ' min</button>' +
+          '</div>' +
+          '<span class="sp"></span>' +
+          '<button class="ghost sm" id="p-cfg-btn">' +
+            tr('settings') + '</button>' +
+        '</div>' +
+
+        '<div class="pomo-card' + (st.run ? ' running' : '') + '">' +
+          '<div class="pomo-tabs">' +
+            '<button class="' + (st.mode === 'focus' ? 'on' : '') +
+              '" data-m="focus">' + tr('focus') + '</button>' +
+            '<button class="' + (st.mode === 'short' ? 'on' : '') +
+              '" data-m="short">' + tr('short') + '</button>' +
+            '<button class="' + (st.mode === 'long' ? 'on' : '') +
+              '" data-m="long">' + tr('long') + '</button>' +
+          '</div>' +
+
+          '<div class="pomo-dial">' +
+            '<svg class="pomo-ring" viewBox="0 0 240 240" aria-hidden="true">' +
+              '<circle class="pomo-ring-bg" cx="120" cy="120" r="106"/>' +
+              '<circle class="pomo-ring-fg" id="pr" cx="120" cy="120" ' +
+                'r="106" stroke-dasharray="666.02" stroke-dashoffset="0"/>' +
+            '</svg>' +
+            '<div class="pomo-time" id="pt">' + fmt(st.rem) + '</div>' +
+          '</div>' +
+
+          '<div class="pomo-bar"><i id="pb" style="width:0%"></i></div>' +
+
+          '<div class="pomo-ctl">' +
+            '<button class="ghost" id="p-reset">' + tr('reset') + '</button>' +
+            '<button class="pomo-go" id="p-toggle">' +
+              (st.run ? tr('pause') : tr('start')) + '</button>' +
+            '<button class="ghost" id="p-skip">' + tr('skip') + '</button>' +
+          '</div>' +
+
+          '<div class="pomo-cur">' +
+            '<span class="pomo-n">#' + (st.doneCount + 1) + '</span>' +
+            '<span>' + escHTML(curLabel) + '</span>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="pomo-head">' +
+          '<span>' + tr('tasks') + '</span>' +
+          '<div class="menu-wrap">' +
+            '<button class="ghost sm" id="p-menu-btn">' +
+              tr('actions') + ' &#9662;</button>' +
+            '<div class="menu' + (menuOpen ? '' : ' hidden') + '" id="p-menu">' +
+              '<button id="p-clr-done">' + tr('clearDone') + '</button>' +
+              '<button id="p-unchk-all">' + tr('unchkAll') + '</button>' +
+              '<button id="p-clr-all">' + tr('clearAll') + '</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div id="p-list">' +
+          (tkHtml || (editId === 'new' ? '' :
+            '<div class="pomo-empty">' + tr('emptyTasks') + '</div>')) +
+        '</div>' +
+
+        (editId === 'new'
+          ? editorHTML(null)
+          : '<button class="pomo-add" id="p-add-btn">' +
+              tr('addTask') + '</button>') +
+
+        (tasks.length
+          ? '<div class="pomo-foot">' +
+              '<span>' + tr('pomos') + ' :<b>' + totDone + ' / ' +
+                totEst + '</b></span>' +
+              '<span>' + tr('finishAt') + ' :<b>' + endStr + '</b></span>' +
+            '</div>'
+          : '') +
+      '</div>' +
+
+      '<dialog id="pomo-dlg">' +
+        '<div class="dlg-in">' +
+          '<div class="dlg-head">' +
+            '<h3>' + tr('cfgTitle') + '</h3>' +
+            '<button class="ghost sq" id="p-dlg-x" ' +
+              'aria-label="Close">&times;</button>' +
+          '</div>' +
+
+          '<div class="set-sec">' + tr('timers') + '</div>' +
+          '<label class="set-row"><span>' + tr('pomoA') + '</span>' +
+            '<input type="number" class="num" id="ps-a" min="1" max="180" ' +
+              'value="' + cfgP.a + '"></label>' +
+          '<label class="set-row"><span>' + tr('pomoB') + '</span>' +
+            '<input type="number" class="num" id="ps-b" min="1" max="240" ' +
+              'value="' + cfgP.b + '"></label>' +
+          '<label class="set-row"><span>' + tr('sBreak') + '</span>' +
+            '<input type="number" class="num" id="ps-s" min="1" max="60" ' +
+              'value="' + cfgP.short + '"></label>' +
+          '<label class="set-row"><span>' + tr('lBreak') + '</span>' +
+            '<input type="number" class="num" id="ps-l" min="1" max="90" ' +
+              'value="' + cfgP.long + '"></label>' +
+          '<label class="set-row"><span>' + tr('lEvery') + '</span>' +
+            '<input type="number" class="num" id="ps-ev" min="1" max="12" ' +
+              'value="' + cfgP.every + '"></label>' +
+
+          '<div class="set-sec">' + tr('auto') + '</div>' +
+          '<label class="set-row sw-row"><span>' + tr('autoB') + '</span>' +
+            '<input type="checkbox" id="ps-ab"' +
+              (cfgP.autoBreaks ? ' checked' : '') + '></label>' +
+          '<label class="set-row sw-row"><span>' + tr('autoP') + '</span>' +
+            '<input type="checkbox" id="ps-ap"' +
+              (cfgP.autoPomos ? ' checked' : '') + '></label>' +
+
+          '<div class="set-sec">' + tr('taskOpt') + '</div>' +
+          '<label class="set-row sw-row"><span>' + tr('autoC') + '</span>' +
+            '<input type="checkbox" id="ps-ac"' +
+              (cfgP.autoCheck ? ' checked' : '') + '></label>' +
+          '<label class="set-row sw-row"><span>' + tr('bot') + '</span>' +
+            '<input type="checkbox" id="ps-bt"' +
+              (cfgP.bottom ? ' checked' : '') + '></label>' +
+          '<label class="set-row sw-row"><span>' + tr('snd') + '</span>' +
+            '<input type="checkbox" id="ps-sn"' +
+              (cfgP.sound ? ' checked' : '') + '></label>' +
+
+          '<div class="dlg-actions">' +
+            '<button class="primary" id="p-dlg-ok">' + tr('done') + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</dialog>';
+
     paintTime();
+    bind(root);
   }
 
-
-  function estimateMinutes() {
-    const list = [];
-    tasks.filter(x => !x.done).forEach(x => {
-      const n = Math.max(0, x.est - x.act);
-      for (let i = 0; i < n; i++) {
-        list.push(x.type === 'b' ? S.b : S.a);
-      }
+  function bind(root) {
+    $$('[data-m]', root).forEach(function (b) {
+      b.onclick = function () { switchMode(b.dataset.m); };
     });
-    if (!list.length) return 0;
-    let sec = 0, cyc = st.cycle;
-    if (st.mode !== 'pomo') sec += remainingNow();
-    list.forEach((m, i) => {
-      let d = m * 60;
-      if (i === 0 && st.mode === 'pomo') d = remainingNow();
-      sec += d;
-      cyc++;
-      if (i < list.length - 1) {
-        sec += (cyc % S.every === 0 ? S.long : S.short) * 60;
-      }
+    $$('[data-pr]', root).forEach(function (b) {
+      b.onclick = function () { switchPreset(b.dataset.pr); };
     });
-    return sec / 60;
-  }
+    $('#p-toggle', root).onclick = toggleRun;
+    $('#p-reset', root).onclick = resetTimer;
+    $('#p-skip', root).onclick = function () { complete(true); };
 
+    var mb = $('#p-menu-btn', root);
+    if (mb) mb.onclick = function (e) {
+      e.stopPropagation();
+      menuOpen = !menuOpen;
+      render();
+    };
 
-  /* ===== Rendu ===== */
-  function captureDraft() {
-    const e = $('#ped');
-    if (!e) return;
-    const ty = e.querySelector('[name="ed-type"]:checked');
-    draft = {
-      title: $('#ed-title').value,
-      act: $('#ed-act').value,
-      est: $('#ed-est').value,
-      type: ty ? ty.value : 'a',
-      note: $('#ed-note').value
+    var cd = $('#p-clr-done', root);
+    if (cd) cd.onclick = function () {
+      tasks = tasks.filter(function (x) { return !x.checked; });
+      menuOpen = false;
+      saveT(); render();
+    };
+    var ua = $('#p-unchk-all', root);
+    if (ua) ua.onclick = function () {
+      tasks.forEach(function (x) { x.checked = false; });
+      menuOpen = false;
+      saveT(); render();
+    };
+    var ca = $('#p-clr-all', root);
+    if (ca) ca.onclick = function () {
+      tasks = []; st.activeId = null; menuOpen = false;
+      saveT(); saveSt(); render();
+    };
+
+    var addBtn = $('#p-add-btn', root);
+    if (addBtn) addBtn.onclick = function () {
+      editId = 'new';
+      render();
+      var inp = $('#ed-txt', root);
+      if (inp) inp.focus();
+    };
+
+    var ed = $('#p-ed', root);
+    if (ed) {
+      $$('[data-ed]', ed).forEach(function (b) {
+        b.onclick = function () {
+          var inp = $('#ed-est', ed);
+          inp.value = num(inp.value, 1, 1, 99) + parseInt(b.dataset.ed, 10);
+          inp.value = num(inp.value, 1, 1, 99);
+        };
+      });
+      $('#ed-can', ed).onclick = function () { editId = null; render(); };
+      var delBtn = $('#ed-del', ed);
+      if (delBtn) delBtn.onclick = function () {
+        tasks = tasks.filter(function (x) { return x.id !== editId; });
+        if (st.activeId === editId) st.activeId = null;
+        editId = null;
+        saveT(); saveSt(); render();
+      };
+      $('#ed-ok', ed).onclick = function () {
+        var txt = $('#ed-txt', ed).value.trim();
+        if (!txt) { $('#ed-txt', ed).classList.add('err'); return; }
+        var est = num($('#ed-est', ed).value, 1, 1, 99);
+        var note = $('#ed-note', ed).value.trim().slice(0, 400);
+        if (editId === 'new') {
+          var id = Date.now().toString(36) +
+            Math.random().toString(36).slice(2, 5);
+          tasks.push({
+            id: id, txt: txt, note: note, est: est, done: 0, checked: false
+          });
+          if (!st.activeId) st.activeId = id;
+        } else {
+          var tk = tasks.find(function (x) { return x.id === editId; });
+          if (tk) {
+            tk.txt = txt;
+            tk.note = note;
+            tk.est = est;
+            var dInp = $('#ed-done', ed);
+            if (dInp) tk.done = num(dInp.value, tk.done, 0, 999);
+          }
+        }
+        editId = null;
+        sortTasks();
+        saveT(); saveSt(); render();
+      };
+    }
+
+    $$('.task', root).forEach(function (row) {
+      var id = row.dataset.id;
+      row.onclick = function (e) {
+        var actEl = e.target.closest('[data-act]');
+        var k = actEl ? actEl.dataset.act : 'sel';
+        var tk = tasks.find(function (x) { return x.id === id; });
+        if (!tk) return;
+        if (k === 'chk') {
+          tk.checked = !tk.checked;
+          sortTasks();
+          saveT();
+        } else if (k === 'edit') {
+          editId = id;
+        } else {
+          st.activeId = id;
+          saveSt();
+        }
+        render();
+      };
+    });
+
+    var dlg = $('#pomo-dlg', root);
+    $('#p-cfg-btn', root).onclick = function () { dlg.showModal(); };
+    $('#p-dlg-x', root).onclick = function () { dlg.close(); };
+    dlg.onclick = function (e) { if (e.target === dlg) dlg.close(); };
+
+    $('#p-dlg-ok', root).onclick = function () {
+      cfgP.a = num($('#ps-a', root).value, cfgP.a, 1, 180);
+      cfgP.b = num($('#ps-b', root).value, cfgP.b, 1, 240);
+      cfgP.short = num($('#ps-s', root).value, cfgP.short, 1, 60);
+      cfgP.long = num($('#ps-l', root).value, cfgP.long, 1, 90);
+      cfgP.every = num($('#ps-ev', root).value, cfgP.every, 1, 12);
+      cfgP.autoBreaks = $('#ps-ab', root).checked;
+      cfgP.autoPomos = $('#ps-ap', root).checked;
+      cfgP.autoCheck = $('#ps-ac', root).checked;
+      cfgP.bottom = $('#ps-bt', root).checked;
+      cfgP.sound = $('#ps-sn', root).checked;
+      saveS();
+      sortTasks(); saveT();
+      if (!st.run) { st.rem = durSec(st.mode); saveSt(); }
+      dlg.close();
+      render();
     };
   }
 
-
-  function rowHTML(x, a) {
-    const on = a && a.id === x.id ? ' active' : '';
-    const dn = x.done ? ' done' : '';
-    const note = x.note
-      ? `<div class="t-note">${esc(x.note)}</div>` : '';
-    return [
-      `<div class="task${on}${dn}" data-act="select"`,
-      ` data-id="${x.id}">`,
-      '<button class="chk" data-act="check"',
-      ` data-id="${x.id}" aria-label="ok"></button>`,
-      '<div class="t-body"><div class="t-title">',
-      `${esc(x.title)}</div>${note}</div>`,
-      `<div class="t-count"><b>${x.act}</b> / ${x.est}</div>`,
-      '<button class="t-edit" data-act="edit"',
-      ` data-id="${x.id}" aria-label="edit">⋮</button>`,
-      '</div>'
-    ].join('');
-  }
-
-
-  function editorHTML() {
-    const l = L(), isNew = editing === 'new';
-    const blank = { title: '', act: 0, est: 1, type: 'a', note: '' };
-    const found = tasks.find(x => x.id === editing);
-    const src = draft || (isNew ? blank : (found || blank));
-    const dis = isNew ? ' disabled' : '';
-    const ca = src.type !== 'b' ? ' checked' : '';
-    const cb = src.type === 'b' ? ' checked' : '';
-    const delBtn = isNew ? '' :
-      `<button class="ghost danger" data-act="del">${l.del}</button>`;
-    return [
-      '<div class="ped" id="ped">',
-      '<input id="ed-title" class="ed-title" type="text"',
-      ` maxlength="120" placeholder="${esc(l.titlePh)}"`,
-      ` value="${esc(src.title)}">`,
-      `<div class="ed-row"><div class="ed-lab">${l.actEst}</div>`,
-      '<div class="ed-nums">',
-      '<input id="ed-act" class="num" type="number"',
-      ` min="0" max="99" value="${src.act}"${dis}>`,
-      '<span>/</span>',
-      '<input id="ed-est" class="num" type="number"',
-      ` min="1" max="20" value="${src.est}">`,
-      '<button class="step sm" data-act="step"',
-      ' data-d="1">+</button>',
-      '<button class="step sm" data-act="step"',
-      ' data-d="-1">−</button>',
-      '</div></div>',
-      `<div class="ed-row"><div class="ed-lab">${l.type}</div>`,
-      '<div class="seg-g">',
-      '<label><input type="radio" name="ed-type"',
-      ` value="a"${ca}><span>${S.a} ${l.min}</span></label>`,
-      '<label><input type="radio" name="ed-type"',
-      ` value="b"${cb}><span>${S.b} ${l.min}</span></label>`,
-      '</div></div>',
-      '<textarea id="ed-note" class="ed-note" rows="2"',
-      ` placeholder="${esc(l.notePh)}">${esc(src.note || '')}`,
-      '</textarea>',
-      `<div class="ed-actions">${delBtn}<span class="sp"></span>`,
-      `<button class="ghost" data-act="cancel">${l.cancel}</button>`,
-      `<button class="primary" data-act="save">${l.save}</button>`,
-      '</div></div>'
-    ].join('');
-  }
-
-
-  function render(keepDraft = true) {
-    const v = $('#pomo-view');
-    if (!v) return;
-    if (keepDraft && editing) captureDraft();
-    const l = L(), a = activeTask();
-    const modes = [
-      ['pomo', l.pomodoro], ['short', l.short], ['long', l.long]
-    ];
-    const tabs = modes.map(([m, n]) => {
-      const on = m === st.mode ? 'on' : '';
-      return `<button data-act="mode" data-m="${m}" ` +
-        `class="${on}">${n}</button>`;
-    }).join('');
-    const rows = ordered().map(x =>
-      x.id === editing ? editorHTML() : rowHTML(x, a)
-    ).join('');
-    const newEd = editing === 'new' ? editorHTML() : '';
-    const act = tasks.reduce((s, x) => s + x.act, 0);
-    const est = tasks.reduce((s, x) => s + x.est, 0);
-    const mins = estimateMinutes();
-    let fin = '–';
-    if (mins > 0) {
-      const d = new Date(Date.now() + mins * 60000);
-      const hh = (mins / 60).toFixed(1);
-      fin = `${pad(d.getHours())}:${pad(d.getMinutes())} (${hh} h)`;
-    }
-    const empty = !tasks.length && editing !== 'new'
-      ? `<div class="pomo-empty">${l.none}</div>` : '';
-    const addBtn = editing === 'new' ? '' :
-      `<button class="pomo-add" data-act="add">+ ${l.add}</button>`;
-    const cur = a ? esc(a.title) : l.noTask;
-    const go = st.running ? l.pause : l.start;
-
-
-    v.innerHTML = [
-      '<div class="pomo-wrap">',
-      '<div class="pomo-top">',
-      `<button class="ghost" data-act="settings">${l.settings}</button>`,
-      '</div>',
-      `<div class="pomo-card" data-mode="${st.mode}">`,
-      `<div class="pomo-tabs">${tabs}</div>`,
-      `<div class="pomo-time" id="pt">${mmss(remainingNow())}</div>`,
-      '<div class="pomo-bar"><i id="pb"></i></div>',
-      '<div class="pomo-ctl">',
-      `<button class="pomo-go" data-act="toggle">${go}</button>`,
-      `<button class="ghost" data-act="skip">${l.skip}</button>`,
-      `<button class="ghost" data-act="reset">${l.reset}</button>`,
-      '</div></div>',
-      '<div class="pomo-cur">',
-      `<span class="pomo-n">#${st.count + 1}</span>`,
-      `<span>${cur}</span></div>`,
-      `<div class="pomo-head"><h3>${l.tasks}</h3>`,
-      '<div class="menu-wrap">',
-      '<button class="ghost sm" data-act="menu">⋮</button>',
-      '<div class="menu hidden" id="pmenu">',
-      `<button data-act="clearDone">${l.clearDone}</button>`,
-      `<button data-act="clearAct">${l.clearAct}</button>`,
-      `<button class="danger" data-act="clearAll">`,
-      `${l.clearAll}</button>`,
-      '</div></div></div>',
-      `<div id="plist">${rows}${newEd}</div>`,
-      empty,
-      addBtn,
-      '<div class="pomo-foot">',
-      `<span>${l.pomos}<b>${act} / ${est}</b></span>`,
-      `<span>${l.finish}<b>${fin}</b></span>`,
-      '</div></div>'
-    ].join('');
-    paintTime();
-  }
-
-
-  /* ===== Actions ===== */
-  function focusTitle() {
-    const e = $('#ed-title');
-    if (e) e.focus();
-  }
-
-
-  function saveEditor() {
-    const el = $('#ed-title');
-    const title = el.value.trim();
-    if (!title) {
-      el.classList.add('err');
-      el.focus();
-      return;
-    }
-    const est = clamp($('#ed-est').value, 1, 20, 1);
-    const actv = clamp($('#ed-act').value, 0, 99, 0);
-    const ty = $('#ped [name="ed-type"]:checked');
-    const type = ty ? ty.value : 'a';
-    const note = $('#ed-note').value.trim();
-    if (editing === 'new') {
-      const id = Date.now().toString(36) +
-        Math.random().toString(36).slice(2, 5);
-      tasks.push({
-        id, title, est, act: 0, type, note, done: false
-      });
-    } else {
-      const x = tasks.find(y => y.id === editing);
-      if (x) Object.assign(x, { title, est, act: actv, type, note });
-    }
-    editing = null;
-    draft = null;
-    commit();
-  }
-
-
-  function resetTimer(mode) {
-    st.running = false;
-    st.mode = mode;
-    st.remaining = st.total = duration(mode);
-    commit();
-  }
-
-
-  function onAction(b) {
-    const a = b.dataset.act, id = b.dataset.id, l = L();
-    switch (a) {
-      case 'settings':
-        openSettings();
-        break;
-      case 'mode':
-        if (b.dataset.m === st.mode) return;
-        if (st.running && !confirm(l.confirmSwitch)) return;
-        resetTimer(b.dataset.m);
-        break;
-      case 'toggle':
-        if (st.running) pauseTimer(); else startTimer();
-        commit();
-        break;
-      case 'skip':
-        if (st.running && !confirm(l.confirmSkip)) return;
-        resetTimer(st.mode === 'pomo' ? 'short' : 'pomo');
-        break;
-      case 'reset':
-        resetTimer(st.mode);
-        break;
-      case 'select': {
-        const x = tasks.find(y => y.id === id);
-        if (!x || x.done) return;
-        st.active = id;
-        commit();
-        break;
-      }
-      case 'check': {
-        const x = tasks.find(y => y.id === id);
-        if (x) { x.done = !x.done; commit(); }
-        break;
-      }
-      case 'edit':
-        editing = id;
-        draft = null;
-        render(false);
-        focusTitle();
-        break;
-      case 'add':
-        editing = 'new';
-        draft = null;
-        render(false);
-        focusTitle();
-        break;
-      case 'save':
-        saveEditor();
-        break;
-      case 'cancel':
-        editing = null;
-        draft = null;
-        render(false);
-        break;
-      case 'del':
-        tasks = tasks.filter(y => y.id !== editing);
-        editing = null;
-        draft = null;
-        commit();
-        break;
-      case 'step': {
-        const e = $('#ed-est');
-        const n = clamp(e.value, 1, 20, 1) + Number(b.dataset.d);
-        e.value = clamp(n, 1, 20, 1);
-        break;
-      }
-      case 'menu':
-        $('#pmenu').classList.toggle('hidden');
-        break;
-      case 'clearDone':
-        tasks = tasks.filter(y => !y.done);
-        commit();
-        break;
-      case 'clearAct':
-        tasks.forEach(y => { y.act = 0; });
-        commit();
-        break;
-      case 'clearAll':
-        if (confirm(l.confirmAll)) {
-          tasks = [];
-          st.active = null;
-          editing = null;
-          draft = null;
-          commit();
-        }
-        break;
-    }
-  }
-
-
-  const view = $('#pomo-view');
-  view.addEventListener('click', e => {
-    const b = e.target.closest('[data-act]');
-    if (b) onAction(b);
-  });
-  view.addEventListener('keydown', e => {
-    if (!e.target.closest('#ped')) return;
-    if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
-      e.preventDefault();
-      saveEditor();
-    }
-    if (e.key === 'Escape') {
-      editing = null;
-      draft = null;
-      render(false);
-    }
-  });
-  view.addEventListener('input', e => {
-    if (e.target.id === 'ed-title') {
-      e.target.classList.remove('err');
-    }
-  });
-  document.addEventListener('click', e => {
-    const m = $('#pmenu');
-    if (m && !e.target.closest('.menu-wrap')) {
-      m.classList.add('hidden');
-    }
-  });
-
-
-  /* ===== Réglages ===== */
-  function openSettings() {
-    const l = L();
-    let d = $('#pomo-dlg');
-    if (!d) {
-      d = document.createElement('dialog');
-      d.id = 'pomo-dlg';
-      document.body.appendChild(d);
-      d.addEventListener('click', e => {
-        if (e.target === d) { d.close(); return; }
-        const b = e.target.closest('[data-ps]');
-        if (!b) return;
-        if (b.dataset.ps === 'cancel') d.close();
-        if (b.dataset.ps === 'save') saveSettings(d);
-      });
-    }
-    const num = (id, v, a, b) =>
-      `<input class="num" id="s-${id}" type="number" ` +
-      `min="${a}" max="${b}" value="${v}">`;
-    const sw = (id, label) =>
-      '<label class="set-row sw-row">' +
-      `<span>${label}</span>` +
-      `<input type="checkbox" id="s-${id}"` +
-      `${S[id] ? ' checked' : ''}></label>`;
-    const row = (label, inner) =>
-      `<div class="set-row"><span>${label}</span>${inner}</div>`;
-    d.innerHTML = [
-      '<div class="dlg-in">',
-      `<div class="dlg-head"><h3>${l.setTitle}</h3></div>`,
-      `<div class="set-sec">${l.sTimes}</div>`,
-      row(l.sA, num('a', S.a, 1, 180)),
-      row(l.sB, num('b', S.b, 1, 180)),
-      row(l.sShort, num('short', S.short, 1, 60)),
-      row(l.sLong, num('long', S.long, 1, 120)),
-      row(l.sEvery, num('every', S.every, 2, 12)),
-      `<div class="set-sec">${l.sAuto}</div>`,
-      sw('autoBreaks', l.sAutoB),
-      sw('autoPomos', l.sAutoP),
-      sw('autoCheck', l.sAutoC),
-      sw('bottom', l.sBottom),
-      sw('sound', l.sSound),
-      '<div class="dlg-actions"><span class="sp"></span>',
-      `<button class="ghost" data-ps="cancel">${l.cancel}</button>`,
-      `<button class="primary" data-ps="save">${l.save}</button>`,
-      '</div></div>'
-    ].join('');
-    d.showModal();
-  }
-  function saveSettings(d) {
-    S.a = clamp($('#s-a').value, 1, 180, 25);
-    S.b = clamp($('#s-b').value, 1, 180, 50);
-    S.short = clamp($('#s-short').value, 1, 60, 5);
-    S.long = clamp($('#s-long').value, 1, 120, 15);
-    S.every = clamp($('#s-every').value, 2, 12, 4);
-    ['autoBreaks', 'autoPomos', 'autoCheck', 'bottom', 'sound']
-      .forEach(k => { S[k] = $('#s-' + k).checked; });
-    d.close();
-    commit();
-  }
-
-
-  /* ===== Démarrage ===== */
   window.pomoShow = function () { render(); };
-
-
-  ensureDay();
-  if (st.remaining == null || !st.total) {
-    st.remaining = st.total = duration(st.mode);
-  }
-  if (st.running && st.endAt <= Date.now()) complete(true);
-  persist();
-  setInterval(tick, 250);
-  document.addEventListener('visibilitychange', tick);
 })();
