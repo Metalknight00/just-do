@@ -1,27 +1,32 @@
 {
-  "id": "./",
-  "name": "Just do",
+  "name": "Just do — Discipline",
   "short_name": "Just do",
-  "description": "Calendrier de discipline et suivi personnel.",
+  "description": "Calendrier de discipline quotidienne, Pomodoro et suivi d'habitudes.",
   "lang": "fr",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#010103",
-  "theme_color": "#010103",
+  "background_color": "#07070c",
+  "theme_color": "#07070c",
   "icons": [
     {
-      "src": "icon.svg",
-      "sizes": "192x192 512x512 any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "logo-square.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>",
-      "sizes": "192x192 512x512 any",
-      "type": "image/svg+xml",
+      "src": "logo-square.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "logo-square.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

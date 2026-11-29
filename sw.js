@@ -1,55 +1,59 @@
-const CACHE_NAME = 'justdo-cache-v1.0.1';
-const CORE_ASSETS = [
+/* ====================================================================
+   Just do - Service Worker (v1.0.2)
+   Réseau d'abord : on demande toujours le fichier au serveur,
+   la copie du cache ne sert que hors ligne.
+   ==================================================================== */
+const CACHE_NAME = 'justdo-cache-v1.0.2-r3';
+const ASSETS = [
   './',
   './index.html',
   './style.css',
+  './methodes.css',
+  './rangs.css',
+  './compte.css',
   './planning.css',
   './app.js',
   './pomodoro.js',
+  './methodes.js',
+  './rangs.js',
+  './compte.js',
   './planning.js',
-  './auth.js',
-  './manifest.json',
-  './icon.svg'
+  './logo-square.png',
+  './manifest.json'
 ];
 
-self.addEventListener('install', event => {
+
+self.addEventListener('install', e => {
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(CORE_ASSETS).catch(() => {});
-    })
+  e.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
   );
 });
 
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys => {
-      return Promise.all(
-        keys.map(key => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys().then(keys => Promise.all(
+      keys.map(k => (k !== CACHE_NAME ? caches.delete(k) : null))
+    )).then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', event => {
-  const req = event.request;
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-
-  event.respondWith(
-    fetch(req)
+  e.respondWith(
+    fetch(req, { cache: 'no-cache' })
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then(cache => {
-          cache.put(req, copy);
-        });
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(req, copy));
+        }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

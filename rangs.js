@@ -1,6 +1,7 @@
-/* ==========================================================================
-   Just do - Ranks, Points & Stickman Art (v0.7.0 Obsidian Stickman Edition)
-   ========================================================================== */
+/* ==================================================================
+   Just do - Ranks, Points & Stickman Art
+   (v1.0.2 Obsidian Stickman Edition)
+   ================================================================== */
 (function () {
   "use strict";
 
@@ -54,9 +55,9 @@
       fr: "Confiance",
       en: "Confidence",
       dFr: "« La chose la plus rassurante au monde est le fruit " +
-           "de ses efforts. »",
+        "de ses efforts. »",
       dEn: "“The most reassuring thing in the world is the fruit " +
-           "of your own efforts.”"
+        "of your own efforts.”"
     },
     {
       id: 5,
@@ -73,8 +74,10 @@
       color: "#b07cff",
       fr: "Signes d'obsession",
       en: "Signs of obsession",
-      dFr: "« Je la veux, j'ai envie, j'ai besoin, je dois, JE VAIS... »",
-      dEn: "“I want it, I crave it, I need it, I must, I WILL...”"
+      dFr: "« Je la veux, j'ai envie, j'ai besoin, je dois, " +
+        "JE VAIS... »",
+      dEn: "“I want it, I crave it, I need it, I must, " +
+        "I WILL...”"
     },
     {
       id: 7,
@@ -82,10 +85,10 @@
       color: "#ffd479",
       fr: "Obsession",
       en: "Obsession",
-      dFr: "<s>« Il faut imaginer Sisyphe heureux » — Albert Camus</s> " +
-           "<b>Sisyphe EST heureux !</b>",
-      dEn: "<s>“One must imagine Sisyphus happy” — Albert Camus</s> " +
-           "<b>Sisyphus IS happy!</b>"
+      dFr: "<s>« Il faut imaginer Sisyphe heureux » — " +
+        "Albert Camus</s> <b>Sisyphe EST heureux !</b>",
+      dEn: "<s>“One must imagine Sisyphus happy” — " +
+        "Albert Camus</s> <b>Sisyphus IS happy!</b>"
     }
   ];
 
@@ -104,16 +107,22 @@
       locked: "Verrouillé",
       active: "Actuel",
       howTitle: "Barème & Règles d'Honneur",
-      how1: "Productivité : +40 pts par heure enregistrée (sans plafond).",
-      how2: "Pomodoro : +18 pts par session complétée (sans plafond).",
-      how3: "Sommeil sain (7h à 9h) : +35 pts (aucun bonus si tu dors moins).",
+      how1: "Productivité : +40 pts par heure enregistrée " +
+        "(sans plafond).",
+      how2: "Pomodoro : +18 pts par session complétée " +
+        "(sans plafond).",
+      how3: "Sommeil sain (7h à 9h) : +35 pts " +
+        "(aucun bonus si tu dors moins).",
       how4: "Musculation / Sport : +45 pts par séance validée.",
-      how5: "Série régulière : bonus progressif plafonné à x2 maximum.",
-      noDrop: "Un rang débloqué est acquis à vie : tu ne redescends jamais.",
+      how5: "Série régulière : bonus progressif plafonné " +
+        "à x2 maximum.",
+      noDrop: "Un rang débloqué est acquis à vie : " +
+        "tu ne redescends jamais.",
       warnTitle: "Vérification d'intégrité",
-      warnBody: "Cette saisie paraît inhabituellement élevée par rapport à " +
-        "ta moyenne récente. Les rangs n'ont de valeur que s'ils reflètent " +
-        "tes vrais efforts. Confirmer tout de même ?",
+      warnBody: "Cette saisie paraît inhabituellement élevée " +
+        "par rapport à ta moyenne récente. Les rangs n'ont de " +
+        "valeur que s'ils reflètent tes vrais efforts. " +
+        "Confirmer tout de même ?",
       warnOk: "Je confirme l'exactitude"
     },
     en: {
@@ -130,15 +139,20 @@
       locked: "Locked",
       active: "Current",
       howTitle: "Scoring & Honor Code",
-      how1: "Productivity: +40 pts per logged hour (no hour cap).",
+      how1: "Productivity: +40 pts per logged hour " +
+        "(no hour cap).",
       how2: "Pomodoro: +18 pts per completed session (no cap).",
-      how3: "Healthy sleep (7h to 9h): +35 pts (never a bonus for less sleep).",
+      how3: "Healthy sleep (7h to 9h): +35 pts " +
+        "(never a bonus for less sleep).",
       how4: "Workout / Gym: +45 pts per logged session.",
-      how5: "Consistency streak: progressive multiplier capped at x2 max.",
-      noDrop: "Once unlocked, a rank is yours forever: you never drop down.",
+      how5: "Consistency streak: progressive multiplier " +
+        "capped at x2 max.",
+      noDrop: "Once unlocked, a rank is yours forever: " +
+        "you never drop down.",
       warnTitle: "Integrity Check",
-      warnBody: "This entry looks unusually high compared to your recent " +
-        "average. Ranks only matter if they reflect real effort. Confirm?",
+      warnBody: "This entry looks unusually high compared to " +
+        "your recent average. Ranks only matter if they " +
+        "reflect real effort. Confirm?",
       warnOk: "I confirm it is accurate"
     }
   };
@@ -172,11 +186,13 @@
       }
     }
     var main = safeParse("justdo-data", null) ||
-               safeParse("justdo-state", null);
+      safeParse("justdo-state", null);
     if (main && typeof main === "object") {
       for (var j = 0; j < keys.length; j++) {
         var sub = keys[j].replace("justdo-", "");
-        if (main[sub] && typeof main[sub] === "object") return main[sub];
+        if (main[sub] && typeof main[sub] === "object") {
+          return main[sub];
+        }
       }
     }
     return {};
@@ -186,7 +202,9 @@
     if (typeof entry === "number") return entry;
     if (typeof entry === "string") return parseFloat(entry) || 0;
     if (entry && typeof entry === "object") {
-      return parseFloat(entry.val || entry.value || entry.hours || 0) || 0;
+      return parseFloat(
+        entry.val || entry.value || entry.hours || 0
+      ) || 0;
     }
     return 0;
   }
@@ -224,9 +242,11 @@
 
     Object.keys(gym).forEach(function (d) {
       var v = gym[d];
-      var ok = (typeof v === "string" && v !== "" && v !== "none") ||
-               (typeof v === "number" && v > 0) ||
-               (v && typeof v === "object" && (v.cat || v.type || v. value));
+      var ok = (typeof v === "string" && v !== "" &&
+          v !== "none") ||
+        (typeof v === "number" && v > 0) ||
+        (v && typeof v === "object" &&
+          (v.cat || v.type || v.value));
       if (ok) {
         gymPts += 45;
         activeDays[d] = true;
@@ -271,7 +291,8 @@
     for (var r = 0; r < RANKS.length; r++) {
       if (total >= RANKS[r].min) calcId = RANKS[r].id;
     }
-    var savedMax = parseInt(localStorage.getItem(K_MAX) || "0", 10) || 0;
+    var savedMax =
+      parseInt(localStorage.getItem(K_MAX) || "0", 10) || 0;
     var finalId = Math.max(calcId, savedMax);
     if (finalId > savedMax) {
       localStorage.setItem(K_MAX, String(finalId));
@@ -291,52 +312,60 @@
       '<svg class="rk-svg rk-s' + id + '" viewBox="0 0 140 140" ' +
       'style="--c:' + c + '" aria-hidden="true">' +
       '<defs>' +
-      '<radialGradient id="rg' + id + '" cx="50%" cy="50%" r="55%">' +
-      '<stop offset="0%" stop-color="' + c + '" stop-opacity="0.28"/>' +
-      '<stop offset="65%" stop-color="' + c + '" stop-opacity="0.05"/>' +
-      '<stop offset="100%" stop-color="' + c + '" stop-opacity="0"/>' +
+      '<radialGradient id="rg' + id + '" cx="50%" cy="50%" ' +
+      'r="55%">' +
+      '<stop offset="0%" stop-color="' + c + '" ' +
+      'stop-opacity="0.28"/>' +
+      '<stop offset="65%" stop-color="' + c + '" ' +
+      'stop-opacity="0.05"/>' +
+      '<stop offset="100%" stop-color="' + c + '" ' +
+      'stop-opacity="0"/>' +
       '</radialGradient>' +
       '</defs>' +
       '<circle cx="70" cy="70" r="62" fill="url(#rg' + id + ')"/>' +
-      '<circle class="rk-orbit" cx="70" cy="70" r="56" stroke="' + c + '" ' +
+      '<circle class="rk-orbit" cx="70" cy="70" r="56" ' +
+      'stroke="' + c + '" ' +
       'stroke-opacity="0.2" stroke-dasharray="3 7"/>';
 
     var body = "";
 
     if (id === 0) {
-      /* 0 - Sans vie : Enchaîné au canapé + manette de jeu + écran TV */
       body =
         '<path d="M22 68 V106 H82 V92 H34 V68 Z" fill="#07070c" ' +
-        'stroke="' + c + '" stroke-width="2.2" stroke-linejoin="round"/>' +
-        '<rect class="s0-tv" x="104" y="48" width="12" height="34" rx="2" ' +
+        'stroke="' + c + '" stroke-width="2.2" ' +
+        'stroke-linejoin="round"/>' +
+        '<rect class="s0-tv" x="104" y="48" width="12" ' +
+        'height="34" rx="2" ' +
         'fill="#07070c" stroke="' + c + '" stroke-width="2"/>' +
-        '<polygon class="s0-beam" points="104,52 64,40 64,90 104,78" ' +
+        '<polygon class="s0-beam" ' +
+        'points="104,52 64,40 64,90 104,78" ' +
         'fill="' + c + '" opacity="0.18"/>' +
-        '<g class="s0-chain" stroke="' + c + '" stroke-width="2.2" ' +
-        'fill="none">' +
+        '<g class="s0-chain" stroke="' + c + '" ' +
+        'stroke-width="2.2" fill="none">' +
         '<ellipse cx="36" cy="96" rx="4" ry="2.5"/>' +
         '<ellipse cx="43" cy="100" rx="4" ry="2.5"/>' +
         '<ellipse cx="50" cy="104" rx="4" ry="2.5"/>' +
         '<circle cx="58" cy="108" r="6" fill="#07070c"/>' +
         '</g>' +
         '<g class="s0-stick" stroke="' + c + '" stroke-width="3" ' +
-        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        'stroke-linecap="round" stroke-linejoin="round" ' +
+        'fill="none">' +
         '<circle cx="44" cy="56" r="8" fill="#07070c"/>' +
         '<path d="M46 64 C48 78 54 86 64 88"/>' +
         '<path d="M64 88 L78 86 L84 106"/>' +
         '<path d="M50 74 L66 72 L74 66"/>' +
         '</g>' +
-        '<rect class="s0-pad" x="71" y="61" width="11" height="7" rx="3" ' +
-        'fill="' + c + '"/>';
+        '<rect class="s0-pad" x="71" y="61" width="11" ' +
+        'height="7" rx="3" fill="' + c + '"/>';
     } else if (id === 1) {
-      /* 1 - Procrastination : Au lit + bulle rêve de travail + horloge */
       body =
-        '<path d="M20 92 V112 M120 98 V112 M20 104 H120" stroke="' + c + '" ' +
+        '<path d="M20 92 V112 M120 98 V112 M20 104 H120" ' +
+        'stroke="' + c + '" ' +
         'stroke-width="2.6" stroke-linecap="round"/>' +
         '<rect x="24" y="96" width="18" height="7" rx="3.5" ' +
         'fill="#07070c" stroke="' + c + '" stroke-width="1.8"/>' +
-        '<g class="s1-stick" stroke="' + c + '" stroke-width="3" ' +
-        'stroke-linecap="round" fill="none">' +
+        '<g class="s1-stick" stroke="' + c + '" ' +
+        'stroke-width="3" stroke-linecap="round" fill="none">' +
         '<circle cx="35" cy="88" r="7.5" fill="#07070c"/>' +
         '<line x1="43" y1="92" x2="82" y2="94"/>' +
         '<path d="M56 93 L64 84 L74 93"/>' +
@@ -345,32 +374,36 @@
         '<g class="s1-dream">' +
         '<circle cx="42" cy="70" r="2.2" fill="' + c + '"/>' +
         '<circle cx="48" cy="58" r="3.5" fill="' + c + '"/>' +
-        '<ellipse cx="66" cy="36" rx="22" ry="15" fill="#07070c" ' +
-        'stroke="' + c + '" stroke-width="2"/>' +
+        '<ellipse cx="66" cy="36" rx="22" ry="15" ' +
+        'fill="#07070c" stroke="' + c + '" stroke-width="2"/>' +
         '<path d="M56 40 H76 M60 32 H72 M63 26 L67 30 L74 23" ' +
-        'stroke="' + c + '" stroke-width="2" stroke-linecap="round" ' +
-        'fill="none"/>' +
+        'stroke="' + c + '" stroke-width="2" ' +
+        'stroke-linecap="round" fill="none"/>' +
         '</g>' +
         '<g class="s1-clock" transform="translate(106 44)">' +
-        '<circle cx="0" cy="0" r="14" fill="#07070c" stroke="' + c + '" ' +
-        'stroke-width="2"/>' +
+        '<circle cx="0" cy="0" r="14" fill="#07070c" ' +
+        'stroke="' + c + '" stroke-width="2"/>' +
         '<line class="s1-h1" x1="0" y1="0" x2="0" y2="-9" ' +
-        'stroke="' + c + '" stroke-width="2" stroke-linecap="round"/>' +
+        'stroke="' + c + '" stroke-width="2" ' +
+        'stroke-linecap="round"/>' +
         '<line class="s1-h2" x1="0" y1="0" x2="7" y2="0" ' +
-        'stroke="' + c + '" stroke-width="1.8" stroke-linecap="round"/>' +
+        'stroke="' + c + '" stroke-width="1.8" ' +
+        'stroke-linecap="round"/>' +
         '</g>';
     } else if (id === 2) {
-      /* 2 - Motivation : Phase 1 Sprint avec aura -> Phase 2 Épuisé */
       body =
         '<g class="s2-run">' +
         '<path class="s2-aura" d="M36 98 C28 70 46 30 78 26 ' +
         'C104 30 114 66 98 98" fill="none" stroke="' + c + '" ' +
         'stroke-width="2" stroke-dasharray="6 4"/>' +
         '<line class="s2-spd" x1="18" y1="52" x2="42" y2="52" ' +
-        'stroke="' + c + '" stroke-width="2" stroke-linecap="round"/>' +
+        'stroke="' + c + '" stroke-width="2" ' +
+        'stroke-linecap="round"/>' +
         '<line class="s2-spd" x1="14" y1="74" x2="36" y2="74" ' +
-        'stroke="' + c + '" stroke-width="2" stroke-linecap="round"/>' +
-        '<g stroke="' + c + '" stroke-width="3.2" stroke-linecap="round" ' +
+        'stroke="' + c + '" stroke-width="2" ' +
+        'stroke-linecap="round"/>' +
+        '<g stroke="' + c + '" stroke-width="3.2" ' +
+        'stroke-linecap="round" ' +
         'stroke-linejoin="round" fill="none">' +
         '<circle cx="84" cy="44" r="8" fill="#07070c"/>' +
         '<line x1="80" y1="52" x2="64" y2="80"/>' +
@@ -381,7 +414,8 @@
         '</g>' +
         '</g>' +
         '<g class="s2-tired">' +
-        '<g stroke="' + c + '" stroke-width="3.2" stroke-linecap="round" ' +
+        '<g stroke="' + c + '" stroke-width="3.2" ' +
+        'stroke-linecap="round" ' +
         'stroke-linejoin="round" fill="none">' +
         '<circle cx="78" cy="64" r="8" fill="#07070c"/>' +
         '<path d="M72 68 C58 70 52 80 54 92"/>' +
@@ -389,21 +423,27 @@
         '<path d="M54 92 L48 112"/>' +
         '<path d="M54 92 L68 112"/>' +
         '</g>' +
-        '<circle class="s2-drop" cx="90" cy="56" r="2" fill="' + c + '"/>' +
-        '<circle class="s2-drop" cx="94" cy="66" r="1.6" fill="' + c + '"/>' +
+        '<circle class="s2-drop" cx="90" cy="56" r="2" ' +
+        'fill="' + c + '"/>' +
+        '<circle class="s2-drop" cx="94" cy="66" r="1.6" ' +
+        'fill="' + c + '"/>' +
         '</g>';
     } else if (id === 3) {
-      /* 3 - Rage : Phase 1 Frappe sac de boxe -> Phase 2 Étudie vite */
       body =
         '<g class="s3-box">' +
         '<line x1="98" y1="16" x2="98" y2="34" stroke="' + c + '" ' +
         'stroke-width="2"/>' +
-        '<rect class="s3-bag" x="86" y="34" width="24" height="54" rx="10" ' +
+        '<rect class="s3-bag" x="86" y="34" width="24" ' +
+        'height="54" rx="10" ' +
         'fill="#07070c" stroke="' + c + '" stroke-width="2.6"/>' +
-        '<path class="s3-hit" d="M78 52 L84 46 M76 60 L83 60 M78 68 L84 74" ' +
-        'stroke="' + c + '" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<g class="s3-fighter" stroke="' + c + '" stroke-width="3.2" ' +
-        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<path class="s3-hit" ' +
+        'd="M78 52 L84 46 M76 60 L83 60 M78 68 L84 74" ' +
+        'stroke="' + c + '" stroke-width="2.2" ' +
+        'stroke-linecap="round"/>' +
+        '<g class="s3-fighter" stroke="' + c + '" ' +
+        'stroke-width="3.2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" ' +
+        'fill="none">' +
         '<circle cx="46" cy="48" r="8" fill="#07070c"/>' +
         '<line x1="48" y1="56" x2="44" y2="86"/>' +
         '<line x1="47" y1="62" x2="82" y2="58"/>' +
@@ -417,9 +457,10 @@
         'stroke-width="2.8" stroke-linecap="round"/>' +
         '<line x1="38" y1="92" x2="38" y2="114" stroke="' + c + '" ' +
         'stroke-width="2.4"/>' +
-        '<line x1="102" y1="92" x2="102" y2="114" stroke="' + c + '" ' +
-        'stroke-width="2.4"/>' +
-        '<g stroke="' + c + '" stroke-width="3.2" stroke-linecap="round" ' +
+        '<line x1="102" y1="92" x2="102" y2="114" ' +
+        'stroke="' + c + '" stroke-width="2.4"/>' +
+        '<g stroke="' + c + '" stroke-width="3.2" ' +
+        'stroke-linecap="round" ' +
         'stroke-linejoin="round" fill="none">' +
         '<circle cx="56" cy="54" r="8" fill="#07070c"/>' +
         '<path d="M54 62 L46 88"/>' +
@@ -427,12 +468,13 @@
         '<path d="M46 88 L64 98 L64 114"/>' +
         '</g>' +
         '<line class="s3-pen" x1="88" y1="82" x2="95" y2="72" ' +
-        'stroke="' + c + '" stroke-width="2.4" stroke-linecap="round"/>' +
-        '<polyline class="s3-bolt" points="70,28 62,44 72,46 64,60" ' +
+        'stroke="' + c + '" stroke-width="2.4" ' +
+        'stroke-linecap="round"/>' +
+        '<polyline class="s3-bolt" ' +
+        'points="70,28 62,44 72,46 64,60" ' +
         'fill="none" stroke="' + c + '" stroke-width="2"/>' +
         '</g>';
     } else if (id === 4) {
-      /* 4 - Confiance : Orateur sur podium devant un public */
       body =
         '<path class="s4-wave w1" d="M46 36 A28 28 0 0 1 94 36" ' +
         'fill="none" stroke="' + c + '" stroke-width="1.8" ' +
@@ -440,15 +482,19 @@
         '<path class="s4-wave w2" d="M36 28 A40 40 0 0 1 104 28" ' +
         'fill="none" stroke="' + c + '" stroke-width="1.4" ' +
         'stroke-linecap="round"/>' +
-        '<g class="s4-stick" stroke="' + c + '" stroke-width="3" ' +
-        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<g class="s4-stick" stroke="' + c + '" ' +
+        'stroke-width="3" ' +
+        'stroke-linecap="round" stroke-linejoin="round" ' +
+        'fill="none">' +
         '<circle cx="70" cy="42" r="8" fill="#07070c"/>' +
         '<line x1="70" y1="50" x2="70" y2="72"/>' +
         '<path class="s4-arm" d="M70 58 L90 46 L98 36"/>' +
         '<path d="M70 58 L54 68"/>' +
         '</g>' +
-        '<polygon points="52,72 88,72 82,98 58,98" fill="#07070c" ' +
-        'stroke="' + c + '" stroke-width="2.2" stroke-linejoin="round"/>' +
+        '<polygon points="52,72 88,72 82,98 58,98" ' +
+        'fill="#07070c" ' +
+        'stroke="' + c + '" stroke-width="2.2" ' +
+        'stroke-linejoin="round"/>' +
         '<g class="s4-crowd" fill="#07070c" stroke="' + c + '" ' +
         'stroke-width="2">' +
         '<circle cx="32" cy="108" r="6"/>' +
@@ -461,7 +507,6 @@
         '<path d="M98 122 C98 114 118 114 118 122"/>' +
         '</g>';
     } else if (id === 5) {
-      /* 5 - Discipline : Soldat au garde-à-vous + aura froide glaciale */
       body =
         '<polygon class="s5-aura" ' +
         'points="70,14 114,42 114,98 70,126 26,98 26,42" ' +
@@ -471,10 +516,13 @@
         'points="70,22 104,70 70,118 36,70" ' +
         'fill="#07070c" fill-opacity="0.75" stroke="' + c + '" ' +
         'stroke-width="1.6"/>' +
-        '<g class="s5-soldier" stroke="' + c + '" stroke-width="3.2" ' +
-        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<g class="s5-soldier" stroke="' + c + '" ' +
+        'stroke-width="3.2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" ' +
+        'fill="none">' +
         '<circle cx="70" cy="44" r="8.5" fill="#07070c"/>' +
-        '<path d="M60 39 L82 36 L78 32 L62 34 Z" fill="' + c + '"/>' +
+        '<path d="M60 39 L82 36 L78 32 L62 34 Z" ' +
+        'fill="' + c + '"/>' +
         '<line x1="70" y1="53" x2="70" y2="86"/>' +
         '<line x1="58" y1="60" x2="82" y2="60"/>' +
         '<path d="M58 60 L56 84"/>' +
@@ -482,21 +530,25 @@
         '<line x1="65" y1="86" x2="65" y2="114"/>' +
         '<line x1="75" y1="86" x2="75" y2="114"/>' +
         '</g>' +
-        '<circle class="s5-frost f1" cx="42" cy="52" r="2" fill="' + c + '"/>' +
+        '<circle class="s5-frost f1" cx="42" cy="52" r="2" ' +
+        'fill="' + c + '"/>' +
         '<circle class="s5-frost f2" cx="98" cy="84" r="2.2" ' +
         'fill="' + c + '"/>' +
         '<circle class="s5-frost f3" cx="46" cy="92" r="1.6" ' +
         'fill="' + c + '"/>';
     } else if (id === 6) {
-      /* 6 - Signes d'obsession : Court, tombe, tend la main vers l'étoile */
       body =
-        '<line x1="18" y1="112" x2="122" y2="88" stroke="' + c + '" ' +
-        'stroke-width="2" stroke-opacity="0.4" stroke-linecap="round"/>' +
+        '<line x1="18" y1="112" x2="122" y2="88" ' +
+        'stroke="' + c + '" ' +
+        'stroke-width="2" stroke-opacity="0.4" ' +
+        'stroke-linecap="round"/>' +
         '<polygon class="s6-star" ' +
-        'points="106,20 109,28 117,30 109,33 106,41 103,33 95,30 103,28" ' +
+        'points="106,20 109,28 117,30 109,33 106,41 ' +
+        '103,33 95,30 103,28" ' +
         'fill="' + c + '"/>' +
         '<g class="s6-run" stroke="' + c + '" stroke-width="3.2" ' +
-        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        'stroke-linecap="round" stroke-linejoin="round" ' +
+        'fill="none">' +
         '<circle cx="64" cy="54" r="7.5" fill="#07070c"/>' +
         '<line x1="62" y1="62" x2="48" y2="86"/>' +
         '<path d="M58 68 L82 52 L96 40"/>' +
@@ -504,8 +556,10 @@
         '<path d="M48 86 L68 92 L74 104"/>' +
         '<path d="M48 86 L30 102"/>' +
         '</g>' +
-        '<g class="s6-fall" stroke="' + c + '" stroke-width="3.2" ' +
-        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<g class="s6-fall" stroke="' + c + '" ' +
+        'stroke-width="3.2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" ' +
+        'fill="none">' +
         '<circle cx="76" cy="78" r="7.5" fill="#07070c"/>' +
         '<line x1="68" y1="82" x2="42" y2="96"/>' +
         '<path d="M66 83 L88 64 L100 48"/>' +
@@ -514,9 +568,9 @@
         '<path d="M42 96 L32 104"/>' +
         '</g>';
     } else {
-      /* 7 - Obsession : Sisyphe poussant son rocher solaire colossal */
       body =
-        '<line x1="18" y1="116" x2="122" y2="62" stroke="' + c + '" ' +
+        '<line x1="18" y1="116" x2="122" y2="62" ' +
+        'stroke="' + c + '" ' +
         'stroke-width="3" stroke-linecap="round"/>' +
         '<circle class="s7-aura" cx="86" cy="46" r="27"/>' +
         '<g class="s7-rock">' +
@@ -525,8 +579,10 @@
         '<path d="M74 36 L86 46 L98 38 M86 46 L82 60" ' +
         'stroke="' + c + '" stroke-width="1.8" fill="none"/>' +
         '</g>' +
-        '<g class="s7-body" stroke="' + c + '" stroke-width="3.4" ' +
-        'stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+        '<g class="s7-body" stroke="' + c + '" ' +
+        'stroke-width="3.4" ' +
+        'stroke-linecap="round" stroke-linejoin="round" ' +
+        'fill="none">' +
         '<circle cx="52" cy="66" r="7.5" fill="#07070c"/>' +
         '<line x1="52" y1="74" x2="40" y2="94"/>' +
         '<path d="M48 78 L66 64 L72 56"/>' +
@@ -557,8 +613,9 @@
       var span = next.min - rk.min;
       var done = Math.max(0, st.points - rk.min);
       pct = Math.min(100, Math.round((done / span) * 100));
-      nextLabel = t.next + " : " + (l === "en" ? next.en : next.fr) +
-                  " (" + st.points + " / " + next.min + " pts)";
+      nextLabel = t.next + " : " +
+        (l === "en" ? next.en : next.fr) +
+        " (" + st.points + " / " + next.min + " pts)";
     }
 
     var cards = "";
@@ -566,23 +623,26 @@
       var item = RANKS[i];
       var isUnl = i <= st.rankId;
       var isCur = i === st.rankId;
-      var cls = "rk-item" + (isCur ? " cur" : "") + (isUnl ? " unl" : " lck");
+      var cls = "rk-item" + (isCur ? " cur" : "") +
+        (isUnl ? " unl" : " lck");
       var badge = isCur ? t.active : (isUnl ? t.unlocked : t.locked);
       var rName = l === "en" ? item.en : item.fr;
       var rDesc = l === "en" ? item.dEn : item.dFr;
 
       cards +=
-        '<article class="' + cls + '" style="--rc:' + item.color + '">' +
-          '<div class="rk-art">' + art(item.id, item.color) + '</div>' +
-          '<div class="rk-meta">' +
-            '<div class="rk-row">' +
-              '<span class="rk-tier">#' + (i + 1) + '</span>' +
-              '<span class="rk-state">' + badge + '</span>' +
-            '</div>' +
-            '<h4 class="rk-name">' + rName + '</h4>' +
-            '<p class="rk-desc">' + rDesc + '</p>' +
-            '<div class="rk-req">' + item.min + ' pts</div>' +
-          '</div>' +
+        '<article class="' + cls + '" style="--rc:' +
+        item.color + '">' +
+        '<div class="rk-art">' + art(item.id, item.color) +
+        '</div>' +
+        '<div class="rk-meta">' +
+        '<div class="rk-row">' +
+        '<span class="rk-tier">#' + (i + 1) + '</span>' +
+        '<span class="rk-state">' + badge + '</span>' +
+        '</div>' +
+        '<h4 class="rk-name">' + rName + '</h4>' +
+        '<p class="rk-desc">' + rDesc + '</p>' +
+        '<div class="rk-req">' + item.min + ' pts</div>' +
+        '</div>' +
         '</article>';
     }
 
@@ -591,54 +651,56 @@
 
     sec.innerHTML =
       '<div class="rk-wrap">' +
-        '<div class="rk-hero" style="--rc:' + rk.color + '">' +
-          '<div class="rk-hero-art">' + art(rk.id, rk.color) + '</div>' +
-          '<div class="rk-hero-info">' +
-            '<span class="rk-kicker">' + t.current + '</span>' +
-            '<h3 class="rk-title">' + curName + '</h3>' +
-            '<p class="rk-sub">' + curDesc + '</p>' +
-            '<div class="rk-bar-wrap">' +
-              '<div class="rk-bar-head">' +
-                '<span class="rk-pts"><b>' + st.points + '</b> pts</span>' +
-                '<span class="rk-next">' + nextLabel + '</span>' +
-              '</div>' +
-              '<div class="rk-bar"><i style="width:' + pct + '%"></i></div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="rk-stats">' +
-          '<div class="rk-stat">' +
-            '<span>' + t.pts + '</span>' +
-            '<b>' + st.points + '</b>' +
-          '</div>' +
-          '<div class="rk-stat">' +
-            '<span>' + t.strk + '</span>' +
-            '<b>' + st.streak + ' ' + t.days + '</b>' +
-          '</div>' +
-          '<div class="rk-stat">' +
-            '<span>' + t.mult + '</span>' +
-            '<b>x' + st.mult + '</b>' +
-          '</div>' +
-          '<div class="rk-stat">' +
-            '<span>' + t.current + '</span>' +
-            '<b style="color:' + rk.color + '">' +
-              (st.rankId + 1) + ' / ' + RANKS.length +
-            '</b>' +
-          '</div>' +
-        '</div>' +
-        '<h3 class="rk-sec-t">' + t.scale + '</h3>' +
-        '<div class="rk-grid">' + cards + '</div>' +
-        '<div class="rk-rules">' +
-          '<h4>' + t.howTitle + '</h4>' +
-          '<ul class="rk-ul">' +
-            '<li>' + t.how1 + '</li>' +
-            '<li>' + t.how2 + '</li>' +
-            '<li>' + t.how3 + '</li>' +
-            '<li>' + t.how4 + '</li>' +
-            '<li>' + t.how5 + '</li>' +
-          '</ul>' +
-          '<p class="rk-note">' + t.noDrop + '</p>' +
-        '</div>' +
+      '<div class="rk-hero" style="--rc:' + rk.color + '">' +
+      '<div class="rk-hero-art">' + art(rk.id, rk.color) +
+      '</div>' +
+      '<div class="rk-hero-info">' +
+      '<span class="rk-kicker">' + t.current + '</span>' +
+      '<h3 class="rk-title">' + curName + '</h3>' +
+      '<p class="rk-sub">' + curDesc + '</p>' +
+      '<div class="rk-bar-wrap">' +
+      '<div class="rk-bar-head">' +
+      '<span class="rk-pts"><b>' + st.points + '</b> pts</span>' +
+      '<span class="rk-next">' + nextLabel + '</span>' +
+      '</div>' +
+      '<div class="rk-bar"><i style="width:' + pct +
+      '%"></i></div>' +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rk-stats">' +
+      '<div class="rk-stat">' +
+      '<span>' + t.pts + '</span>' +
+      '<b>' + st.points + '</b>' +
+      '</div>' +
+      '<div class="rk-stat">' +
+      '<span>' + t.strk + '</span>' +
+      '<b>' + st.streak + ' ' + t.days + '</b>' +
+      '</div>' +
+      '<div class="rk-stat">' +
+      '<span>' + t.mult + '</span>' +
+      '<b>x' + st.mult + '</b>' +
+      '</div>' +
+      '<div class="rk-stat">' +
+      '<span>' + t.current + '</span>' +
+      '<b style="color:' + rk.color + '">' +
+      (st.rankId + 1) + ' / ' + RANKS.length +
+      '</b>' +
+      '</div>' +
+      '</div>' +
+      '<h3 class="rk-sec-t">' + t.scale + '</h3>' +
+      '<div class="rk-grid">' + cards + '</div>' +
+      '<div class="rk-rules">' +
+      '<h4>' + t.howTitle + '</h4>' +
+      '<ul class="rk-ul">' +
+      '<li>' + t.how1 + '</li>' +
+      '<li>' + t.how2 + '</li>' +
+      '<li>' + t.how3 + '</li>' +
+      '<li>' + t.how4 + '</li>' +
+      '<li>' + t.how5 + '</li>' +
+      '</ul>' +
+      '<p class="rk-note">' + t.noDrop + '</p>' +
+      '</div>' +
       '</div>';
   }
 
@@ -656,18 +718,33 @@
     }
   }
 
+  function hideRanksView() {
+    var sec = document.getElementById("ranks-view");
+    if (sec && !sec.classList.contains("hidden")) {
+      sec.classList.add("hidden");
+    }
+  }
+
+  /* Toutes les pages (sections *-view), où qu'elles soient. */
+  function allViews() {
+    return document.querySelectorAll("section[id$='-view']");
+  }
+
   function showRanks() {
-    var ids = ["habit-view", "pomo-view", "meth-view", "ranks-view"];
-    ids.forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) el.classList.toggle("hidden", id !== "ranks-view");
+    allViews().forEach(function (el) {
+      if (el.id !== "ranks-view") el.classList.add("hidden");
     });
+    var rv = document.getElementById("ranks-view");
+    if (rv) rv.classList.remove("hidden");
+
     var fab = document.getElementById("fab");
     if (fab) fab.classList.add("hidden");
 
-    document.querySelectorAll(".nav-item").forEach(function (b) {
-      b.classList.remove("active");
-    });
+    document
+      .querySelectorAll(".nav-item, #tabbar button")
+      .forEach(function (b) {
+        b.classList.remove("active");
+      });
 
     var pt = document.getElementById("page-title");
     if (pt) pt.textContent = TXT[getLang()].title;
@@ -679,6 +756,7 @@
 
     renderRanksView();
     updateTopChip();
+    window.scrollTo(0, 0);
   }
 
   function maybeWarnHonesty() {
@@ -689,7 +767,8 @@
     if (val < 6) return;
 
     var activeNav = document.querySelector(".nav-item.active");
-    var isProd = activeNav && activeNav.getAttribute("data-view") === "prod";
+    var isProd = activeNav &&
+      activeNav.getAttribute("data-view") === "prod";
     if (!isProd) return;
 
     var lastTs = parseInt(localStorage.getItem(K_WARN) || "0", 10) || 0;
@@ -721,14 +800,14 @@
     }
     dlg.innerHTML =
       '<div class="dlg-in">' +
-        '<div class="dlg-head"><h3>' + t.warnTitle + '</h3></div>' +
-        '<p class="rk-warn-p">' + t.warnBody + '</p>' +
-        '<div class="dlg-actions">' +
-          '<span class="sp"></span>' +
-          '<button type="button" id="rk-warn-ok" class="primary">' +
-            t.warnOk +
-          '</button>' +
-        '</div>' +
+      '<div class="dlg-head"><h3>' + t.warnTitle + '</h3></div>' +
+      '<p class="rk-warn-p">' + t.warnBody + '</p>' +
+      '<div class="dlg-actions">' +
+      '<span class="sp"></span>' +
+      '<button type="button" id="rk-warn-ok" class="primary">' +
+      t.warnOk +
+      '</button>' +
+      '</div>' +
       '</div>';
     if (typeof dlg.showModal === "function") {
       dlg.showModal();
@@ -746,6 +825,28 @@
       sec.id = "ranks-view";
       sec.className = "hidden";
       main.appendChild(sec);
+    }
+
+    if (main && typeof MutationObserver !== "undefined") {
+      var obs = new MutationObserver(function (mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+          var t = mutations[i].target;
+          if (
+            t &&
+            t.tagName === "SECTION" &&
+            t.id !== "ranks-view" &&
+            !t.classList.contains("hidden")
+          ) {
+            hideRanksView();
+            break;
+          }
+        }
+      });
+      obs.observe(main, {
+        attributes: true,
+        subtree: true,
+        attributeFilter: ["class"]
+      });
     }
 
     var oldBtn = document.getElementById("nav-ranks");
@@ -766,10 +867,9 @@
     document.addEventListener("click", function (e) {
       var btn = e.target.closest(".nav-item, #tabbar button");
       if (!btn) return;
-      var sec = document.getElementById("ranks-view");
-      if (sec) sec.classList.add("hidden");
+      hideRanksView();
       setTimeout(updateTopChip, 80);
-    });
+    }, true);
 
     var saveBtn = document.getElementById("e-save");
     if (saveBtn) {
