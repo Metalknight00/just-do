@@ -413,8 +413,11 @@
   overflow: hidden;
 }
 
-.mi-in p {
-  padding: 2px 22px 20px 72px;
+/* Texte du corps : aligne sur le titre, a droite de la capsule.
+   Les fiches a plusieurs points sont rendues en <ul> (methodes.js) */
+.mi-in p,
+.mi-in ul {
+  padding: 0 22px 18px 20px;
   font-size: 14px;
   line-height: 1.68;
   color: #c8c8d8;
@@ -424,9 +427,28 @@
     transform 0.32s var(--ease) 0.06s;
 }
 
-.mi.open .mi-in p {
+.mi-in ul {
+  padding-left: 38px;
+  list-style: disc;
+}
+
+.mi-in li + li {
+  margin-top: 4px;
+}
+
+.mi-in li::marker {
+  color: var(--acc);
+}
+
+.mi.open .mi-in p,
+.mi.open .mi-in ul {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Chevron du titre : pointe vers le bas quand la carte est ouverte */
+.mi.open .mi-head .chev {
+  transform: rotate(45deg);
 }
 
 /* --- Note d'information --- */
@@ -593,7 +615,11 @@
     height: 34px;
     border-radius: 11px;
   }
-  .mi-in p {
-    padding: 2px 16px 16px 16px;
+  .mi-in p,
+  .mi-in ul {
+    padding: 0 16px 16px 16px;
+  }
+  .mi-in ul {
+    padding-left: 32px;
   }
 }
