@@ -266,9 +266,10 @@
     }
   }
 
-  function complete(silent) {
+  function complete(silent, keepRunning) {
     stopLoop();
     if (!silent) beep();
+    var canAuto = !silent || !!keepRunning;
     var wasFocus = st.mode === 'focus';
     if (wasFocus) {
       if (!silent) logPomo(durSec('focus'));
@@ -283,11 +284,11 @@
       var isLong = (st.doneCount % cfgP.every) === 0;
       st.mode = isLong ? 'long' : 'short';
       st.rem = durSec(st.mode);
-      st.run = !!cfgP.autoBreaks && !silent;
+      st.run = !!cfgP.autoBreaks && canAuto;
     } else {
       st.mode = 'focus';
       st.rem = durSec('focus');
-      st.run = !!cfgP.autoPomos && !silent;
+      st.run = !!cfgP.autoPomos && canAuto;
     }
     st.endAt = st.run ? Date.now() + st.rem * 1000 : null;
     saveSt();
@@ -530,7 +531,9 @@
     });
     $('#p-toggle', root).onclick = toggleRun;
     $('#p-reset', root).onclick = resetTimer;
-    $('#p-skip', root).onclick = function () { complete(true); };
+    // "Passer" pendant que le minuteur tourne enchaine sur la phase
+    // suivante si le demarrage automatique correspondant est active.
+    $('#p-skip', root).onclick = function () { complete(true, st.run); };
 
     var mb = $('#p-menu-btn', root);
     if (mb) mb.onclick = function (e) {
@@ -635,8 +638,13 @@
     $('#p-cfg-btn', root).onclick = function () { dlg.showModal(); };
     $('#p-dlg-x', root).onclick = function () { dlg.close(); };
     dlg.onclick = function (e) { if (e.target === dlg) dlg.close(); };
+    $('#p-dlg-ok', root).onclick = function () { dlg.close(); };
 
-    $('#p-dlg-ok', root).onclick = function () {
+    // Les reglages sont enregistres quelle que soit la facon de fermer
+    // la fenetre (Fermer, croix, clic a cote, touche Echap). Avant,
+    // seul "Fermer" enregistrait : les interrupteurs semblaient actifs
+    // mais n'etaient jamais pris en compte.
+    dlg.addEventListener('close', function () {
       cfgP.a = num($('#ps-a', root).value, cfgP.a, 1, 180);
       cfgP.b = num($('#ps-b', root).value, cfgP.b, 1, 240);
       cfgP.short = num($('#ps-s', root).value, cfgP.short, 1, 60);
@@ -650,9 +658,8 @@
       saveS();
       sortTasks(); saveT();
       if (!st.run) { st.rem = durSec(st.mode); saveSt(); }
-      dlg.close();
       render();
-    };
+    });
   }
 
   window.pomoShow = function () { render(); };
