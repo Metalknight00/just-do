@@ -13,7 +13,8 @@
   var DEF = {
     a: 25, b: 50, short: 5, long: 15, every: 4,
     autoBreaks: false, autoPomos: false,
-    autoCheck: false, bottom: true, sound: true
+    autoCheck: false, bottom: true, sound: true,
+    noise: 'off', noiseVol: 40
   };
 
   var P = {
@@ -54,6 +55,10 @@
       nBreak: 'Pause terminée',
       nStarted: 'C\'est parti : {m}',
       nNext: 'À suivre : {m}',
+      noise: 'Bruit de fond pendant le focus',
+      noiseHint: 'Le bruit brun est plus grave et plus doux que le blanc.',
+      nz_off: 'Aucun', nz_white: 'Blanc', nz_brown: 'Brun',
+      noiseVol: 'Volume du bruit',
       stTitle: 'Statistiques',
       stToday: 'Aujourd\'hui',
       stWeek: 'Cette semaine',
@@ -104,6 +109,10 @@
       nBreak: 'Break is over',
       nStarted: 'Started: {m}',
       nNext: 'Up next: {m}',
+      noise: 'Background noise during focus',
+      noiseHint: 'Brown noise is deeper and softer than white noise.',
+      nz_off: 'Off', nz_white: 'White', nz_brown: 'Brown',
+      noiseVol: 'Noise volume',
       stTitle: 'Statistics',
       stToday: 'Today',
       stWeek: 'This week',
@@ -148,6 +157,8 @@
       autoCheck: !!r.autoCheck,
       bottom: r.bottom !== undefined ? !!r.bottom : DEF.bottom,
       sound: r.sound !== undefined ? !!r.sound : DEF.sound,
+      noise: r.noise === 'white' || r.noise === 'brown' ? r.noise : 'off',
+      noiseVol: num(r.noiseVol, DEF.noiseVol, 5, 100),
       ts: Number(r.ts) || 0 // date du dernier changement (synchro Cloud)
     };
   }
@@ -247,6 +258,130 @@
         o.stop(ctx.currentTime + t0 + 0.19);
       });
     } catch (e) {}
+  }
+
+  /* ===== Bruit de fond (blanc ou brun) pendant le focus =====
+     10 s de bruit generees une seule fois puis jouees en boucle ; la fin
+     est fondue dans le debut pour que la boucle ne s'entende pas. */
+  var noiseBufs = {};
+  var noiseSrc = null;
+  var noiseGain = null;
+  var noiseType = null;
+  var previewTimer = null;
+
+  function makeNoise(ctx, type) {
+    if (noiseBufs[type]) return noiseBufs[type];
+    var rate = ctx.sampleRate;
+    var len = rate * 10;
+    var fade = Math.floor(rate / 2);
+    var raw = new Float32Array(len + fade);
+    var last = 0;
+    for (var i = 0; i < raw.length; i++) {
+      var w = Math.random() * 2 - 1;
+      if (type === 'brown') {
+        // Bruit brun : bruit blanc "integre", donc plus grave
+        last = (last + 0.02 * w) / 1.02;
+        raw[i] = last;
+      } else {
+        raw[i] = w;
+      }
+    }
+    for (var j = 0; j < fade; j++) {
+      var x = j / fade * Math.PI / 2;
+      raw[j] = raw[j] * Math.sin(x) + raw[len + j] * Math.cos(x);
+    }
+    // Meme volume ressenti pour les deux bruits
+    var sum = 0;
+    for (var k = 0; k < len; k++) sum += raw[k] * raw[k];
+    var g = 0.18 / Math.sqrt(sum / len || 1);
+    var buf = ctx.createBuffer(1, len, rate);
+    var ch = buf.getChannelData(0);
+    for (var m = 0; m < len; m++) {
+      ch[m] = Math.max(-1, Math.min(1, raw[m] * g));
+    }
+    noiseBufs[type] = buf;
+    return buf;
+  }
+
+  function noiseLevel(vol) {
+    var v = (vol === undefined ? cfgP.noiseVol : vol) / 100;
+    return v * v * 1.5;
+  }
+
+  function noiseWanted() {
+    return cfgP.noise !== 'off' && st.run && st.mode === 'focus';
+  }
+
+  function noiseStart(type, level) {
+    var ctx = audioCtx();
+    if (!ctx) return;
+    try {
+      if (noiseSrc && noiseType === type) {
+        noiseGain.gain.cancelScheduledValues(ctx.currentTime);
+        noiseGain.gain.setTargetAtTime(level, ctx.currentTime, 0.12);
+        return;
+      }
+      noiseStop(true);
+      var src = ctx.createBufferSource();
+      src.buffer = makeNoise(ctx, type);
+      src.loop = true;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0, ctx.currentTime);
+      g.gain.setTargetAtTime(level, ctx.currentTime, 0.4); // fondu d'entree
+      src.connect(g);
+      g.connect(ctx.destination);
+      src.start();
+      noiseSrc = src;
+      noiseGain = g;
+      noiseType = type;
+    } catch (e) { return; }
+    // Apres un rechargement de la page, le navigateur bloque le son
+    // jusqu'au premier appui : il demarre a ce moment-la
+    if (ctx.state !== 'running') {
+      var unlock = function () {
+        document.removeEventListener('pointerdown', unlock, true);
+        document.removeEventListener('keydown', unlock, true);
+        audioCtx();
+      };
+      document.addEventListener('pointerdown', unlock, true);
+      document.addEventListener('keydown', unlock, true);
+    }
+  }
+
+  function noiseStop(quick) {
+    if (!noiseSrc) return;
+    var src = noiseSrc;
+    var g = noiseGain;
+    noiseSrc = noiseGain = noiseType = null;
+    try {
+      var t = actx.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + (quick ? 0.05 : 0.6));
+      src.stop(t + (quick ? 0.06 : 0.65)); // fondu de sortie
+    } catch (e) {}
+  }
+
+  // Met le bruit en accord avec le minuteur (appelee a chaque changement)
+  function noiseSync() {
+    clearTimeout(previewTimer);
+    if (noiseWanted()) noiseStart(cfgP.noise, noiseLevel());
+    else noiseStop(false);
+  }
+
+  // Apercu pendant le reglage : quelques secondes si aucun focus ne tourne
+  function noisePreview(root) {
+    var nz = $('input[name="ps-nz"]:checked', root);
+    var nv = $('#ps-nv', root);
+    var type = nz ? nz.value : cfgP.noise;
+    clearTimeout(previewTimer);
+    if (type === 'off') { noiseStop(false); return; }
+    noiseStart(type, noiseLevel(num(nv && nv.value, cfgP.noiseVol, 5, 100)));
+    if (!noiseWanted()) {
+      previewTimer = setTimeout(function () {
+        if (!noiseWanted()) noiseStop(false);
+      }, 2500);
+    }
   }
 
   function notifSupported() { return 'Notification' in window; }
@@ -373,7 +508,7 @@
   }
 
   function toggleRun() {
-    if (cfgP.sound) audioCtx();
+    if (cfgP.sound || cfgP.noise !== 'off') audioCtx();
     syncClock();
     if (st.run) {
       st.rem = Math.max(1, Math.ceil((st.endAt - Date.now()) / 1000));
@@ -388,6 +523,7 @@
     }
     saveSt();
     render();
+    noiseSync();
   }
 
   function resetTimer() {
@@ -397,6 +533,7 @@
     st.rem = durSec(st.mode);
     saveSt();
     render();
+    noiseSync();
   }
 
   function switchMode(mode) {
@@ -407,6 +544,7 @@
     st.rem = durSec(mode);
     saveSt();
     render();
+    noiseSync();
   }
 
   function switchPreset(pr) {
@@ -466,6 +604,7 @@
     saveSt();
     if (st.run) startLoop();
     if (!silent) notifyEnd(wasFocus);
+    noiseSync();
     render();
   }
 
@@ -863,6 +1002,18 @@
             '<input type="checkbox" id="ps-nt"' +
               (notifOn() ? ' checked' : '') +
               (notifSupported() ? '' : ' disabled') + '></label>' +
+          '<div class="set-row set-wrap"><span>' + tr('noise') +
+              '<small class="set-hint">' + tr('noiseHint') + '</small></span>' +
+            '<div class="seg-g">' +
+              ['off', 'white', 'brown'].map(function (k) {
+                return '<label><input type="radio" name="ps-nz" value="' + k +
+                  '"' + (cfgP.noise === k ? ' checked' : '') + '><span>' +
+                  tr('nz_' + k) + '</span></label>';
+              }).join('') +
+            '</div></div>' +
+          '<label class="set-row"><span>' + tr('noiseVol') + '</span>' +
+            '<input type="range" class="ps-range" id="ps-nv" min="5" ' +
+              'max="100" step="5" value="' + cfgP.noiseVol + '"></label>' +
 
           '<div class="dlg-actions">' +
             '<button class="primary" id="p-dlg-ok">' + tr('done') + '</button>' +
@@ -1012,6 +1163,13 @@
       askNotif(function (p) { set(p === 'granted'); });
     };
 
+    // Bruit de fond : on l'entend des qu'on change le type ou le volume
+    $$('input[name="ps-nz"]', root).forEach(function (r) {
+      r.onchange = function () { noisePreview(root); };
+    });
+    var nv = $('#ps-nv', root);
+    if (nv) nv.oninput = function () { noisePreview(root); };
+
     // Les reglages sont enregistres quelle que soit la facon de fermer
     // la fenetre (Fermer, croix, clic a cote, touche Echap). Avant,
     // seul "Fermer" enregistrait : les interrupteurs semblaient actifs
@@ -1029,6 +1187,9 @@
       cfgP.autoCheck = $('#ps-ac', root).checked;
       cfgP.bottom = $('#ps-bt', root).checked;
       cfgP.sound = $('#ps-sn', root).checked;
+      var nz = $('input[name="ps-nz"]:checked', root);
+      if (nz) cfgP.noise = nz.value;
+      cfgP.noiseVol = num($('#ps-nv', root).value, cfgP.noiseVol, 5, 100);
       if (JSON.stringify(cfgP) !== prev) cfgP.ts = Date.now();
       saveS();
       sortTasks(); saveT();
@@ -1040,6 +1201,7 @@
         saveSt();
       }
       render();
+      noiseSync(); // fin de l'apercu, ou nouveau reglage pendant le focus
     });
   }
 
@@ -1053,6 +1215,7 @@
     if (!st.run) return;
     syncClock();
     if (st.run && !tickId) startLoop();
+    noiseSync();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', resumeIfRunning);

@@ -1733,6 +1733,14 @@ transition: transform .25s var(--ease);
 transform: translateX(18px);
 }
 .sw-row input:disabled { opacity: .4; cursor: not-allowed; }
+.set-wrap { flex-wrap: wrap; }
+.ps-range {
+flex: none;
+width: 150px;
+max-width: 45%;
+accent-color: var(--acc);
+cursor: pointer;
+}
 .set-hint {
 display: block;
 margin-top: 3px;
