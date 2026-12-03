@@ -5,6 +5,9 @@
 <meta name="viewport"
 content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#010103">
+<meta name="description"
+content="Just do : suivi d'habitudes (sommeil, sport, productivité), Pomodoro, méthodes de révision et planning de la semaine.">
+<meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style"
@@ -13,12 +16,12 @@ content="black-translucent">
 <title>Just do</title>
 <link rel="icon" href="logo-square.png">
 <link rel="apple-touch-icon" id="apple-icon" href="logo-square.png">
-<link rel="manifest" href="manifest.json?v=1.0.2">
-<link rel="stylesheet" href="style.css?v=1.0.2">
-<link rel="stylesheet" href="methodes.css?v=1.0.2">
-<link rel="stylesheet" href="rangs.css?v=1.0.2">
-<link rel="stylesheet" href="compte.css?v=1.0.2">
-<link rel="stylesheet" href="planning.css?v=1.0.2">
+<link rel="manifest" href="manifest.json?v=1.0.3">
+<link rel="stylesheet" href="style.css?v=1.0.3">
+<link rel="stylesheet" href="methodes.css?v=1.0.3">
+<link rel="stylesheet" href="rangs.css?v=1.0.3">
+<link rel="stylesheet" href="compte.css?v=1.0.3">
+<link rel="stylesheet" href="planning.css?v=1.0.3">
 <script data-goatcounter="https://roadtox.goatcounter.com/count"
 async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -33,7 +36,7 @@ async src="https://gc.zgo.at/count.js"></script>
 <button class="primary" data-lang="fr">Français</button>
 <button class="primary" data-lang="en">English</button>
 </div>
-<small>Ce choix est définitif · This choice is final</small>
+<small>Modifiable ensuite dans Paramètres · You can change it later in Settings</small>
 </div>
 
 
@@ -88,7 +91,7 @@ data-view="settings"></button>
 </nav>
 
 
-<div class="ver">v1.0.2</div>
+<div class="ver">v1.0.3</div>
 </aside>
 
 
@@ -190,16 +193,16 @@ data-t="save"></button>
 </div>
 
 
-<script src="app.js?v=1.0.2"></script>
-<script src="pomodoro.js?v=1.0.2"></script>
-<script src="methodes.js?v=1.0.2"></script>
-<script src="rangs.js?v=1.0.2"></script>
-<script src="compte.js?v=1.0.2"></script>
-<script src="planning.js?v=1.0.2"></script>
+<script src="app.js?v=1.0.3"></script>
+<script src="pomodoro.js?v=1.0.3"></script>
+<script src="methodes.js?v=1.0.3"></script>
+<script src="rangs.js?v=1.0.3"></script>
+<script src="compte.js?v=1.0.3"></script>
+<script src="planning.js?v=1.0.3"></script>
 <script>
 if ('serviceWorker' in navigator) {
 window.addEventListener('load', () => {
-navigator.serviceWorker.register('sw.js?v=1.0.2')
+navigator.serviceWorker.register('sw.js?v=1.0.3')
 .catch(() => {});
 });
 }
