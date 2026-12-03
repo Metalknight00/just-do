@@ -22,6 +22,15 @@
     var d = new Date().getDay();
     return d === 0 ? 6 : d - 1;
   }
+  // Les titres sont tapes par l'utilisateur : on les affiche comme du
+  // texte, jamais comme du HTML (un "<" cassait l'affichage du planning).
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return {
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c];
+    });
+  }
 
   function defaultConfig() {
     var days = [];
@@ -46,8 +55,14 @@
       days: days, sportMode: 'auto', sportCount: 4, sportDur: 90,
       fixedSport: fixedSport,
       hobbies: [
-        { day: 5, title: 'Sortie / Détente', start: '16:00', end: '19:00' },
-        { day: 6, title: 'Temps libre / Famille', start: '14:00', end: '17:30' }
+        {
+          day: 5, title: t('Sortie / Détente', 'Outing / Chill'),
+          start: '16:00', end: '19:00'
+        },
+        {
+          day: 6, title: t('Temps libre / Famille', 'Free time / Family'),
+          start: '14:00', end: '17:30'
+        }
       ]
     };
   }
@@ -81,7 +96,8 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         config: state.config,
         schedule: state.schedule,
-        viewMode: state.viewMode
+        viewMode: state.viewMode,
+        ts: Date.now() // la version la plus recente gagne a la synchro
       }));
       if (window.JustDoAuth && window.JustDoAuth.pushCloud) {
         window.JustDoAuth.pushCloud();
@@ -133,6 +149,10 @@
     var week = [[], [], [], [], [], [], []];
     var wakeM = toMin(cfg.wake);
     var sleepM = toMin(cfg.sleep);
+    // Coucher apres minuit (ex. 00:30) : c'est la fin de la meme journee.
+    // Sans ce decalage, le sommeil etait place en debut de journee et
+    // plus aucune seance de sport ne trouvait de place.
+    if (sleepM <= wakeM) sleepM += 1440;
     var dinM = toMin(cfg.dinner);
     var dinEnd = dinM + (parseInt(cfg.dinnerDur, 10) || 45);
 
@@ -377,7 +397,9 @@
     var cfg = state.config, dNames = daysList(), daysHtml = '';
     for (var i = 0; i < 7; i++) {
       var d = cfg.days[i], isWk = i >= 5;
-      var badge = isWk ? '<span class="pl-wk-badge">Week-end</span>' : '';
+      var badge = isWk
+        ? '<span class="pl-wk-badge">' + t('Week-end', 'Weekend') + '</span>'
+        : '';
       daysHtml += '<div class="pl-day-row' + (isWk ? ' is-weekend' : '') + '">'
         + '<div class="pl-day-top"><span class="pl-day-name">' + dNames[i]
         + badge + '</span><div class="pl-day-toggles">'
@@ -460,8 +482,7 @@
             + nm.slice(0, 3) + '</option>';
         }).join('') + '</select><input type="text" class="pl-input" '
         + 'style="flex:1;min-width:90px" data-hb-idx="' + h
-        + '" data-hb-field="title" value="'
-        + (hb.title || '').replace(/"/g, '&quot;') + '">'
+        + '" data-hb-field="title" value="' + esc(hb.title) + '">'
         + '<input type="time" class="pl-input" data-hb-idx="' + h
         + '" data-hb-field="start" value="' + hb.start + '">'
         + '<input type="time" class="pl-input" data-hb-idx="' + h
@@ -536,14 +557,14 @@
         'Lock in your leisure blocks: Deep Work sessions will '
         + 'schedule around them.'
       ) + '</p><div class="pl-hobby-presets">'
-      + '<button type="button" class="pl-preset-chip" '
-      + 'data-preset="Gaming / Détente|5|16:00|18:30">+ Gaming (Sam)</button>'
-      + '<button type="button" class="pl-preset-chip" '
-      + 'data-preset="Sortie Amis|5|20:30|22:30">+ Sortie (Sam soir)</button>'
-      + '<button type="button" class="pl-preset-chip" '
-      + 'data-preset="Temps libre / Famille|6|14:00|17:00">+ Famille (Dim)'
-      + '</button><button type="button" class="pl-preset-chip" '
-      + 'data-preset="Lecture / Passion|6|17:30|19:00">+ Passion (Dim)</button>'
+      + presetChip(t('Gaming / Détente', 'Gaming / Chill'), 5, '16:00',
+        '18:30', t('+ Gaming (Sam)', '+ Gaming (Sat)'))
+      + presetChip(t('Sortie Amis', 'Night out'), 5, '20:30', '22:30',
+        t('+ Sortie (Sam soir)', '+ Night out (Sat)'))
+      + presetChip(t('Temps libre / Famille', 'Free time / Family'), 6,
+        '14:00', '17:00', t('+ Famille (Dim)', '+ Family (Sun)'))
+      + presetChip(t('Lecture / Passion', 'Reading / Passion'), 6,
+        '17:30', '19:00', t('+ Passion (Dim)', '+ Passion (Sun)'))
       + '</div><div class="pl-hobby-list">' + hobbiesHtml + '</div>'
       + '<button type="button" class="pl-btn" id="pl-add-hobby" '
       + 'style="margin-top:10px;width:100%">+ '
@@ -551,6 +572,12 @@
       + '</button></div></div>';
 
     bindWizardEvents(root);
+  }
+
+  function presetChip(title, day, start, end, label) {
+    return '<button type="button" class="pl-preset-chip" data-preset="'
+      + esc([title, day, start, end].join('|')) + '">' + esc(label)
+      + '</button>';
   }
 
   function syncTopInputs(root) {
@@ -721,7 +748,8 @@
         slotsHtml += '<div class="pl-slot ' + slotClass(sl.type) + '" '
           + 'data-day-idx="' + c + '" data-slot-id="' + sl.id + '">'
           + '<div class="pl-slot-time">' + toHHMM(sl.start) + ' — '
-          + toHHMM(sl.end) + '</div><div class="pl-slot-title">' + sl.title
+          + toHHMM(sl.end) + '</div><div class="pl-slot-title">'
+          + esc(sl.title)
           + '</div><span class="pl-slot-tag">' + slotTag(sl.type)
           + '</span></div>';
       }
@@ -801,7 +829,7 @@
         : t('Modifier le créneau', 'Edit time slot'))
       + '</h3><div class="pl-field-row"><label>' + t('Titre', 'Title')
       + '</label><input type="text" class="pl-input" id="pl-ed-title" value="'
-      + (ed.title || '').replace(/"/g, '&quot;') + '"></div>'
+      + esc(ed.title) + '"></div>'
       + '<div class="pl-field-row"><label>' + t('Catégorie', 'Category')
       + '</label><select class="pl-select" id="pl-ed-type">'
       + '<option value="prod" ' + (ed.type === 'prod' ? 'selected' : '') + '>'
@@ -877,7 +905,15 @@
         var typeV = root.querySelector('#pl-ed-type').value;
         var startV = toMin(root.querySelector('#pl-ed-start').value);
         var endV = toMin(root.querySelector('#pl-ed-end').value);
-        if (endV <= startV) endV = startV + 45;
+        // Un creneau deja place apres minuit (ex. coucher a 00:30) reste en
+        // fin de journee quand on le modifie, au lieu de sauter au matin.
+        if (ed.start >= 1440 && startV < toMin(state.config.wake)) {
+          startV += 1440;
+          endV += 1440;
+        }
+        // Fin avant le debut = le creneau passe minuit (ex. 23:00 - 01:00)
+        if (endV < startV) endV += 1440;
+        if (endV <= startV || endV - startV > 720) endV = startV + 45;
 
         var dayList = state.schedule[ed.dayIdx];
         if (ed.isNew) {
@@ -1130,6 +1166,13 @@
         if (pv) pv.classList.add('hidden');
         if (navBtn) navBtn.classList.remove('active');
       }
+    });
+
+    // Echap ferme la fenetre de modification d'un creneau
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !state.editing) return;
+      var pv = document.getElementById('plan-view');
+      if (pv) closeModalOnly(pv);
     });
   }
 
