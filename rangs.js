@@ -111,8 +111,8 @@
         "(sans plafond).",
       how2: "Pomodoro : +18 pts par session complétée " +
         "(sans plafond).",
-      how3: "Sommeil sain (7h à 9h) : +35 pts " +
-        "(aucun bonus si tu dors moins).",
+      how3: "Sommeil sain (7 h à 9 h) : +35 pts. Presque " +
+        "(6 à 7 h ou 9 à 10 h) : +15 pts. Moins de 6 h : rien.",
       how4: "Musculation / Sport : +45 pts par séance validée.",
       how5: "Série régulière : bonus progressif plafonné " +
         "à x2 maximum.",
@@ -142,8 +142,8 @@
       how1: "Productivity: +40 pts per logged hour " +
         "(no hour cap).",
       how2: "Pomodoro: +18 pts per completed session (no cap).",
-      how3: "Healthy sleep (7h to 9h): +35 pts " +
-        "(never a bonus for less sleep).",
+      how3: "Healthy sleep (7 to 9 h): +35 pts. Close " +
+        "(6 to 7 h or 9 to 10 h): +15 pts. Under 6 h: nothing.",
       how4: "Workout / Gym: +45 pts per logged session.",
       how5: "Consistency streak: progressive multiplier " +
         "capped at x2 max.",
@@ -256,10 +256,11 @@
     var c1 = parseInt(pomo.sessions || pomo.count || 0, 10) || 0;
     var c2 = parseInt(pomo2.doneCount || 0, 10) || 0;
     var pomoCount = Math.max(c1, c2);
-    if (pomo.history && typeof pomo.history === "object") {
+    var hist = pomo.byDay || pomo.history;
+    if (hist && typeof hist === "object") {
       var sum = 0;
-      Object.keys(pomo.history).forEach(function (d) {
-        var c = parseInt(pomo.history[d], 10) || 0;
+      Object.keys(hist).forEach(function (d) {
+        var c = parseInt(hist[d], 10) || 0;
         if (c > 0) {
           sum += c;
           activeDays[d] = true;
@@ -880,9 +881,42 @@
     }
 
     window.addEventListener("storage", updateTopChip);
-    setInterval(updateTopChip, 4000);
+    // Rafraichissement de secours, seulement quand l'appli est visible
+    setInterval(function () {
+      if (!document.hidden) updateTopChip();
+    }, 4000);
     updateTopChip();
   }
+
+  /* Appele par le Pomodoro (pomodoro.js) a la fin de chaque session de
+     concentration. Cette fonction n'existait pas : les Pomodoros
+     annonces a +18 pts ne rapportaient jamais rien. */
+  window.rangsLogPomo = function (minutes) {
+    var s = safeParse(K_POMO, null);
+    if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
+    var day = fmtDate(new Date());
+    var byDay = s.byDay && typeof s.byDay === "object" ? s.byDay : {};
+    byDay[day] = (parseInt(byDay[day], 10) || 0) + 1;
+    var rec = {
+      sessions: (parseInt(s.sessions, 10) || 0) + 1,
+      totalMinutes: (parseInt(s.totalMinutes, 10) || 0) +
+        Math.max(1, parseInt(minutes, 10) || 0),
+      byDay: byDay
+    };
+    if (typeof store === "object" && store && store.set) {
+      store.set(K_POMO, rec); // passe par la synchro Cloud
+    } else {
+      localStorage.setItem(K_POMO, JSON.stringify(rec));
+    }
+    updateTopChip();
+  };
+
+  /* Appele apres une synchro Cloud (compte.js) */
+  window.rangsRefresh = function () {
+    updateTopChip();
+    var rv = document.getElementById("ranks-view");
+    if (rv && !rv.classList.contains("hidden")) renderRanksView();
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mountUI);

@@ -37,8 +37,9 @@ const ESC = {
 };
 const escHTML = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
 function fmtH(v) {
-  const h = Math.floor(v + 1e-9);
-  const m = Math.round((v - h) * 60);
+  // On arrondit d'abord en minutes : 7,999 h donne "8 h" et non "7 h 60"
+  const tot = Math.round((Number(v) || 0) * 60);
+  const h = Math.floor(tot / 60), m = tot % 60;
   if (h === 0) return m ? `${m} min` : '0 h';
   return m ? `${h} h ${pad(m)}` : `${h} h`;
 }
@@ -199,6 +200,9 @@ const I18N = {
       'maximale sur mobile et ordinateur.',
     perfOn: 'Activé',
     perfOff: 'Désactivé',
+    langTitle: 'Langue',
+    langDesc: "Langue de l'application (la page se recharge).",
+    prevP: 'Période précédente', nextP: 'Période suivante',
     andTag: 'Android · Chrome / Brave',
     andTitle: "Installer l'application sur Android",
     andS1:
@@ -279,6 +283,9 @@ const I18N = {
       'across the entire app.',
     perfOn: 'Enabled',
     perfOff: 'Disabled',
+    langTitle: 'Language',
+    langDesc: 'App language (the page reloads).',
+    prevP: 'Previous period', nextP: 'Next period',
     andTag: 'Android · Chrome / Brave',
     andTitle: 'Install the app on Android',
     andS1:
@@ -397,6 +404,9 @@ const safeColor = c =>
   (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : BAD_COLOR);
 let cfg = null;
 const saveCfg = () => store.set(KCFG, cfg);
+// Changement fait par l'utilisateur : la date sert a la synchro Cloud
+// (la version la plus recente gagne entre deux appareils)
+const touchCfg = () => { cfg.ts = Date.now(); saveCfg(); };
 
 
 
@@ -513,6 +523,17 @@ let data = store.get('justdo-data', {});
   if (!data[k] || typeof data[k] !== 'object') data[k] = {};
 });
 const saveData = () => store.set('justdo-data', data);
+// Trace datee des saisies supprimees : sans elle, la synchro Cloud
+// les faisait revenir depuis l'autre appareil.
+const KDEL = 'justdo-data-deleted';
+function markDeleted(tk, days) {
+  let m = store.get(KDEL, {});
+  if (!m || typeof m !== 'object' || Array.isArray(m)) m = {};
+  const now = Date.now(), old = now - 400 * 86400000;
+  Object.keys(m).forEach(k => { if (!(m[k] > old)) delete m[k]; });
+  days.forEach(d => { m[`${tk}|${d}`] = now; });
+  store.set(KDEL, m);
+}
 
 
 
@@ -558,6 +579,23 @@ function renderSettings() {
     '</button>' +
     '</div>' +
     '</div>' +
+    // Changer de langue (avant, le choix du premier lancement etait
+    // definitif)
+    '<div class="st-card">' +
+    '<div class="st-perf-row">' +
+    '<div>' +
+    `<div class="st-title">${escHTML(t('langTitle'))}</div>` +
+    `<p class="st-desc">${escHTML(t('langDesc'))}</p>` +
+    '</div>' +
+    '<div class="st-lang-btns">' +
+    [['fr', 'Français'], ['en', 'English']].map(([code, name]) =>
+      `<button type="button" data-setlang="${code}" ` +
+      `class="st-toggle-btn${lang === code ? ' is-on' : ''}">` +
+      `${name}</button>`
+    ).join('') +
+    '</div>' +
+    '</div>' +
+    '</div>' +
     '<div class="st-grid">' +
     '<div class="st-card">' +
     `<span class="st-tag">${escHTML(t('andTag'))}</span>` +
@@ -601,6 +639,13 @@ function renderSettings() {
       renderSettings();
     };
   }
+  $$('[data-setlang]', box).forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.setlang === lang) return;
+      localStorage.setItem('justdo-lang', b.dataset.setlang);
+      location.reload();
+    };
+  });
   const iBtn = $('#st-install-android', box);
   if (iBtn) {
     iBtn.onclick = async () => {
@@ -668,6 +713,20 @@ function startApp() {
     .replace(/"/g, '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
     s = iso(today0());
+    localStorage.setItem('justdo-start', s);
+  }
+  // La grille commence au plus tard a la premiere saisie (donnees
+  // importees ou venues du Cloud plus anciennes que cet appareil)
+  let first = s;
+  Object.keys(data).forEach(tk => {
+    const rec = data[tk];
+    if (!rec || typeof rec !== 'object') return;
+    Object.keys(rec).forEach(k => {
+      if (k < first && /^\d{4}-\d{2}-\d{2}$/.test(k)) first = k;
+    });
+  });
+  if (first < s) {
+    s = first;
     localStorage.setItem('justdo-start', s);
   }
   start = parseISO(s);
@@ -743,6 +802,10 @@ function applyStatic() {
   const tabMethSvg = $('#tabbar [data-go="meth"] svg');
   if (tabMethSvg) tabMethSvg.innerHTML = NAV_ICO.meth;
   $('#day-badge').textContent = `${t('day')} ${visits.count}`;
+  // Boutons faits d'un simple symbole : un nom lisible par les
+  // lecteurs d'ecran
+  $('#prev').setAttribute('aria-label', t('prevP'));
+  $('#next').setAttribute('aria-label', t('nextP'));
   renderCustomNav();
 }
 
@@ -1321,7 +1384,9 @@ $('#e-cats').onclick = e => {
   });
 };
 $('#e-save').onclick = () => {
-  data[cur][editDate] = { value: entryVal, cat: entryCat };
+  data[cur][editDate] = {
+    value: entryVal, cat: entryCat, ts: Date.now()
+  };
   saveData();
   pulseKey = editDate;
   $('#entry-dlg').close();
@@ -1329,6 +1394,7 @@ $('#e-save').onclick = () => {
 };
 $('#e-del').onclick = () => {
   delete data[cur][editDate];
+  markDeleted(cur, [editDate]);
   saveData();
   $('#entry-dlg').close();
   renderTracker();
@@ -1478,7 +1544,7 @@ function sessClick(b) {
       name: s.name.trim().slice(0, 24) || t('sessDefault'),
       color: s.color
     }));
-    saveCfg();
+    touchCfg();
     syncTrackers();
     if (filter !== 'all' &&
         !cfg.sessions.some(s => s.id === filter)) {
@@ -1572,9 +1638,10 @@ function customClick(b) {
       return;
     }
     cfg.custom = null;
+    markDeleted('custom', Object.keys(data.custom || {}));
     delete data.custom;
     saveData();
-    saveCfg();
+    touchCfg();
     syncTrackers();
     dlg.close();
     renderCustomNav();
@@ -1584,9 +1651,13 @@ function customClick(b) {
       name: cu.name.trim().slice(0, 24) || t('trkDefault'),
       type: cu.type, goal: cu.goal, color: cu.color
     };
-    if (cuNew) data.custom = {};
+    if (cuNew) {
+      // Un nouveau tableau repart de zero, sans les saisies d'un ancien
+      markDeleted('custom', Object.keys(data.custom || {}));
+      data.custom = {};
+    }
     saveData();
-    saveCfg();
+    touchCfg();
     syncTrackers();
     dlg.close();
     renderCustomNav();
