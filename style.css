@@ -1500,6 +1500,110 @@ color: var(--txt);
 }
 
 
+/* Statistiques Pomodoro */
+.ps-card { margin-top: 18px; }
+.ps-title { margin: 0; font-size: 16px; font-weight: 650; }
+.ps-empty { margin-top: 6px; font-size: 13px; color: var(--mut); }
+.ps-tiles { margin: 12px 0 20px; }
+.ps-tiles .stat { animation: none; }
+.ps-tiles .s-val { font-size: 23px; }
+.ps-sub { margin-top: 2px; font-size: 11.5px; color: var(--mut); }
+.ps-chart-t { font-size: 12px; font-weight: 600; color: var(--mut); }
+.ps-chart { position: relative; padding-left: 48px; }
+.ps-plot { position: relative; height: 130px; margin-top: 24px; }
+.ps-grid {
+position: absolute;
+left: 0;
+right: 0;
+height: 0;
+border-top: 1px solid var(--line);
+}
+.ps-grid span {
+position: absolute;
+right: calc(100% + 8px);
+top: 0;
+transform: translateY(-50%);
+font-size: 11px;
+color: var(--mut);
+white-space: nowrap;
+font-variant-numeric: tabular-nums;
+}
+.ps-cols { position: absolute; inset: 0; display: flex; }
+.ps-col {
+position: relative;
+flex: 1;
+display: flex;
+align-items: flex-end;
+justify-content: center;
+border-radius: 8px;
+outline: none;
+}
+.ps-col:focus-visible { box-shadow: inset 0 0 0 2px var(--line2); }
+.ps-bar {
+display: block;
+width: min(24px, 56%);
+background: #585d92;
+border-radius: 4px 4px 0 0;
+transition: filter .15s;
+}
+.ps-col.ps-today .ps-bar { background: var(--acc); }
+.ps-col:hover .ps-bar,
+.ps-col:focus-visible .ps-bar { filter: brightness(1.2); }
+.ps-val {
+position: absolute;
+left: 0;
+right: 0;
+text-align: center;
+font-size: 11px;
+font-weight: 600;
+color: var(--txt);
+pointer-events: none;
+}
+.ps-x { display: flex; margin-top: 7px; }
+.ps-x span {
+flex: 1;
+min-width: 0;
+text-align: center;
+font-size: 11px;
+color: var(--mut);
+}
+.ps-x span.ps-today { color: var(--txt); font-weight: 600; }
+.ps-tip {
+position: absolute;
+z-index: 2;
+transform: translate(-50%, -100%);
+padding: 6px 10px;
+background: var(--panel2);
+border: 1px solid var(--line2);
+border-radius: 10px;
+box-shadow: 0 8px 24px -10px rgba(0, 0, 0, .8);
+font-size: 12px;
+white-space: nowrap;
+pointer-events: none;
+}
+.ps-tip[hidden] { display: none; }
+.ps-tip b { display: block; font-size: 13px; color: var(--txt); }
+.ps-tip span { color: var(--mut); }
+.ps-tbl { margin-top: 16px; }
+.ps-tbl summary { cursor: pointer; font-size: 12.5px; color: var(--mut); }
+.ps-tbl table {
+width: 100%;
+margin-top: 8px;
+border-collapse: collapse;
+font-size: 13px;
+}
+.ps-tbl th, .ps-tbl td {
+padding: 7px 4px;
+border-bottom: 1px solid var(--line);
+text-align: left;
+}
+.ps-tbl th { font-size: 11px; font-weight: 600; color: var(--mut); }
+.ps-tbl .ps-n { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 899px) {
+.ps-tiles .stat:nth-child(3) { grid-column: 1 / -1; }
+}
+
+
 /* Éditeur de tâche */
 .ped {
 margin-bottom: 8px;

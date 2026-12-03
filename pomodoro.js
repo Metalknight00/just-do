@@ -54,6 +54,17 @@
       nBreak: 'Pause terminée',
       nStarted: 'C\'est parti : {m}',
       nNext: 'À suivre : {m}',
+      stTitle: 'Statistiques',
+      stToday: 'Aujourd\'hui',
+      stWeek: 'Cette semaine',
+      stAll: 'Depuis le début',
+      stLastW: 'Semaine dernière : {v}',
+      stChart: 'Concentration des 7 derniers jours',
+      stTodayX: 'Auj.',
+      stTbl: 'Voir le détail',
+      stDay: 'Jour',
+      stTime: 'Temps',
+      stEmpty: 'Termine un Pomodoro pour voir tes statistiques ici.',
       done: 'Fermer'
     },
     en: {
@@ -93,6 +104,17 @@
       nBreak: 'Break is over',
       nStarted: 'Started: {m}',
       nNext: 'Up next: {m}',
+      stTitle: 'Statistics',
+      stToday: 'Today',
+      stWeek: 'This week',
+      stAll: 'All time',
+      stLastW: 'Last week: {v}',
+      stChart: 'Focus time over the last 7 days',
+      stTodayX: 'Today',
+      stTbl: 'Show details',
+      stDay: 'Day',
+      stTime: 'Time',
+      stEmpty: 'Finish a Pomodoro to see your stats here.',
       done: 'Close'
     }
   };
@@ -464,6 +486,176 @@
     if (pc) pc.classList.toggle('running', !!st.run);
   }
 
+  /* ===== Statistiques (temps de concentration) ===== */
+  var KSTAT = 'justdo-pomo-stats';
+  var tblOpen = false;
+
+  function pomoWord(n) {
+    var plural = lg() === 'fr' ? n > 1 : n !== 1;
+    return n + ' Pomodoro' + (plural ? 's' : '');
+  }
+  // Espaces insecables : "6 h 40" ne se coupe jamais en fin de ligne
+  function fmtMin(m) {
+    return (m > 0 ? fmtH(m / 60) : '0 min').replace(/ /g, ' ');
+  }
+
+  function statsData() {
+    var s = store.get(KSTAT, null);
+    if (!s || typeof s !== 'object') s = {};
+    var byDay = s.byDay && typeof s.byDay === 'object' ? s.byDay : {};
+    var minBy = s.minByDay && typeof s.minByDay === 'object' ? s.minByDay : {};
+    function cnt(k) { return parseInt(byDay[k], 10) || 0; }
+    function mins(k) {
+      if (minBy[k] != null) return Number(minBy[k]) || 0;
+      return cnt(k) * 25; // jours enregistres avant la v1.1.0
+    }
+    function sum(from, n) {
+      var r = { min: 0, n: 0 };
+      for (var i = 0; i < n; i++) {
+        var k = iso(addDays(from, i));
+        r.min += mins(k);
+        r.n += cnt(k);
+      }
+      return r;
+    }
+    var t0 = today0();
+    var mon = addDays(t0, -((t0.getDay() + 6) % 7)); // semaine du lundi
+    var days = [];
+    for (var i = 6; i >= 0; i--) {
+      var d = addDays(t0, -i);
+      days.push({ d: d, min: mins(iso(d)), n: cnt(iso(d)), today: i === 0 });
+    }
+    var week = sum(mon, diffDays(t0, mon) + 1);
+    return {
+      any: (parseInt(s.sessions, 10) || 0) > 0 || Object.keys(byDay).length > 0,
+      today: sum(t0, 1),
+      week: week,
+      lastWeek: sum(addDays(mon, -7), 7),
+      all: {
+        min: Math.max(parseInt(s.totalMinutes, 10) || 0, week.min),
+        n: Math.max(parseInt(s.sessions, 10) || 0, week.n)
+      },
+      days: days
+    };
+  }
+
+  // Graduation "ronde" : 0, pas, 2 x pas (2 x pas >= maximum)
+  function niceStep(max) {
+    var steps = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720];
+    for (var i = 0; i < steps.length; i++) {
+      if (max <= steps[i] * 2) return steps[i];
+    }
+    return Math.ceil(max / 120) * 60;
+  }
+
+  function statsHTML() {
+    var S = statsData();
+    var head = '<h3 class="ps-title">' + tr('stTitle') + '</h3>';
+    if (!S.any) {
+      return '<div class="card ps-card">' + head +
+        '<p class="ps-empty">' + tr('stEmpty') + '</p></div>';
+    }
+    function tile(v, lab, sub) {
+      return '<div class="stat"><div class="s-val">' + v + '</div>' +
+        '<div class="s-lab">' + lab + '</div>' +
+        (sub ? '<div class="ps-sub">' + sub + '</div>' : '') + '</div>';
+    }
+    var tiles = '<div class="stats ps-tiles">' +
+      tile(fmtMin(S.today.min), tr('stToday') + ' · ' + pomoWord(S.today.n)) +
+      tile(fmtMin(S.week.min), tr('stWeek') + ' · ' + pomoWord(S.week.n),
+        tr('stLastW').replace('{v}', fmtMin(S.lastWeek.min))) +
+      tile(fmtMin(S.all.min), tr('stAll') + ' · ' + pomoWord(S.all.n)) +
+      '</div>';
+
+    var max = 0, maxI = -1;
+    S.days.forEach(function (x, i) {
+      if (x.min > max) { max = x.min; maxI = i; }
+    });
+    var step = niceStep(max);
+    var top = step * 2;
+    var loc = lg() === 'fr' ? 'fr-FR' : 'en-US';
+    var grid = [0, step, top].map(function (v) {
+      return '<div class="ps-grid" style="bottom:' + (v / top * 100) + '%">' +
+        '<span>' + (v ? fmtMin(v) : '0') + '</span></div>';
+    }).join('');
+
+    var cols = '', xs = '', rows = '';
+    S.days.forEach(function (x, i) {
+      var h = (x.min / top * 100).toFixed(2);
+      var full = x.d.toLocaleDateString(loc,
+        { weekday: 'short', day: 'numeric', month: 'short' });
+      var dayLab = x.today ? tr('stTodayX')
+        : x.d.toLocaleDateString(loc, { weekday: 'short' });
+      var val = fmtMin(x.min);
+      // Valeur ecrite seulement sur aujourd'hui et sur le meilleur jour ;
+      // les autres s'affichent au survol et dans le tableau
+      var label = x.min > 0 && (x.today || i === maxI);
+      cols += '<div class="ps-col' + (x.today ? ' ps-today' : '') +
+        '" tabindex="0" role="img" aria-label="' +
+        escHTML(full + ' : ' + val + ', ' + pomoWord(x.n)) +
+        '" data-v="' + escHTML(val) +
+        '" data-s="' + escHTML(full + ' · ' + pomoWord(x.n)) + '">' +
+        '<i class="ps-bar" style="height:' + h + '%"></i>' +
+        (label ? '<b class="ps-val" style="bottom:calc(' + h +
+          '% + 4px)">' + val + '</b>' : '') +
+        '</div>';
+      xs += '<span' + (x.today ? ' class="ps-today"' : '') + '>' +
+        escHTML(dayLab) + '</span>';
+      rows += '<tr><td>' + escHTML(full) + '</td><td class="ps-n">' + val +
+        '</td><td class="ps-n">' + x.n + '</td></tr>';
+    });
+
+    return '<div class="card ps-card">' + head + tiles +
+      '<div class="ps-chart-t">' + tr('stChart') + '</div>' +
+      '<div class="ps-chart" role="group" aria-label="' +
+        escHTML(tr('stChart')) + '">' +
+        '<div class="ps-plot">' + grid +
+          '<div class="ps-cols">' + cols + '</div></div>' +
+        '<div class="ps-x">' + xs + '</div>' +
+        '<div class="ps-tip" hidden><b></b><span></span></div>' +
+      '</div>' +
+      '<details class="ps-tbl"' + (tblOpen ? ' open' : '') + '>' +
+        '<summary>' + tr('stTbl') + '</summary>' +
+        '<table><thead><tr><th>' + tr('stDay') + '</th>' +
+          '<th class="ps-n">' + tr('stTime') + '</th>' +
+          '<th class="ps-n">Pomodoros</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table>' +
+      '</details>' +
+    '</div>';
+  }
+
+  // Infobulle du graphique : survol a la souris, appui au doigt, clavier
+  function bindStats(root) {
+    var chart = $('.ps-chart', root);
+    if (chart) {
+      var tip = $('.ps-tip', chart);
+      var show = function (col) {
+        tip.firstChild.textContent = col.dataset.v;
+        tip.lastChild.textContent = col.dataset.s;
+        tip.hidden = false;
+        var c = chart.getBoundingClientRect();
+        var r = col.getBoundingClientRect();
+        var b = col.firstChild.getBoundingClientRect();
+        var w = tip.offsetWidth;
+        var x = r.left - c.left + r.width / 2;
+        tip.style.left = Math.max(w / 2, Math.min(c.width - w / 2, x)) + 'px';
+        tip.style.top = (Math.min(b.top, r.bottom) - c.top - 8) + 'px';
+      };
+      var hide = function () { tip.hidden = true; };
+      $$('.ps-col', chart).forEach(function (col) {
+        col.addEventListener('pointerenter', function () { show(col); });
+        col.addEventListener('focus', function () { show(col); });
+        col.addEventListener('blur', hide);
+        col.addEventListener('pointerleave', function (e) {
+          // Au doigt, l'infobulle reste jusqu'au prochain appui ailleurs
+          if (e.pointerType === 'mouse' && document.activeElement !== col) hide();
+        });
+      });
+    }
+    var tbl = $('.ps-tbl', root);
+    if (tbl) tbl.addEventListener('toggle', function () { tblOpen = tbl.open; });
+  }
+
   function editorHTML(tk) {
     var isNew = !tk;
     var title = isNew ? '' : tk.txt;
@@ -617,6 +809,7 @@
               '<span>' + tr('finishAt') + ' :<b>' + endStr + '</b></span>' +
             '</div>'
           : '') +
+        statsHTML() +
       '</div>' +
 
       '<dialog id="pomo-dlg">' +
@@ -680,6 +873,7 @@
     paintTime();
     paintTitle();
     bind(root);
+    bindStats(root);
   }
 
   function bind(root) {

@@ -895,13 +895,21 @@
     var s = safeParse(K_POMO, null);
     if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
     var day = fmtDate(new Date());
+    var min = Math.max(1, parseInt(minutes, 10) || 0);
     var byDay = s.byDay && typeof s.byDay === "object" ? s.byDay : {};
-    byDay[day] = (parseInt(byDay[day], 10) || 0) + 1;
+    var before = parseInt(byDay[day], 10) || 0;
+    byDay[day] = before + 1;
+    // Minutes de concentration par jour (statistiques du Pomodoro).
+    // Les sessions du jour terminees avant cette version comptent 25 min.
+    var minByDay = s.minByDay && typeof s.minByDay === "object"
+      ? s.minByDay : {};
+    if (minByDay[day] == null) minByDay[day] = before * 25;
+    minByDay[day] = (Number(minByDay[day]) || 0) + min;
     var rec = {
       sessions: (parseInt(s.sessions, 10) || 0) + 1,
-      totalMinutes: (parseInt(s.totalMinutes, 10) || 0) +
-        Math.max(1, parseInt(minutes, 10) || 0),
-      byDay: byDay
+      totalMinutes: (parseInt(s.totalMinutes, 10) || 0) + min,
+      byDay: byDay,
+      minByDay: minByDay
     };
     if (typeof store === "object" && store && store.set) {
       store.set(K_POMO, rec); // passe par la synchro Cloud

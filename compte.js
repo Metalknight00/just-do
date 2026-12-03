@@ -404,12 +404,20 @@
         byDay[d] = Math.max(Number(cDays[d]) || 0, Number(lDays[d]) || 0);
         daySum += byDay[d];
       });
+      // Minutes de concentration par jour (statistiques) : meme regle
+      var lMin = isObj(lPomo.minByDay) ? lPomo.minByDay : {};
+      var cMin = isObj(cPomo.minByDay) ? cPomo.minByDay : {};
+      var minByDay = {};
+      union(cMin, lMin).forEach(function (d) {
+        minByDay[d] = Math.max(Number(cMin[d]) || 0, Number(lMin[d]) || 0);
+      });
       writeJSON('justdo-pomo-stats', {
         totalMinutes: Math.max(Number(lPomo.totalMinutes) || 0,
           Number(cPomo.totalMinutes) || 0),
         sessions: Math.max(Number(lPomo.sessions) || 0,
           Number(cPomo.sessions) || 0, daySum),
-        byDay: byDay
+        byDay: byDay,
+        minByDay: minByDay
       });
     }
 
