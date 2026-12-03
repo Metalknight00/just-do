@@ -5,6 +5,7 @@
   var KS = 'justdo-pomo-settings';
   var KT = 'justdo-pomo-tasks';
   var KST = 'justdo-pomo-state';
+  var KD = 'justdo-pomo-deleted';
 
   var DEF = {
     a: 25, b: 50, short: 5, long: 15, every: 4,
@@ -124,6 +125,17 @@
       });
   }
   function saveT() { store.set(KT, tasks); }
+
+  // Memorise les taches supprimees pour que la synchro Cloud
+  // (compte.js) ne les fasse pas revenir au prochain lancement.
+  function forget(ids) {
+    var d = store.get(KD, []);
+    if (!Array.isArray(d)) d = [];
+    ids.forEach(function (id) {
+      if (id && d.indexOf(id) < 0) d.push(id);
+    });
+    store.set(KD, d.slice(-500));
+  }
 
   function durSec(mode, preset) {
     var pr = preset || (st ? st.preset : 'a');
@@ -544,6 +556,8 @@
 
     var cd = $('#p-clr-done', root);
     if (cd) cd.onclick = function () {
+      forget(tasks.filter(function (x) { return x.checked; })
+        .map(function (x) { return x.id; }));
       tasks = tasks.filter(function (x) { return !x.checked; });
       menuOpen = false;
       saveT(); render();
@@ -556,6 +570,7 @@
     };
     var ca = $('#p-clr-all', root);
     if (ca) ca.onclick = function () {
+      forget(tasks.map(function (x) { return x.id; }));
       tasks = []; st.activeId = null; menuOpen = false;
       saveT(); saveSt(); render();
     };
@@ -580,6 +595,7 @@
       $('#ed-can', ed).onclick = function () { editId = null; render(); };
       var delBtn = $('#ed-del', ed);
       if (delBtn) delBtn.onclick = function () {
+        forget([editId]);
         tasks = tasks.filter(function (x) { return x.id !== editId; });
         if (st.activeId === editId) st.activeId = null;
         editId = null;

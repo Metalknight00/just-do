@@ -18,6 +18,7 @@
     'justdo-visits',
     'justdo-pomo-settings',
     'justdo-pomo-tasks',
+    'justdo-pomo-deleted',
     'justdo-pomo-state',
     'justdo-pomo-stats',
     'justdo-rank-max',
@@ -224,11 +225,26 @@
         mergeById(localSnap['justdo-custom-trackers'],
           cloudSnap['justdo-custom-trackers']));
     }
+    // Taches Pomodoro supprimees (sur cet appareil ou un autre) : on
+    // reunit les deux listes et on retire ces taches de la fusion, sinon
+    // la copie Cloud les faisait revenir a chaque lancement.
+    var delSet = {};
+    [localSnap['justdo-pomo-deleted'], cloudSnap['justdo-pomo-deleted']]
+      .forEach(function (arr) {
+        (Array.isArray(arr) ? arr : []).forEach(function (id) {
+          if (typeof id === 'string') delSet[id] = true;
+        });
+      });
+    var delIds = Object.keys(delSet);
+    if (delIds.length) writeJSON('justdo-pomo-deleted', delIds.slice(-500));
+
     if (cloudSnap['justdo-pomo-tasks'] ||
         localSnap['justdo-pomo-tasks']) {
       writeJSON('justdo-pomo-tasks',
         mergeById(localSnap['justdo-pomo-tasks'],
-          cloudSnap['justdo-pomo-tasks']));
+          cloudSnap['justdo-pomo-tasks']).filter(function (x) {
+          return !delSet[x.id];
+        }));
     }
 
     var lPomo = localSnap['justdo-pomo-stats'] || {};
@@ -804,7 +820,8 @@
     }
     document.addEventListener('click', function (e) {
       var tEl = e.target && e.target.closest &&
-        e.target.closest('#e-save, #e-del, #p-toggle');
+        e.target.closest('#e-save, #e-del, #p-toggle, #p-clr-done, ' +
+          '#p-clr-all, #ed-del, #ed-ok');
       if (tEl && session && session.access_token && syncedOnce) {
         setTimeout(function () {
           pushProfile().catch(function (err) {
