@@ -104,7 +104,8 @@
       autoPomos: !!r.autoPomos,
       autoCheck: !!r.autoCheck,
       bottom: r.bottom !== undefined ? !!r.bottom : DEF.bottom,
-      sound: r.sound !== undefined ? !!r.sound : DEF.sound
+      sound: r.sound !== undefined ? !!r.sound : DEF.sound,
+      ts: Number(r.ts) || 0 // date du dernier changement (synchro Cloud)
     };
   }
   function saveS() { store.set(KS, cfgP); }
@@ -168,12 +169,28 @@
     return pad(m) + ':' + pad(r);
   }
 
+  // Un seul contexte audio pour toute la session. Avant, chaque sonnerie
+  // en creait un nouveau (jamais ferme). Il est aussi "debloque" au clic
+  // sur Demarrer : sur iPhone, un son lance plus tard par le minuteur,
+  // sans clic, restait muet.
+  var actx = null;
+  function audioCtx() {
+    if (!actx) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      try { actx = new Ctx(); } catch (e) { return null; }
+    }
+    if (actx.state === 'suspended' && actx.resume) {
+      try { actx.resume().catch(function () {}); } catch (e) {}
+    }
+    return actx;
+  }
+
   function beep() {
     if (!cfgP.sound) return;
     try {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      var ctx = new Ctx();
+      var ctx = audioCtx();
+      if (!ctx) return;
       [0, 0.22, 0.44].forEach(function (t0, i) {
         var o = ctx.createOscillator();
         var g = ctx.createGain();
@@ -196,24 +213,71 @@
     else st.rem = left;
   }
 
+  // Le temps restant s'affiche dans le titre de l'onglet pendant une session
+  var baseTitle = document.title;
+  var shownTitle = '';
+  function paintTitle() {
+    var txt = st.run
+      ? fmt(st.rem) + ' · ' + tr(st.mode) + ' — ' + baseTitle
+      : baseTitle;
+    if (txt !== shownTitle) {
+      document.title = txt;
+      shownTitle = txt;
+    }
+  }
+
+  function tick() {
+    if (!st.run) return stopLoop();
+    var left = (st.endAt - Date.now()) / 1000;
+    if (left <= 0) complete(false);
+    else {
+      st.rem = left;
+      if (!document.hidden) paintTime();
+      paintTitle();
+    }
+  }
+
+  // Cadence du minuteur fournie par un Worker : dans un onglet en
+  // arriere-plan, Chrome ralentit setInterval jusqu'a une fois par minute,
+  // et la sonnerie de fin pouvait sonner avec presque une minute de
+  // retard. Les Workers ne sont pas ralentis. Sinon, setInterval classique.
+  var worker = null;
+  function getWorker() {
+    if (worker !== null) return worker;
+    worker = false;
+    try {
+      var src = 'var i=0;onmessage=function(e){clearInterval(i);' +
+        'if(e.data>0)i=setInterval(function(){postMessage(0)},e.data)}';
+      var url = URL.createObjectURL(
+        new Blob([src], { type: 'text/javascript' }));
+      var w = new Worker(url);
+      w.onmessage = tick;
+      worker = w;
+    } catch (e) { worker = false; }
+    return worker;
+  }
+
   function startLoop() {
     stopLoop();
-    tickId = setInterval(function () {
-      if (!st.run) return stopLoop();
-      var left = (st.endAt - Date.now()) / 1000;
-      if (left <= 0) complete(false);
-      else {
-        st.rem = left;
-        paintTime();
-      }
-    }, 250);
+    var w = getWorker();
+    if (w) {
+      w.postMessage(250);
+      tickId = 'worker';
+    } else {
+      tickId = setInterval(tick, 250);
+    }
+    paintTitle();
   }
 
   function stopLoop() {
-    if (tickId) { clearInterval(tickId); tickId = null; }
+    if (tickId === 'worker') worker.postMessage(0);
+    else if (tickId) clearInterval(tickId);
+    tickId = null;
+    paintTitle();
   }
 
   function toggleRun() {
+    if (cfgP.sound) audioCtx();
     syncClock();
     if (st.run) {
       st.rem = Math.max(1, Math.ceil((st.endAt - Date.now()) / 1000));
@@ -531,6 +595,7 @@
       '</dialog>';
 
     paintTime();
+    paintTitle();
     bind(root);
   }
 
@@ -661,6 +726,8 @@
     // seul "Fermer" enregistrait : les interrupteurs semblaient actifs
     // mais n'etaient jamais pris en compte.
     dlg.addEventListener('close', function () {
+      var prev = JSON.stringify(cfgP);
+      var prevDur = durSec(st.mode);
       cfgP.a = num($('#ps-a', root).value, cfgP.a, 1, 180);
       cfgP.b = num($('#ps-b', root).value, cfgP.b, 1, 240);
       cfgP.short = num($('#ps-s', root).value, cfgP.short, 1, 60);
@@ -671,12 +738,34 @@
       cfgP.autoCheck = $('#ps-ac', root).checked;
       cfgP.bottom = $('#ps-bt', root).checked;
       cfgP.sound = $('#ps-sn', root).checked;
+      if (JSON.stringify(cfgP) !== prev) cfgP.ts = Date.now();
       saveS();
       sortTasks(); saveT();
-      if (!st.run) { st.rem = durSec(st.mode); saveSt(); }
+      // Minuteur arrete : on n'affiche la nouvelle duree que si elle a
+      // change (avant, un minuteur en pause repartait a zero a chaque
+      // ouverture des reglages)
+      if (!st.run && durSec(st.mode) !== prevDur) {
+        st.rem = durSec(st.mode);
+        saveSt();
+      }
       render();
     });
   }
 
   window.pomoShow = function () { render(); };
+
+  // Session lancee avant un rechargement de la page : le minuteur repart
+  // tout de suite, meme si l'on n'ouvre pas la page Pomodoro (avant, la
+  // fin de session n'etait detectee qu'en revenant sur cette page).
+  // On attend que les autres scripts (points des rangs) soient charges.
+  function resumeIfRunning() {
+    if (!st.run) return;
+    syncClock();
+    if (st.run && !tickId) startLoop();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', resumeIfRunning);
+  } else {
+    setTimeout(resumeIfRunning, 0);
+  }
 })();
