@@ -114,8 +114,10 @@
       how3: "Sommeil sain (7 h à 9 h) : +35 pts. Presque " +
         "(6 à 7 h ou 9 à 10 h) : +15 pts. Moins de 6 h : rien.",
       how4: "Musculation / Sport : +45 pts par séance validée.",
-      how5: "Série régulière : bonus progressif plafonné " +
-        "à x2 maximum.",
+      how5: "Série régulière : les points de chaque jour sont " +
+        "multipliés par ton bonus de série de ce jour-là (+5 % par " +
+        "jour d'affilée, jusqu'à x2). Quand la série s'arrête, les " +
+        "points déjà gagnés restent acquis.",
       noDrop: "Un rang débloqué est acquis à vie : " +
         "tu ne redescends jamais.",
       warnTitle: "Vérification d'intégrité",
@@ -145,8 +147,9 @@
       how3: "Healthy sleep (7 to 9 h): +35 pts. Close " +
         "(6 to 7 h or 9 to 10 h): +15 pts. Under 6 h: nothing.",
       how4: "Workout / Gym: +45 pts per logged session.",
-      how5: "Consistency streak: progressive multiplier " +
-        "capped at x2 max.",
+      how5: "Consistency streak: each day's points are multiplied " +
+        "by that day's streak bonus (+5% per day in a row, up to x2). " +
+        "When a streak ends, the points you already earned stay yours.",
       noDrop: "Once unlocked, a rank is yours forever: " +
         "you never drop down.",
       warnTitle: "Integrity Check",
@@ -216,27 +219,23 @@
     var pomo = safeParse(K_POMO, { sessions: 0, minutes: 0 });
     var pomo2 = safeParse(K_POMO2, { doneCount: 0 });
 
-    var activeDays = {};
-    var prodPts = 0;
-    var sleepPts = 0;
-    var gymPts = 0;
+    // Points gagnes chaque jour, avant le bonus de serie
+    var dayPts = {};
+    function add(d, p) {
+      if (p > 0) dayPts[d] = (dayPts[d] || 0) + p;
+    }
 
     Object.keys(prod).forEach(function (d) {
       var h = numVal(prod[d]);
-      if (h > 0) {
-        prodPts += h * 40;
-        activeDays[d] = true;
-      }
+      if (h > 0) add(d, h * 40);
     });
 
     Object.keys(sleep).forEach(function (d) {
       var h = numVal(sleep[d]);
       if (h >= 7 && h <= 9) {
-        sleepPts += 35;
-        activeDays[d] = true;
+        add(d, 35);
       } else if ((h >= 6 && h < 7) || (h > 9 && h <= 10)) {
-        sleepPts += 15;
-        activeDays[d] = true;
+        add(d, 15);
       }
     });
 
@@ -247,34 +246,52 @@
         (typeof v === "number" && v > 0) ||
         (v && typeof v === "object" &&
           (v.cat || v.type || v.value));
-      if (ok) {
-        gymPts += 45;
-        activeDays[d] = true;
-      }
+      if (ok) add(d, 45);
     });
 
-    var c1 = parseInt(pomo.sessions || pomo.count || 0, 10) || 0;
-    var c2 = parseInt(pomo2.doneCount || 0, 10) || 0;
-    var pomoCount = Math.max(c1, c2);
+    // Pomodoros termines, jour par jour
+    var dated = 0;
     var hist = pomo.byDay || pomo.history;
     if (hist && typeof hist === "object") {
-      var sum = 0;
       Object.keys(hist).forEach(function (d) {
         var c = parseInt(hist[d], 10) || 0;
         if (c > 0) {
-          sum += c;
-          activeDays[d] = true;
+          add(d, c * 18);
+          dated += c;
         }
       });
-      if (sum > pomoCount) pomoCount = sum;
     }
-    var pomoPts = pomoCount * 18;
+    // Pomodoros sans date (anciennes versions) : 18 pts chacun, sans bonus
+    var c1 = parseInt(pomo.sessions || pomo.count || 0, 10) || 0;
+    var c2 = parseInt(pomo2.doneCount || 0, 10) || 0;
+    var undated = Math.max(0, Math.max(c1, c2) - dated);
 
+    // Bonus de serie applique jour par jour : les points d'un jour sont
+    // multiplies par la serie de ce jour-la (+5 % par jour d'affilee,
+    // x2 maximum) et le restent. Avant, le bonus du moment multipliait
+    // tous les points depuis le debut : le total chutait d'un coup des
+    // que la serie s'arretait.
+    var run = {};
+    var total = undated * 18;
+    Object.keys(dayPts).sort().forEach(function (d) {
+      var p = d.split("-");
+      if (p.length === 3) {
+        var prev = fmtDate(new Date(+p[0], p[1] - 1, p[2] - 1));
+        run[d] = (run[prev] || 0) + 1;
+      } else {
+        run[d] = 0;
+      }
+      total += dayPts[d] * Math.min(2, 1 + run[d] * 0.05);
+    });
+    total = Math.round(total);
+
+    // Serie en cours : aujourd'hui, ou jusqu'a hier si rien n'est encore
+    // note aujourd'hui
     var streak = 0;
     var cur = new Date();
     for (var i = 0; i < 365; i++) {
       var ds = fmtDate(cur);
-      if (activeDays[ds]) {
+      if (dayPts[ds]) {
         streak++;
       } else if (i > 0) {
         break;
@@ -283,8 +300,6 @@
     }
 
     var mult = Math.min(2, +(1 + streak * 0.05).toFixed(2));
-    var base = prodPts + sleepPts + gymPts + pomoPts;
-    var total = Math.round(base * mult);
 
     localStorage.setItem(K_PTS, String(total));
 
