@@ -1,9 +1,9 @@
 /* ====================================================================
-   Just do - Service Worker (v1.0.3)
+   Just do - Service Worker (v1.0.4)
    Réseau d'abord : on demande toujours le fichier au serveur,
    la copie du cache ne sert que hors ligne.
    ==================================================================== */
-const CACHE_NAME = 'justdo-cache-v1.0.3-r1';
+const CACHE_NAME = 'justdo-cache-v1.0.4-r1';
 const ASSETS = [
   './',
   './index.html',

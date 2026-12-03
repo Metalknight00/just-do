@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Just do - Comptes Cloud (Supabase) & Sauvegarde Locale (v1.0.3)
+   Just do - Comptes Cloud (Supabase) & Sauvegarde Locale (v1.0.4)
    ========================================================================== */
 (function () {
   'use strict';
@@ -8,8 +8,8 @@
      projet Supabase : Project URL (bouton "Connect") et cle
      "publishable" (Settings > API Keys). Cette cle est faite pour etre
      publique : la securite vient des regles de supabase/schema.sql. */
-  var SB_URL = 'https://ydkjxejhfwfxqjyxxfey.supabase.co';
-  var SB_KEY = 'sb_publishable_RfZupKG9Or_q_rNKnS9Luw_gBqeCxHI';
+  var SB_URL = 'https://eluxmkhubmxrczeqllqd.supabase.co';
+  var SB_KEY = 'sb_publishable_OljYeUQtKNusIFqoiE9bzA_tgIVpqvO';
   // Serveur de l'auteur d'origine du site : les sessions ouvertes avant
   // l'ajout de l'adresse du serveur dans la session venaient de lui.
   var SB_URL_ORIGIN = 'https://ydkjxejhfwfxqjyxxfey.supabase.co';
