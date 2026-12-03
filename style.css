@@ -1628,6 +1628,14 @@ transition: transform .25s var(--ease);
 .sw-row input:checked::after {
 transform: translateX(18px);
 }
+.sw-row input:disabled { opacity: .4; cursor: not-allowed; }
+.set-hint {
+display: block;
+margin-top: 3px;
+font-size: 12px;
+line-height: 1.4;
+color: var(--mut);
+}
 
 
 /* Responsive Mobile */

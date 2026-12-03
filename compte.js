@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Just do - Comptes Cloud (Supabase) & Sauvegarde Locale (v1.0.4)
+   Just do - Comptes Cloud (Supabase) & Sauvegarde Locale (v1.1.0)
    ========================================================================== */
 (function () {
   'use strict';

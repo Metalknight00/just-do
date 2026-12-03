@@ -6,6 +6,9 @@
   var KT = 'justdo-pomo-tasks';
   var KST = 'justdo-pomo-state';
   var KD = 'justdo-pomo-deleted';
+  // Notification de fin de session : reglage propre a chaque appareil,
+  // comme l'autorisation du navigateur, donc hors de la synchro Cloud
+  var KN = 'justdo-pomo-notify';
 
   var DEF = {
     a: 25, b: 50, short: 5, long: 15, every: 4,
@@ -42,6 +45,15 @@
       autoC: 'Cocher la tâche quand ses pomodoros sont atteints',
       bot: 'Déplacer les tâches cochées en bas',
       snd: 'Signal sonore en fin de session',
+      alerts: 'Sons et alertes',
+      ntf: 'Notification en fin de session',
+      ntfHint: 'Prévient quand une session se termine, même si l\'onglet est caché.',
+      ntfDenied: 'Notifications bloquées : autorise-les pour ce site dans les réglages du navigateur.',
+      ntfNone: 'Pas disponible dans ce navigateur. Sur iPhone, ajoute d\'abord l\'appli à l\'écran d\'accueil.',
+      nFocus: 'Focus terminé !',
+      nBreak: 'Pause terminée',
+      nStarted: 'C\'est parti : {m}',
+      nNext: 'À suivre : {m}',
       done: 'Fermer'
     },
     en: {
@@ -72,6 +84,15 @@
       autoC: 'Auto-complete task when target is reached',
       bot: 'Move completed tasks to bottom',
       snd: 'Play sound when timer ends',
+      alerts: 'Sounds & alerts',
+      ntf: 'Notify me when a session ends',
+      ntfHint: 'Alerts you when a session ends, even if the tab is hidden.',
+      ntfDenied: 'Notifications are blocked: allow them for this site in your browser settings.',
+      ntfNone: 'Not available in this browser. On iPhone, add the app to your Home Screen first.',
+      nFocus: 'Focus complete!',
+      nBreak: 'Break is over',
+      nStarted: 'Started: {m}',
+      nNext: 'Up next: {m}',
       done: 'Close'
     }
   };
@@ -204,6 +225,59 @@
         o.stop(ctx.currentTime + t0 + 0.19);
       });
     } catch (e) {}
+  }
+
+  function notifSupported() { return 'Notification' in window; }
+  function notifOn() {
+    return notifSupported() && Notification.permission === 'granted' &&
+      store.get(KN, false) === true;
+  }
+  function notifHint() {
+    if (!notifSupported()) return tr('ntfNone');
+    if (Notification.permission === 'denied') return tr('ntfDenied');
+    return tr('ntfHint');
+  }
+  function askNotif(cb) {
+    var answered = false;
+    function fin(p) { if (!answered) { answered = true; cb(p); } }
+    try {
+      // Ancien Safari : rappel au lieu d'une promesse
+      var p = Notification.requestPermission(fin);
+      if (p && p.then) p.then(fin, function () { fin(Notification.permission); });
+    } catch (e) { fin(Notification.permission); }
+  }
+
+  // Appelee apres une fin de session, une fois la phase suivante choisie
+  function notifyEnd(wasFocus) {
+    if (!notifOn()) return;
+    // Page sous les yeux : la sonnerie et l'ecran suffisent
+    if (!document.hidden && document.hasFocus()) return;
+    var next = tr(st.mode) + ' (' + Math.round(durSec(st.mode) / 60) + ' min)';
+    var title = tr(wasFocus ? 'nFocus' : 'nBreak');
+    var opt = {
+      body: tr(st.run ? 'nStarted' : 'nNext').replace('{m}', next),
+      icon: 'logo-square.png',
+      tag: 'justdo-pomo',
+      renotify: true,
+      vibrate: [200, 100, 200]
+    };
+    function direct() {
+      try {
+        var n = new Notification(title, opt);
+        n.onclick = function () { window.focus(); n.close(); };
+      } catch (e) {}
+    }
+    // Sur Android, seules les notifications passant par le service
+    // worker sont acceptees
+    var sw = navigator.serviceWorker;
+    if (sw && sw.getRegistration) {
+      sw.getRegistration().then(function (reg) {
+        if (reg && reg.showNotification) return reg.showNotification(title, opt);
+        direct();
+      }).catch(direct);
+    } else {
+      direct();
+    }
   }
 
   function syncClock() {
@@ -369,6 +443,7 @@
     st.endAt = st.run ? Date.now() + st.rem * 1000 : null;
     saveSt();
     if (st.run) startLoop();
+    if (!silent) notifyEnd(wasFocus);
     render();
   }
 
@@ -584,9 +659,17 @@
           '<label class="set-row sw-row"><span>' + tr('bot') + '</span>' +
             '<input type="checkbox" id="ps-bt"' +
               (cfgP.bottom ? ' checked' : '') + '></label>' +
+
+          '<div class="set-sec">' + tr('alerts') + '</div>' +
           '<label class="set-row sw-row"><span>' + tr('snd') + '</span>' +
             '<input type="checkbox" id="ps-sn"' +
               (cfgP.sound ? ' checked' : '') + '></label>' +
+          '<label class="set-row sw-row"><span>' + tr('ntf') +
+              '<small class="set-hint" id="ps-nt-h">' + notifHint() +
+              '</small></span>' +
+            '<input type="checkbox" id="ps-nt"' +
+              (notifOn() ? ' checked' : '') +
+              (notifSupported() ? '' : ' disabled') + '></label>' +
 
           '<div class="dlg-actions">' +
             '<button class="primary" id="p-dlg-ok">' + tr('done') + '</button>' +
@@ -720,6 +803,20 @@
     $('#p-dlg-x', root).onclick = function () { dlg.close(); };
     dlg.onclick = function (e) { if (e.target === dlg) dlg.close(); };
     $('#p-dlg-ok', root).onclick = function () { dlg.close(); };
+
+    // Activer la notification demande l'autorisation du navigateur
+    var nt = $('#ps-nt', root);
+    if (nt) nt.onchange = function () {
+      var hint = $('#ps-nt-h', root);
+      function set(ok) {
+        store.set(KN, ok);
+        nt.checked = ok;
+        if (hint) hint.textContent = notifHint();
+      }
+      if (!nt.checked || !notifSupported()) return set(false);
+      if (Notification.permission === 'granted') return set(true);
+      askNotif(function (p) { set(p === 'granted'); });
+    };
 
     // Les reglages sont enregistres quelle que soit la facon de fermer
     // la fenetre (Fermer, croix, clic a cote, touche Echap). Avant,
