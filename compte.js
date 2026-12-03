@@ -4,8 +4,15 @@
 (function () {
   'use strict';
 
+  /* Serveur Cloud (Supabase). Les deux valeurs se trouvent dans le
+     projet Supabase : Project URL (bouton "Connect") et cle
+     "publishable" (Settings > API Keys). Cette cle est faite pour etre
+     publique : la securite vient des regles de supabase/schema.sql. */
   var SB_URL = 'https://ydkjxejhfwfxqjyxxfey.supabase.co';
   var SB_KEY = 'sb_publishable_RfZupKG9Or_q_rNKnS9Luw_gBqeCxHI';
+  // Serveur de l'auteur d'origine du site : les sessions ouvertes avant
+  // l'ajout de l'adresse du serveur dans la session venaient de lui.
+  var SB_URL_ORIGIN = 'https://ydkjxejhfwfxqjyxxfey.supabase.co';
 
   var K_AUTH = 'justdo-auth-session';
   var K_LOCAL = 'justdo-local-profile';
@@ -81,7 +88,13 @@
       needConfirm: 'Compte créé ! Ouvre le lien de confirmation reçu ' +
         'par e-mail, puis connecte-toi ici.',
       errConfirm: 'Adresse e-mail pas encore confirmée : ouvre le lien ' +
-        'reçu par e-mail, puis réessaie.'
+        'reçu par e-mail, puis réessaie.',
+      newServer: 'Just do a changé de serveur Cloud : crée un nouveau ' +
+        'compte ici. Tes données de cet appareil sont gardées et seront ' +
+        'envoyées sur ton nouveau compte.',
+      okConfirmed: 'Adresse e-mail confirmée : tu es connecté !',
+      errLink: 'Ce lien de confirmation est invalide ou a expiré. ' +
+        'Connecte-toi, ou recrée ton compte.'
     },
     en: {
       btnAcc: 'Account',
@@ -131,7 +144,13 @@
       needConfirm: 'Account created! Open the confirmation link sent ' +
         'to your email, then log in here.',
       errConfirm: 'Email not confirmed yet: open the link sent to ' +
-        'your email, then try again.'
+        'your email, then try again.',
+      newServer: 'Just do moved to a new Cloud server: create a new ' +
+        'account here. Your data on this device is kept and will be ' +
+        'sent to your new account.',
+      okConfirmed: 'Email confirmed: you are logged in!',
+      errLink: 'This confirmation link is invalid or has expired. ' +
+        'Log in, or create your account again.'
     }
   };
 
@@ -152,6 +171,16 @@
   }
 
   var session = readJSON(K_AUTH, null);
+  // Session ouverte sur un autre serveur Cloud (par exemple celui de
+  // l'auteur d'origine, avant le passage a ton propre serveur) : elle n'est
+  // pas valable ici. On l'oublie et on explique qu'il faut creer un compte
+  // sur le nouveau serveur ; les donnees de l'appareil ne bougent pas.
+  var serverMoved = false;
+  if (session && (session.sb || SB_URL_ORIGIN) !== SB_URL) {
+    session = null;
+    serverMoved = true;
+    try { localStorage.removeItem(K_AUTH); } catch (e) {}
+  }
   var localProf = readJSON(K_LOCAL, { pseudo: '' });
   var uiTab = 'cloud';
   var authMode = 'signup';
@@ -849,8 +878,10 @@
             pseudo: pseudo ||
               (res.user && res.user.user_metadata &&
                 res.user.user_metadata.pseudo) || '',
-            is_premium: false
+            is_premium: false,
+            sb: SB_URL // serveur sur lequel cette session est valable
           };
+          serverMoved = false;
           writeJSON(K_AUTH, session);
           return syncWithCloud();
         }).then(function () {
@@ -962,14 +993,89 @@
     }
   }
 
+  /* Lien recu par e-mail (confirmation d'inscription) : Supabase renvoie
+     vers le site avec la session dans l'adresse (#access_token=...), ou
+     une erreur (#error=...) si le lien a expire. On la lit, puis on
+     l'efface de l'adresse pour ne pas laisser le jeton visible. */
+  function readLinkHash() {
+    var h = window.location.hash || '';
+    if (h.indexOf('access_token=') === -1 && h.indexOf('error') === -1) {
+      return null;
+    }
+    var p = {};
+    h.replace(/^#/, '').split('&').forEach(function (kv) {
+      var i = kv.indexOf('=');
+      if (i <= 0) return;
+      try {
+        p[decodeURIComponent(kv.slice(0, i))] =
+          decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
+      } catch (e) {}
+    });
+    if (!p.access_token && !p.error && !p.error_code) return null;
+    try {
+      history.replaceState(null, '',
+        window.location.pathname + window.location.search);
+    } catch (e) {}
+    return p;
+  }
+
+  function sessionFromLink(p) {
+    if (!p || !p.access_token || !p.refresh_token) {
+      return Promise.resolve(false);
+    }
+    return fetch(SB_URL + '/auth/v1/user', {
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + p.access_token
+      }
+    }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (user) {
+      if (!user || !user.id) return false;
+      var meta = user.user_metadata || {};
+      session = {
+        access_token: p.access_token,
+        refresh_token: p.refresh_token,
+        user: user,
+        pseudo: meta.pseudo || localProf.pseudo || '',
+        is_premium: false,
+        sb: SB_URL
+      };
+      serverMoved = false;
+      writeJSON(K_AUTH, session);
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  // Ouvre la fenetre du compte avec un message
+  function notice(type, key) {
+    openDialog();
+    msgState = { type: type, text: t(key) };
+    renderDialog();
+  }
+
   function init() {
     paintChip();
     var already = justReloaded();
-    if (session && session.access_token) {
+    var link = readLinkHash();
+    var linkStep = link && link.access_token
+      ? sessionFromLink(link)
+      : Promise.resolve(false);
+    linkStep.then(function (fromLink) {
+      if (link && !fromLink) {
+        authMode = 'login';
+        notice('err', 'errLink');
+      } else if (serverMoved) {
+        authMode = 'signup';
+        notice('ok', 'newServer');
+      }
+      if (!session || !session.access_token) return;
+      paintChip();
       syncWithCloud().then(function (changed) {
         if (changed && !already) reloadOnce();
+        else if (fromLink) notice('ok', 'okConfirmed');
       }).catch(function () {});
-    }
+    });
     // Toute donnee synchronisee enregistree par l'appli (saisie, reglage,
     // tache, Pomodoro termine...) part vers le Cloud peu apres. Avant,
     // seuls quelques boutons declenchaient l'envoi : les reglages et les
