@@ -1,0 +1,282 @@
+/* ==========================================================================
+   Just do - Fenetre des nouveautes (v1.2.0)
+   Reprise de la version d'origine de Just do (Road-to-x), avec les
+   nouveautes de ta version.
+   S'affiche une seule fois par version publiee, sur chaque appareil.
+   Pour annoncer une version : ajoute un bloc en HAUT de NOTES, puis
+   mets le meme numero dans index.html (?v=...) et sw.js.
+   Un element { need: 'discord', text: '...' } n'est affiche que si un
+   lien Discord est defini dans app.js.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var K_SEEN = 'justdo-seen-version';
+  var MAX_SHOWN = 3;
+  /* Utilisateur qui avait deja l'appli avant cette fenetre : on lui
+     montre ce qui est sorti apres cette version. */
+  var BEFORE_POPUP = '1.0.3';
+
+  var NOTES = [
+    {
+      v: '1.2.0',
+      fr: {
+        title: 'Écran d\'accueil',
+        items: [
+          'Nouvel écran d\'accueil : toutes tes applications au même ' +
+          'endroit.',
+          'Planifier la discipline est mis en avant, en haut de ' +
+          'l\'accueil et du menu.',
+          'Sur téléphone, l\'onglet Accueil remplace le Menu dans la ' +
+          'barre du bas.',
+          { need: 'discord', text: 'Lien vers la communauté Discord ' +
+            'dans l\'accueil et les Paramètres.' },
+          'Une fenêtre comme celle-ci t\'annonce désormais chaque ' +
+          'mise à jour.'
+        ]
+      },
+      en: {
+        title: 'Home screen',
+        items: [
+          'New home screen: all your apps in one place.',
+          'Plan Discipline is now front and centre, at the top of ' +
+          'the home screen and the menu.',
+          'On phones, the Home tab replaces Menu in the bottom bar.',
+          { need: 'discord', text: 'Link to the Discord community on ' +
+            'the home screen and in Settings.' },
+          'A window like this one now tells you about every update.'
+        ]
+      }
+    },
+    {
+      v: '1.1.0',
+      fr: {
+        title: 'Pomodoro et points',
+        items: [
+          'Notification en fin de session Pomodoro, même si l\'onglet ' +
+          'est caché (à activer dans les réglages du Pomodoro).',
+          'Statistiques du Pomodoro : aujourd\'hui, cette semaine, ' +
+          'depuis le début et les 7 derniers jours.',
+          'Bruit blanc ou brun pendant le focus, avec son volume ' +
+          '(désactivé par défaut).',
+          'Points plus justes : le bonus de série compte jour par ' +
+          'jour, jusqu\'à x2.',
+          'Compte Cloud sur un nouveau serveur : si tu avais un ' +
+          'compte, crée-en un nouveau. Les données de ton appareil ' +
+          'sont gardées.',
+          'Plus de compteur de visites externe sur le site.'
+        ]
+      },
+      en: {
+        title: 'Pomodoro and points',
+        items: [
+          'Notification when a Pomodoro session ends, even if the tab ' +
+          'is hidden (turn it on in the Pomodoro settings).',
+          'Pomodoro statistics: today, this week, all time and the ' +
+          'last 7 days.',
+          'White or brown noise during focus, with its own volume ' +
+          '(off by default).',
+          'Fairer points: the streak bonus counts day by day, up ' +
+          'to x2.',
+          'Cloud account on a new server: if you had an account, ' +
+          'create a new one. The data on your device is kept.',
+          'No more outside visit counter on the site.'
+        ]
+      }
+    }
+  ];
+
+  var TX = {
+    fr: { kicker: 'Mise à jour', head: 'Nouveautés', ok: 'Compris' },
+    en: { kicker: 'Update', head: 'What\'s new', ok: 'Got it' }
+  };
+
+  var overlay = null;
+  var closing = false;
+
+  function lang() {
+    try {
+      return localStorage.getItem('justdo-lang') === 'en' ? 'en' : 'fr';
+    } catch (e) { return 'fr'; }
+  }
+
+  function getSeen() {
+    try { return localStorage.getItem(K_SEEN); } catch (e) { return null; }
+  }
+  function setSeen(v) {
+    try { localStorage.setItem(K_SEEN, v); } catch (e) {}
+  }
+  function hasLang() {
+    try { return localStorage.getItem('justdo-lang') !== null; }
+    catch (e) { return false; }
+  }
+  function hasDiscord() {
+    var a = window.justdoApp;
+    return !!(a && a.discordUrl && a.discordUrl());
+  }
+
+  /* Compare deux versions "1.0.3". Renvoie >0 si a est plus recente. */
+  function cmp(a, b) {
+    var x = String(a).split('.');
+    var y = String(b).split('.');
+    for (var i = 0; i < 3; i++) {
+      var d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0);
+      if (d !== 0) return d;
+    }
+    return 0;
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return {
+        '&': '&amp;', '<': '&lt;', '>': '&gt;',
+        '"': '&quot;', "'": '&#39;'
+      }[c];
+    });
+  }
+
+  function itemText(it) {
+    if (typeof it === 'string') return it;
+    if (it && it.need === 'discord') return hasDiscord() ? it.text : null;
+    return it && it.text ? it.text : null;
+  }
+
+  function sectionHtml(note, L, first) {
+    var c = note[L];
+    var items = c.items.map(itemText).filter(Boolean).map(function (it) {
+      return '<li><i class="maj-dot"></i><span>' + esc(it) +
+        '</span></li>';
+    }).join('');
+    return '<div class="maj-sec' + (first ? ' first' : '') + '">' +
+      '<div class="maj-ver">' +
+      '<span class="maj-v">v' + esc(note.v) + '</span>' +
+      '<span class="maj-t">' + esc(c.title) + '</span>' +
+      '</div>' +
+      '<ul class="maj-list">' + items + '</ul>' +
+      '</div>';
+  }
+
+  function onKey(e) {
+    if (e.key === 'Escape') close();
+  }
+
+  function close() {
+    if (!overlay || closing) return;
+    closing = true;
+    document.removeEventListener('keydown', onKey);
+    overlay.classList.remove('show');
+    var ov = overlay;
+    setTimeout(function () {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      if (overlay === ov) overlay = null;
+      closing = false;
+    }, 350);
+  }
+
+  function show(list) {
+    if (overlay || !list.length) return;
+    var L = lang();
+    var tx = TX[L];
+    var body = list.map(function (n, i) {
+      return sectionHtml(n, L, i === 0);
+    }).join('');
+
+    overlay = document.createElement('div');
+    overlay.id = 'maj-ov';
+    overlay.className = 'maj-ov';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'maj-title');
+    overlay.innerHTML =
+      '<div class="maj-card">' +
+      '<div class="maj-ico">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="9"/>' +
+      '<path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/>' +
+      '</svg>' +
+      '</div>' +
+      '<div class="maj-kicker">' + esc(tx.kicker) + '</div>' +
+      '<h3 id="maj-title" class="maj-title">' + esc(tx.head) +
+      ' · v' + esc(list[0].v) + '</h3>' +
+      '<div class="maj-body">' + body + '</div>' +
+      '<button type="button" class="primary maj-ok" id="maj-ok">' +
+      esc(tx.ok) + '</button>' +
+      '</div>';
+
+    document.body.appendChild(overlay);
+
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) close();
+    });
+    var ok = overlay.querySelector('#maj-ok');
+    ok.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (overlay) overlay.classList.add('show');
+        try { ok.focus({ preventScroll: true }); } catch (e) {}
+      });
+    });
+  }
+
+  function canShow() {
+    var app = document.getElementById('app');
+    if (!app || app.classList.contains('hidden')) return false;
+    var ls = document.getElementById('lang-screen');
+    if (ls && !ls.classList.contains('hidden')) return false;
+    if (document.querySelector('dialog[open]')) return false;
+    return true;
+  }
+
+  function pendingList(seen) {
+    return NOTES.filter(function (n) {
+      return cmp(n.v, seen) > 0;
+    }).slice(0, MAX_SHOWN);
+  }
+
+  function waitThenShow(list, latest) {
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      if (canShow()) {
+        clearInterval(timer);
+        setSeen(latest);
+        show(list);
+      } else if (tries >= 15) {
+        clearInterval(timer);
+      }
+    }, 1000);
+  }
+
+  function start() {
+    if (!NOTES.length) return;
+    var latest = NOTES[0].v;
+    var seen = getSeen();
+
+    /* Premier lancement : on note la version sans rien afficher. */
+    if (seen === null && !hasLang()) {
+      setSeen(latest);
+      return;
+    }
+    /* Utilisateur existant qui n'a jamais vu cette fenetre. */
+    if (seen === null) seen = BEFORE_POPUP;
+
+    var list = pendingList(seen);
+    if (!list.length) return;
+    waitThenShow(list, latest);
+  }
+
+  /* Pour tester dans la console : majShow() */
+  window.majShow = function () {
+    show(NOTES.slice(0, MAX_SHOWN));
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+
+/* fin de maj.js */

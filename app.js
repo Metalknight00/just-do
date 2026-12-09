@@ -47,6 +47,15 @@ function fmtH(v) {
 
 
 
+/* ===== Lien du serveur Discord =====
+   Serveur de la communaute de l'auteur d'origine de Just do. Pour
+   pointer vers un autre serveur, change ce lien ; laisse '' pour
+   retirer la tuile de l'Accueil et la carte des Parametres. */
+const DISCORD_URL = 'https://discord.gg/Gderw6Pk76';
+
+
+
+
 /* ===== Mode Performance & Icône Opaque (Android / iOS) ===== */
 const KPERF = 'justdo-perf';
 let perfMode = !!store.get(KPERF, false);
@@ -97,6 +106,11 @@ function initSolidAppIcon() {
 
 /* ===== Icônes vectorielles du tiroir ===== */
 const NAV_ICO = {
+  home: '<path d="M3 11l9-8 9 8"/>' +
+    '<path d="M5 10v10h5v-6h4v6h5V10"/>',
+  discord: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 ' +
+    '8 0 1 1 21 12z"/>' +
+    '<path d="M9 11h.01M15 11h.01"/>',
   rank: '<path d="M12 3l8 5v8l-8 5-8-5V8z"/>' +
     '<path d="M12 8l4 2.5v5L12 18l-4-2.5v-5z"/>',
   sleep: '<path d="M21 12.8A9 9 0 1 1 11.2 3 ' +
@@ -152,6 +166,7 @@ const I18N = {
     study: 'Méthodes de révision',
     plan: 'Planifier la discipline',
     settings: 'Paramètres',
+    home: 'Accueil',
     soon: 'Bientôt', day: 'Jour',
     fab: "+ Aujourd'hui", p3: '3 mois', p6: '6 mois',
     p12: '1 an', all: 'Tout',
@@ -167,6 +182,7 @@ const I18N = {
       'que tu as révisé (la mémoire se fixe pendant le ' +
       'sommeil). À ton âge, viser 8 à 10 h par nuit est ' +
       "recommandé. Ce n'est pas un avis médical.",
+    tabHome: 'Accueil',
     tabHabit: 'Suivi', tabPomo: 'Pomodoro',
     tabMeth: 'Méthodes', tabMenu: 'Menu',
     trkNew: '+ Nouveau tableau', trkSoon: 'Bientôt plus',
@@ -202,6 +218,11 @@ const I18N = {
     perfOff: 'Désactivé',
     langTitle: 'Langue',
     langDesc: "Langue de l'application (la page se recharge).",
+    dcTitle: 'Communauté Discord',
+    dcDesc:
+      'Rejoins le serveur pour partager ta progression et ' +
+      'poser tes questions. Tu y viens quand tu veux.',
+    dcBtn: 'Rejoindre le Discord',
     prevP: 'Période précédente', nextP: 'Période suivante',
     andTag: 'Android · Chrome / Brave',
     andTitle: "Installer l'application sur Android",
@@ -235,6 +256,7 @@ const I18N = {
     study: 'Study methods',
     plan: 'Plan Discipline',
     settings: 'Settings',
+    home: 'Home',
     soon: 'Soon', day: 'Day',
     fab: '+ Today', p3: '3 months', p6: '6 months',
     p12: '1 year', all: 'All',
@@ -250,6 +272,7 @@ const I18N = {
       '(memory is consolidated during sleep). At your age, ' +
       '8 to 10 hours a night is recommended. ' +
       'This is not medical advice.',
+    tabHome: 'Home',
     tabHabit: 'Track', tabPomo: 'Pomodoro',
     tabMeth: 'Methods', tabMenu: 'Menu',
     trkNew: '+ New tracker', trkSoon: 'More soon',
@@ -285,6 +308,11 @@ const I18N = {
     perfOff: 'Disabled',
     langTitle: 'Language',
     langDesc: 'App language (the page reloads).',
+    dcTitle: 'Discord community',
+    dcDesc:
+      'Join the server to share your progress and ask your ' +
+      'questions. Come by whenever you like.',
+    dcBtn: 'Join the Discord',
     prevP: 'Previous period', nextP: 'Next period',
     andTag: 'Android · Chrome / Brave',
     andTitle: 'Install the app on Android',
@@ -596,6 +624,19 @@ function renderSettings() {
     '</div>' +
     '</div>' +
     '</div>' +
+    (DISCORD_URL
+      ? '<div class="st-card">' +
+        '<div class="st-perf-row">' +
+        '<div>' +
+        `<div class="st-title">${escHTML(t('dcTitle'))}</div>` +
+        `<p class="st-desc">${escHTML(t('dcDesc'))}</p>` +
+        '</div>' +
+        '<button type="button" id="st-discord" ' +
+        'class="primary st-install-btn">' +
+        `${escHTML(t('dcBtn'))}</button>` +
+        '</div>' +
+        '</div>'
+      : '') +
     '<div class="st-grid">' +
     '<div class="st-card">' +
     `<span class="st-tag">${escHTML(t('andTag'))}</span>` +
@@ -646,6 +687,12 @@ function renderSettings() {
       location.reload();
     };
   });
+  const dBtn = $('#st-discord', box);
+  if (dBtn) {
+    dBtn.onclick = () => {
+      window.open(DISCORD_URL, '_blank', 'noopener');
+    };
+  }
   const iBtn = $('#st-install-android', box);
   if (iBtn) {
     iBtn.onclick = async () => {
@@ -757,8 +804,12 @@ function startApp() {
 
 
 
+  // L'appli s'ouvre toujours sur l'Accueil (accueil.js) ; sans lui,
+  // on garde l'ancien comportement (derniere page ouverte).
   let v = 'sleep';
-  if (!firstToday) {
+  if (isView('home')) {
+    v = 'home';
+  } else if (!firstToday) {
     const saved = store.get(KLAST, 'sleep');
     if (isView(saved)) v = saved;
   }
@@ -779,6 +830,7 @@ function tickRing() {
 
 
 function navLabel(v) {
+  if (v === 'home') return t('home');
   if (v === 'pomo') return 'Pomodoro';
   if (v === 'meth') return t('study');
   if (v === 'plan') return t('plan');
@@ -801,6 +853,8 @@ function applyStatic() {
   });
   const tabMethSvg = $('#tabbar [data-go="meth"] svg');
   if (tabMethSvg) tabMethSvg.innerHTML = NAV_ICO.meth;
+  const tabHomeSvg = $('#tabbar [data-go="home"] svg');
+  if (tabHomeSvg) tabHomeSvg.innerHTML = NAV_ICO.home;
   $('#day-badge').textContent = `${t('day')} ${visits.count}`;
   // Boutons faits d'un simple symbole : un nom lisible par les
   // lecteurs d'ecran
@@ -889,6 +943,7 @@ function openGroupOf(v) {
 
 /* Halo d'ambiance dynamique selon la page */
 const AMB = {
+  home: 'rgba(154, 164, 255, .16)',
   sleep: 'rgba(120, 145, 255, .16)',
   gym: 'rgba(255, 107, 107, .14)',
   prod: 'rgba(45, 212, 123, .14)',
@@ -1688,6 +1743,24 @@ document.addEventListener('pointerdown', e => {
   b.appendChild(s);
   setTimeout(() => s.remove(), 650);
 });
+
+
+
+
+/* ===== Interface pour les écrans ajoutés (accueil) ===== */
+window.justdoApp = {
+  lang: () => lang,
+  label: v => navLabel(v),
+  icon: v => NAV_ICO[v] || NAV_ICO.custom,
+  custom: () => (cfg && cfg.custom ? Object.assign({}, cfg.custom)
+    : null),
+  newTracker: () => {
+    if (cfg && cfg.custom) return;
+    closeDrawer();
+    openCustom(true);
+  },
+  discordUrl: () => DISCORD_URL
+};
 
 
 

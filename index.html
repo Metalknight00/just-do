@@ -16,12 +16,14 @@ content="black-translucent">
 <title>Just do</title>
 <link rel="icon" href="logo-square.png">
 <link rel="apple-touch-icon" id="apple-icon" href="logo-square.png">
-<link rel="manifest" href="manifest.json?v=1.1.0">
-<link rel="stylesheet" href="style.css?v=1.1.0">
-<link rel="stylesheet" href="methodes.css?v=1.1.0">
-<link rel="stylesheet" href="rangs.css?v=1.1.0">
-<link rel="stylesheet" href="compte.css?v=1.1.0">
-<link rel="stylesheet" href="planning.css?v=1.1.0">
+<link rel="manifest" href="manifest.json?v=1.2.0">
+<link rel="stylesheet" href="style.css?v=1.2.0">
+<link rel="stylesheet" href="methodes.css?v=1.2.0">
+<link rel="stylesheet" href="rangs.css?v=1.2.0">
+<link rel="stylesheet" href="compte.css?v=1.2.0">
+<link rel="stylesheet" href="planning.css?v=1.2.0">
+<link rel="stylesheet" href="accueil.css?v=1.2.0">
+<link rel="stylesheet" href="maj.css?v=1.2.0">
 </head>
 <body>
 
@@ -50,6 +52,12 @@ content="black-translucent">
 
 
 <nav>
+<button class="nav-item" id="nav-home" data-view="home"
+style="margin-bottom:6px"></button>
+<button class="nav-item" id="nav-plan" data-view="plan"
+style="margin-bottom:6px"></button>
+
+
 <div class="grp" data-g="habit">
 <button class="grp-head" data-grp="habit">
 <span data-t="habit"></span>
@@ -75,8 +83,6 @@ content="black-translucent">
 data-view="pomo"></button>
 <button class="nav-item" id="nav-meth"
 data-view="meth"></button>
-<button class="nav-item" id="nav-plan"
-data-view="plan"></button>
 </div></div>
 </div>
 
@@ -89,7 +95,7 @@ data-view="settings"></button>
 </nav>
 
 
-<div class="ver">v1.1.0</div>
+<div class="ver">v1.2.0</div>
 </aside>
 
 
@@ -130,6 +136,13 @@ aria-label="Menu">Menu</button>
 
 
 <nav id="tabbar">
+<button data-go="home">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M3 11l9-8 9 8"/>
+<path d="M5 10v10h5v-6h4v6h5V10"/>
+</svg>
+<span data-t="tabHome"></span>
+</button>
 <button data-go="habit">
 <svg viewBox="0 0 24 24" aria-hidden="true">
 <rect x="3" y="3" width="7" height="7" rx="2"/>
@@ -152,12 +165,6 @@ aria-label="Menu">Menu</button>
 <path d="M4 21V5M9 8h6"/>
 </svg>
 <span data-t="tabMeth"></span>
-</button>
-<button data-go="menu">
-<svg viewBox="0 0 24 24" aria-hidden="true">
-<path d="M4 7h16M4 12h16M4 17h16"/>
-</svg>
-<span data-t="tabMenu"></span>
 </button>
 </nav>
 
@@ -191,16 +198,18 @@ data-t="save"></button>
 </div>
 
 
-<script src="app.js?v=1.1.0"></script>
-<script src="pomodoro.js?v=1.1.0"></script>
-<script src="methodes.js?v=1.1.0"></script>
-<script src="rangs.js?v=1.1.0"></script>
-<script src="compte.js?v=1.1.0"></script>
-<script src="planning.js?v=1.1.0"></script>
+<script src="app.js?v=1.2.0"></script>
+<script src="pomodoro.js?v=1.2.0"></script>
+<script src="methodes.js?v=1.2.0"></script>
+<script src="rangs.js?v=1.2.0"></script>
+<script src="compte.js?v=1.2.0"></script>
+<script src="planning.js?v=1.2.0"></script>
+<script src="accueil.js?v=1.2.0"></script>
+<script src="maj.js?v=1.2.0"></script>
 <script>
 if ('serviceWorker' in navigator) {
 window.addEventListener('load', () => {
-navigator.serviceWorker.register('sw.js?v=1.1.0')
+navigator.serviceWorker.register('sw.js?v=1.2.0')
 .catch(() => {});
 });
 }

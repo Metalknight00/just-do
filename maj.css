@@ -1,0 +1,254 @@
+/* ==========================================================================
+   Just do - Fenetre des nouveautes (repris de la version d'origine)
+   ========================================================================== */
+.maj-ov {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(1, 1, 3, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.maj-ov.show {
+  opacity: 1;
+}
+
+.maj-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  max-height: min(82vh, 640px);
+  padding: 28px 24px 22px;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid rgba(154, 164, 255, 0.22);
+  background:
+    radial-gradient(120% 70% at 50% 0%,
+      rgba(154, 164, 255, 0.12), transparent 60%),
+    #07070c;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  transform: translateY(24px) scale(0.96);
+  opacity: 0;
+  transition:
+    transform 0.45s var(--ease),
+    opacity 0.35s ease;
+}
+.maj-ov.show .maj-card {
+  transform: none;
+  opacity: 1;
+}
+.maj-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent, #9aa4ff, transparent);
+  opacity: 0.8;
+}
+
+.maj-ico {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  border: 1px solid rgba(154, 164, 255, 0.3);
+  background: rgba(154, 164, 255, 0.1);
+  flex-shrink: 0;
+}
+.maj-ico svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: #9aa4ff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.maj-ov.show .maj-ico {
+  animation: majPop 0.6s 0.15s var(--ease) both;
+}
+
+.maj-kicker {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #9aa4ff;
+  flex-shrink: 0;
+}
+.maj-title {
+  margin: 6px 0 16px;
+  text-align: center;
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #f2f3f8;
+  flex-shrink: 0;
+}
+
+.maj-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
+  margin-right: -4px;
+}
+.maj-body::-webkit-scrollbar {
+  width: 4px;
+}
+.maj-body::-webkit-scrollbar-thumb {
+  background: rgba(154, 164, 255, 0.25);
+  border-radius: 4px;
+}
+
+.maj-sec {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.maj-sec.first {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.maj-ver {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-bottom: 10px;
+}
+.maj-v {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #07070c;
+  background: #9aa4ff;
+}
+.maj-t {
+  font-size: 15px;
+  font-weight: 600;
+  color: #e6e8f2;
+}
+
+.maj-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.maj-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 6px 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #aeb2c4;
+}
+.maj-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: #9aa4ff;
+  box-shadow: 0 0 10px rgba(154, 164, 255, 0.6);
+}
+.maj-ov.show .maj-list li {
+  animation: majIn 0.5s var(--ease) both;
+}
+.maj-ov.show .maj-list li:nth-child(1) { animation-delay: 0.25s; }
+.maj-ov.show .maj-list li:nth-child(2) { animation-delay: 0.32s; }
+.maj-ov.show .maj-list li:nth-child(3) { animation-delay: 0.39s; }
+.maj-ov.show .maj-list li:nth-child(4) { animation-delay: 0.46s; }
+.maj-ov.show .maj-list li:nth-child(5) { animation-delay: 0.53s; }
+.maj-ov.show .maj-list li:nth-child(n+6) { animation-delay: 0.6s; }
+
+.maj-ok {
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+  flex-shrink: 0;
+}
+
+@keyframes majPop {
+  from { transform: scale(0.5) rotate(-12deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes majIn {
+  from { transform: translateX(-10px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* Mobile : la carte se pose en bas de l'ecran */
+@media (max-width: 560px) {
+  .maj-ov {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .maj-card {
+    max-width: none;
+    max-height: 86vh;
+    border-radius: 24px 24px 0 0;
+    padding: 26px 20px calc(20px + env(safe-area-inset-bottom));
+    transform: translateY(60px);
+  }
+}
+
+/* Mode Performance et reduction des animations */
+html.perf-mode .maj-ov {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(1, 1, 3, 0.88);
+}
+html.perf-mode .maj-ov,
+html.perf-mode .maj-card {
+  transition-duration: 0.15s;
+}
+html.perf-mode .maj-ov.show .maj-ico,
+html.perf-mode .maj-ov.show .maj-list li {
+  animation: none;
+}
+html.perf-mode .maj-dot {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maj-ov,
+  .maj-card {
+    transition-duration: 0.01s;
+  }
+  .maj-ov.show .maj-ico,
+  .maj-ov.show .maj-list li {
+    animation: none;
+  }
+}
+
+/* Mobile : voile sans flou, identique aux autres fenetres */
+@media (max-width: 899px) {
+  .maj-ov {
+    background: rgba(0, 0, 0, 0.78);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
