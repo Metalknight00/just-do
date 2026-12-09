@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Just do - Fenetre des nouveautes (v1.2.0)
+   Just do - Fenetre des nouveautes (v1.3.0)
    Reprise de la version d'origine de Just do (Road-to-x), avec les
    nouveautes de ta version.
    S'affiche une seule fois par version publiee, sur chaque appareil.
@@ -18,6 +18,40 @@
   var BEFORE_POPUP = '1.0.3';
 
   var NOTES = [
+    {
+      v: '1.3.0',
+      fr: {
+        title: 'Planning et fluidité',
+        items: [
+          'Planifier la discipline refaite : l\'app te propose des ' +
+          'plages de concentration selon ton rythme, et c\'est toi ' +
+          'qui écris tes tâches.',
+          'Ta semaine type se répète chaque semaine. Tu peux modifier ' +
+          'une plage, ou la retirer pour une seule journée.',
+          'Les journées s\'affichent en pile de cartes que tu fais ' +
+          'glisser.',
+          'Sur téléphone : glisser pour changer de page, barre du haut ' +
+          'qui se masque quand tu défiles, et le bouton retour ramène ' +
+          'à l\'Accueil.',
+          'Animations plus fluides et retour visuel au toucher.',
+          'Mode Performance respecté par tous les nouveaux effets.'
+        ]
+      },
+      en: {
+        title: 'Planning and smoothness',
+        items: [
+          'Plan Discipline rebuilt: the app suggests focus blocks ' +
+          'that fit your rhythm, and you write your own tasks.',
+          'Your typical week repeats every week. You can edit a ' +
+          'block, or remove it for a single day.',
+          'Days are shown as a stack of cards you can swipe.',
+          'On phones: swipe to change page, the top bar hides when ' +
+          'you scroll, and the back button takes you Home.',
+          'Smoother animations and visual feedback when you touch.',
+          'Performance Mode is respected by every new effect.'
+        ]
+      }
+    },
     {
       v: '1.2.0',
       fr: {

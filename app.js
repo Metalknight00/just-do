@@ -1,8 +1,5 @@
 'use strict';
 
-
-
-
 /* ===== Utilitaires ===== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) =>
@@ -44,14 +41,12 @@ function fmtH(v) {
   return m ? `${h} h ${pad(m)}` : `${h} h`;
 }
 
-
-
-
 /* ===== Lien du serveur Discord =====
-   Serveur de la communaute de l'auteur d'origine de Just do. Pour
-   pointer vers un autre serveur, change ce lien ; laisse '' pour
-   retirer la tuile de l'Accueil et la carte des Parametres. */
-const DISCORD_URL = 'https://discord.gg/Gderw6Pk76';
+   Vide pour l'instant : pas de tuile Discord dans l'Accueil, pas de
+   carte dans les Parametres, pas de ligne Discord dans la fenetre des
+   nouveautes. Pour en remettre un, colle le lien d'invitation entre
+   les apostrophes, par exemple : 'https://discord.gg/xxxxxxx' */
+const DISCORD_URL = '';
 
 
 
@@ -66,9 +61,6 @@ function applyPerfMode(on) {
 }
 applyPerfMode(perfMode);
 
-
-
-
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
@@ -76,9 +68,6 @@ window.addEventListener('beforeinstallprompt', e => {
   const btn = $('#st-install-android');
   if (btn) btn.classList.remove('hidden');
 });
-
-
-
 
 function initSolidAppIcon() {
   const img = new Image();
@@ -100,9 +89,6 @@ function initSolidAppIcon() {
   };
   img.src = 'logo-square.png';
 }
-
-
-
 
 /* ===== Icônes vectorielles du tiroir ===== */
 const NAV_ICO = {
@@ -154,9 +140,6 @@ const navBtnHTML = (v, label) => {
     `aria-hidden="true">${p}</svg>` +
     `<span class="nav-tx">${escHTML(label)}</span>`;
 };
-
-
-
 
 /* ===== Textes FR / EN ===== */
 const I18N = {
@@ -350,9 +333,6 @@ const longDate = d => d.toLocaleDateString(locale(), {
   weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
 });
 
-
-
-
 /* ===== Configuration des tableaux ===== */
 const TRACKERS = {
   sleep: {
@@ -414,9 +394,6 @@ const valueText = (tr, r) => {
   return fmtH(r.value);
 };
 
-
-
-
 /* ===== Configuration personnelle (justdo-cfg) ===== */
 const KCFG = 'justdo-cfg';
 const PAL = [
@@ -436,9 +413,6 @@ const saveCfg = () => store.set(KCFG, cfg);
 // (la version la plus recente gagne entre deux appareils)
 const touchCfg = () => { cfg.ts = Date.now(); saveCfg(); };
 
-
-
-
 function defaultSessions() {
   const fr = lang === 'fr';
   return [
@@ -449,9 +423,6 @@ function defaultSessions() {
     ['other', fr ? 'Autre' : 'Other', '#b07cff']
   ].map(([id, name, color]) => ({ id, name, color }));
 }
-
-
-
 
 function loadCfg() {
   let c = store.get(KCFG, null);
@@ -492,16 +463,10 @@ function loadCfg() {
   syncTrackers();
 }
 
-
-
-
 const sessionColor = id => {
   const s = cfg.sessions.find(x => x.id === id);
   return s ? s.color : null;
 };
-
-
-
 
 /* Met TRACKERS à jour d'après la config */
 function syncTrackers() {
@@ -536,15 +501,9 @@ function syncTrackers() {
   }
 }
 
-
-
-
 /* ===== État ===== */
 let lang = localStorage.getItem('justdo-lang');
 if (lang !== 'fr' && lang !== 'en') lang = null;
-
-
-
 
 let data = store.get('justdo-data', {});
 ['sleep', 'gym', 'prod'].forEach(k => {
@@ -563,14 +522,8 @@ function markDeleted(tk, days) {
   store.set(KDEL, m);
 }
 
-
-
-
 const small = () =>
   !!(window.matchMedia && matchMedia('(max-width: 700px)').matches);
-
-
-
 
 let start = null, visits = null;
 let cur = 'sleep', page = 0, filter = 'all';
@@ -578,16 +531,10 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
-
-
-
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
-
-
-
-/* ===== Vue Paramètres (Mode Performance + Tutos Android/iOS) ===== */
+/* ===== Vue Paramètres (Performance, Discord, Tutos) ===== */
 function renderSettings() {
   const box = $('#settings-view');
   if (!box) return;
@@ -672,7 +619,6 @@ function renderSettings() {
     '</div>' +
     '</div>';
 
-
   const pBtn = $('#st-perf-btn', box);
   if (pBtn) {
     pBtn.onclick = () => {
@@ -705,9 +651,6 @@ function renderSettings() {
   }
 }
 
-
-
-
 /* Pages hors tableaux */
 const BUILTIN = {
   pomo: {
@@ -731,15 +674,9 @@ const extras = () =>
 const isView = v =>
   typeof v === 'string' && (!!TRACKERS[v] || !!extras()[v]);
 
-
-
-
 const todayIdx = () => diffDays(today0(), start);
 const defaultPage = () =>
   Math.max(0, Math.floor(todayIdx() / (periodW * 7)));
-
-
-
 
 /* ===== Démarrage ===== */
 function startApp() {
@@ -747,14 +684,14 @@ function startApp() {
   $('#app').classList.remove('hidden');
   document.documentElement.lang = lang;
 
-
-
-
-  initSolidAppIcon();
+  /* Icone iOS (canvas 512 px + encodage PNG) : faite quand le
+     telephone est libre, plus pendant le demarrage */
+  if (window.requestIdleCallback) {
+    requestIdleCallback(initSolidAppIcon, { timeout: 4000 });
+  } else {
+    setTimeout(initSolidAppIcon, 1500);
+  }
   loadCfg();
-
-
-
 
   let s = (localStorage.getItem('justdo-start') || '')
     .replace(/"/g, '');
@@ -778,9 +715,6 @@ function startApp() {
   }
   start = parseISO(s);
 
-
-
-
   const ti = iso(today0());
   let firstToday = false;
   visits = store.get('justdo-visits', null);
@@ -793,9 +727,6 @@ function startApp() {
     firstToday = true;
   }
   store.set('justdo-visits', visits);
-
-
-
 
   applyStatic();
   tickRing();
@@ -816,18 +747,12 @@ function startApp() {
   setView(v);
 }
 
-
-
-
 /* Anneau autour du badge : part de la journée écoulée */
 function tickRing() {
   const n = new Date();
   const p = (n.getHours() * 60 + n.getMinutes()) / 14.4;
   $('#day-badge').style.setProperty('--p', p.toFixed(1));
 }
-
-
-
 
 function navLabel(v) {
   if (v === 'home') return t('home');
@@ -839,9 +764,6 @@ function navLabel(v) {
   const ex = extras()[v];
   return ex ? ex.title() : v;
 }
-
-
-
 
 function applyStatic() {
   $$('[data-t]').forEach(e => {
@@ -863,9 +785,6 @@ function applyStatic() {
   renderCustomNav();
 }
 
-
-
-
 /* Entrée du tableau perso dans le tiroir + bouton d'ajout */
 function renderCustomNav() {
   const box = $('#custom-nav');
@@ -882,9 +801,6 @@ function renderCustomNav() {
   add.textContent = c ? t('trkSoon') : t('trkNew');
   add.disabled = !!c;
 }
-
-
-
 
 /* ===== Navigation ===== */
 const openDrawer = () => {
@@ -913,9 +829,6 @@ $('#trk-add').onclick = () => {
   openCustom(true);
 };
 
-
-
-
 /* Barre du bas (mobile) */
 function goTab(g) {
   if (g === 'menu') { openDrawer(); return; }
@@ -929,17 +842,11 @@ $$(TABSEL).forEach(b => {
   b.onclick = () => goTab(b.dataset.go);
 });
 
-
-
-
 function openGroupOf(v) {
   const b = $(`.nav-item[data-view="${v}"]`);
   const g = b && b.closest('.grp');
   if (g) g.classList.add('open');
 }
-
-
-
 
 /* Halo d'ambiance dynamique selon la page */
 const AMB = {
@@ -954,14 +861,15 @@ const AMB = {
   rank: 'rgba(255, 212, 121, .15)'
 };
 
-
-
-
 let viewRAF = 0;
+let lastSavedView = null;
 function setView(v) {
   const wasOpen = $('#drawer').classList.contains('open');
   closeDrawer();
-  store.set(KLAST, v);
+  if (lastSavedView !== v) {
+    lastSavedView = v;
+    store.set(KLAST, v);
+  }
   openGroupOf(v);
   document.documentElement.style.setProperty(
     '--amb', AMB[v] || 'rgba(154, 164, 255, .15)'
@@ -985,7 +893,6 @@ function setView(v) {
   $('#fab').classList.toggle('hidden', !!ex);
   window.scrollTo({ top: 0, behavior: 'instant' });
 
-
   const runView = () => {
     if (ex) {
       $('#page-title').textContent = ex.title();
@@ -1004,7 +911,6 @@ function setView(v) {
     }
   };
 
-
   if (viewRAF) cancelAnimationFrame(viewRAF);
   if (wasOpen) {
     viewRAF = requestAnimationFrame(() => {
@@ -1015,9 +921,6 @@ function setView(v) {
     runView();
   }
 }
-
-
-
 
 /* ===== Rendu du tableau ===== */
 function renderTracker() {
@@ -1032,9 +935,6 @@ function renderTracker() {
     pulseKey = null;
   }
 }
-
-
-
 
 function renderToolbar() {
   $('#period').innerHTML = [13, 26, 52].map((w, i) => {
@@ -1070,18 +970,12 @@ $('#next').onclick = () => {
   }
 };
 
-
-
-
 function chipHTML(attr, id, label, on, color) {
   const dot = color
     ? `<i class="cd" style="--cc:${color}"></i>` : '';
   return `<button class="chip${on ? ' on' : ''}" ` +
     `${attr}="${id}">${dot}${escHTML(label)}</button>`;
 }
-
-
-
 
 function renderFilters() {
   const tr = TRACKERS[cur];
@@ -1118,9 +1012,6 @@ $('#filters').onclick = e => {
   renderStats();
   renderHeat();
 };
-
-
-
 
 function renderStats() {
   const tr = TRACKERS[cur], rec = data[cur];
@@ -1183,9 +1074,6 @@ function countUp(el, to, f) {
   })(t0);
 }
 
-
-
-
 /* Classe et style d'une case remplie */
 function cellOf(tr, rc) {
   if (tr.kind === 'hours') return ['c-' + tr.rate(rc.value), ''];
@@ -1196,9 +1084,6 @@ function cellOf(tr, rc) {
   return ['c-s dot', `--cc:${safeColor(tr.color)};`];
 }
 
-
-
-
 function renderHeat() {
   const W = periodW, base = page * W * 7;
   const ti = todayIdx(), sd = start.getDay();
@@ -1206,9 +1091,6 @@ function renderHeat() {
   const en = animHeat ? ' enter' : '';
   animHeat = false;
   let h = '', lastM = -1, lastCol = -10;
-
-
-
 
   for (let c = 0; c < W; c++) {
     const d0 = addDays(start, base + c * 7);
@@ -1261,9 +1143,6 @@ function renderHeat() {
   if (en) scrollToday();
 }
 
-
-
-
 /* Sur petit écran, centre la case d'aujourd'hui si ça défile */
 function scrollToday() {
   const c = $('#heat .cell.today'), box = $('#heat');
@@ -1272,9 +1151,6 @@ function scrollToday() {
     box.getBoundingClientRect().left;
   box.scrollLeft += dx - box.clientWidth / 2;
 }
-
-
-
 
 function legendItems(tr) {
   if (cur === 'gym') {
@@ -1298,9 +1174,6 @@ function legendItems(tr) {
   }));
 }
 
-
-
-
 function renderLegend() {
   const tr = TRACKERS[cur];
   let h = legendItems(tr).map(o =>
@@ -1321,38 +1194,42 @@ $('#legend').onclick = e => {
   }
 };
 
-
-
-
 /* ===== Info-bulle ===== */
 const tip = $('#tip');
+/* Contenu et largeur de l'info-bulle gardes tant que la case survolee
+   ne change pas (evite une mise en page a chaque mouvement) */
+let tipKey = '', tipW = 0;
 $('#heat').addEventListener('mousemove', e => {
   const c = e.target.closest('.cell[data-k]');
-  if (!c) { tip.style.opacity = 0; return; }
-  const k = c.dataset.k, r = data[cur][k], tr = TRACKERS[cur];
-  const line = r ? escHTML(valueText(tr, r)) : t('noEntry');
-  tip.innerHTML =
-    `<b>${escHTML(longDate(parseISO(k)))}</b>\n${line}`;
+  if (!c) { tip.style.opacity = 0; tipKey = ''; return; }
+  const k = c.dataset.k;
+  if (tipKey !== cur + '|' + k) {
+    const r = data[cur][k], tr = TRACKERS[cur];
+    const line = r ? escHTML(valueText(tr, r)) : t('noEntry');
+    tip.innerHTML =
+      `<b>${escHTML(longDate(parseISO(k)))}</b>\n${line}`;
+    tipKey = cur + '|' + k;
+    tipW = tip.offsetWidth;
+  }
   tip.style.opacity = 1;
   const x = Math.min(
-    e.clientX + 14, innerWidth - tip.offsetWidth - 8
+    e.clientX + 14, innerWidth - tipW - 8
   );
   tip.style.left = Math.max(8, x) + 'px';
   tip.style.top = (e.clientY + 16) + 'px';
 });
 $('#heat').addEventListener('mouseleave', () => {
   tip.style.opacity = 0;
+  tipKey = '';
 });
 $('#heat').addEventListener('click', e => {
   const c = e.target.closest('.cell[data-k]');
   if (c && !c.disabled) {
     tip.style.opacity = 0;
+    tipKey = '';
     openEntry(c.dataset.k);
   }
 });
-
-
-
 
 /* ===== Fiche de saisie ===== */
 function ensurePresets() {
@@ -1459,24 +1336,15 @@ $('#entry-dlg').addEventListener('click', e => {
   if (e.target === e.currentTarget) e.currentTarget.close();
 });
 
-
-
-
 /* ===== Fenêtres de réglage (séances, tableau perso) ===== */
 let dlg = null, cfgMode = '';
 let draft = [];
 let cu = null, cuNew = false, cuSure = false;
 
-
-
-
 const palHTML = sel => PAL.map(c =>
   `<button type="button" class="pal-sw${c === sel ? ' on' : ''}" ` +
   `data-col="${c}" style="--cc:${c}" aria-label="${c}"></button>`
 ).join('');
-
-
-
 
 function getDlg() {
   if (!dlg) {
@@ -1491,9 +1359,6 @@ function getDlg() {
   return dlg;
 }
 
-
-
-
 function actionsHTML(okLabel) {
   return '<div class="dlg-actions">' +
     '<button type="button" class="ghost" data-act="cancel">' +
@@ -1501,9 +1366,6 @@ function actionsHTML(okLabel) {
     '<button type="button" class="primary" data-act="save">' +
     `${escHTML(okLabel)}</button></div>`;
 }
-
-
-
 
 function onCfgClick(e) {
   if (e.target === dlg) { dlg.close(); return; }
@@ -1514,9 +1376,6 @@ function onCfgClick(e) {
   if (cfgMode === 'sessions') sessClick(b);
   else customClick(b);
 }
-
-
-
 
 function onCfgInput(e) {
   const inp = e.target;
@@ -1529,9 +1388,6 @@ function onCfgInput(e) {
   }
 }
 
-
-
-
 /* --- Séances de sport --- */
 function openSessions() {
   const d = getDlg();
@@ -1542,9 +1398,6 @@ function openSessions() {
   drawSessions();
   d.showModal();
 }
-
-
-
 
 function drawSessions() {
   const rows = draft.map((s, i) =>
@@ -1566,9 +1419,6 @@ function drawSessions() {
     `<p class="cfg-hint">${escHTML(t('sessHint'))}</p>` +
     actionsHTML(t('save'));
 }
-
-
-
 
 function sessClick(b) {
   const row = b.closest('.cfg-row');
@@ -1610,9 +1460,6 @@ function sessClick(b) {
   }
 }
 
-
-
-
 /* --- Tableau perso --- */
 function openCustom(isNew) {
   const d = getDlg();
@@ -1626,9 +1473,6 @@ function openCustom(isNew) {
   drawCustom();
   d.showModal();
 }
-
-
-
 
 function drawCustom() {
   const hours = cu.type === 'hours';
@@ -1667,9 +1511,6 @@ function drawCustom() {
     `${escHTML(t(hours ? 'hintHours' : 'hintYes'))}</p>` +
     del + actionsHTML(t(cuNew ? 'create' : 'save'));
 }
-
-
-
 
 function customClick(b) {
   const a = b.dataset.act;
@@ -1720,16 +1561,17 @@ function customClick(b) {
   }
 }
 
-
-
-
 /* ===== Effet de vague au clic ===== */
 const RIPPLE =
   '.primary, .ghost, .nav-item, .nav-add, .chip, .fab, .step, ' +
   '#tabbar button, .pomo-go, .pomo-tabs button, #period button, ' +
   '.cfg-seg button';
+/* fx.js lit cette liste : un element avec vague n'a pas en plus le halo */
+window.JUSTDO_RIPPLE = RIPPLE;
+const rippleCalm = window.matchMedia
+  ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 document.addEventListener('pointerdown', e => {
-  if (perfMode) return;
+  if (perfMode || (rippleCalm && rippleCalm.matches)) return;
   const b = e.target.closest(RIPPLE);
   if (!b || b.disabled) return;
   const r = b.getBoundingClientRect();
@@ -1743,9 +1585,6 @@ document.addEventListener('pointerdown', e => {
   b.appendChild(s);
   setTimeout(() => s.remove(), 650);
 });
-
-
-
 
 /* ===== Interface pour les écrans ajoutés (accueil) ===== */
 window.justdoApp = {
@@ -1773,9 +1612,6 @@ $$('#lang-screen [data-lang]').forEach(b => {
     startApp();
   };
 });
-
-
-
 
 window.resetAll = function () {
   Object.keys(localStorage)
@@ -1816,9 +1652,6 @@ window.setDay = function (n = 5) {
     { count: n, last: iso(addDays(today0(), -1)) });
   location.reload();
 };
-
-
-
 
 /* ===== Lancement ===== */
 function boot() {

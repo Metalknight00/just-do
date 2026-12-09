@@ -141,6 +141,7 @@
   place-items: center;
   box-shadow:
     inset 0 0 28px rgba(0, 0, 0, 0.8),
+    inset 0 0 36px color-mix(in srgb, var(--rc) 16%, transparent),
     0 12px 32px rgba(0, 0, 0, 0.6),
     0 0 28px color-mix(in srgb, var(--rc) 22%, transparent);
   transition: transform 0.4s var(--ease);
@@ -415,7 +416,9 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.8);
+  box-shadow:
+    inset 0 0 18px rgba(0, 0, 0, 0.8),
+    inset 0 0 26px color-mix(in srgb, var(--rc) 16%, transparent);
   transition: transform 0.35s var(--ease);
 }
 
@@ -552,7 +555,6 @@
   width: 88%;
   height: 88%;
   overflow: visible;
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--rc) 32%, transparent));
 }
 
 .rk-orbit {
@@ -897,5 +899,62 @@
   .rk-art {
     width: 82px;
     height: 82px;
+  }
+}
+
+
+/* Mode Performance : illustrations figees, sans filtre ni boucle */
+html.perf-mode #ranks-view *,
+html.perf-mode #ranks-view *::before,
+html.perf-mode #ranks-view *::after,
+html.perf-mode .rk-chip *,
+html.perf-mode .rk-chip *::before,
+html.perf-mode .rk-chip *::after {
+  animation: none !important;
+}
+
+html.perf-mode .rk-svg,
+html.perf-mode .s6-star {
+  filter: none;
+}
+
+/* sans boucle, la 2e phase se superposerait a la 1re : on la masque */
+html.perf-mode .s2-tired,
+html.perf-mode .s3-study,
+html.perf-mode .s6-fall {
+  opacity: 0;
+}
+
+/* Mobile et Mode Performance : voile sans flou */
+@media (max-width: 899px) {
+  #rk-warn-dlg::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+html.perf-mode #rk-warn-dlg::backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Cartes hors ecran : ni peintes ni animees tant qu'elles ne sont pas
+   visibles ; "auto" retient leur vraie hauteur une fois affichees. */
+.rk-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 128px;
+}
+
+/* Rangs verrouilles : illustration figee. Le filtre saturate de la carte
+   n'est plus recalcule a chaque image ; elle s'anime au survol (PC). */
+.rk-item.lck .rk-svg,
+.rk-item.lck .rk-svg * {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) {
+  .rk-item.lck:hover .rk-svg,
+  .rk-item.lck:hover .rk-svg * {
+    animation-play-state: running;
   }
 }

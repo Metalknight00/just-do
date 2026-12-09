@@ -160,9 +160,15 @@
     }
   };
 
+  /* Langue lue une seule fois (choix definitif) */
+  var langCache = null;
   function getLang() {
-    var l = localStorage.getItem("justdo-lang");
-    return l === "en" ? "en" : "fr";
+    if (langCache === null) {
+      var l = localStorage.getItem("justdo-lang");
+      if (l === "fr" || l === "en") langCache = l;
+      return l === "en" ? "en" : "fr";
+    }
+    return langCache;
   }
 
   function safeParse(k, fallback) {
@@ -301,7 +307,10 @@
 
     var mult = Math.min(2, +(1 + streak * 0.05).toFixed(2));
 
-    localStorage.setItem(K_PTS, String(total));
+    /* N'ecrit sur le disque que si le total a change */
+    if (localStorage.getItem(K_PTS) !== String(total)) {
+      localStorage.setItem(K_PTS, String(total));
+    }
 
     var calcId = 0;
     for (var r = 0; r < RANKS.length; r++) {
@@ -720,17 +729,55 @@
       '</div>';
   }
 
+  /* Cles lues par computeStats : si aucune ne change (et que le jour
+     ne change pas), le calcul et le rendu de la puce sont inutiles. */
+  var SIG_KEYS = [
+    "justdo-data", "justdo-state", "justdo-prod", "justdo-productivity",
+    "justdo-sleep", "justdo-gym", "justdo-workout",
+    K_POMO, K_POMO2, K_MAX, "justdo-lang"
+  ];
+  var lastSig = null;
+  var lastChipColor = "";
+  var lastChipHtml = "";
+
+  function readSig() {
+    var sig = [fmtDate(new Date())];
+    for (var i = 0; i < SIG_KEYS.length; i++) {
+      sig.push(localStorage.getItem(SIG_KEYS[i]));
+    }
+    return sig;
+  }
+
+  function sameSig(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
   function updateTopChip() {
+    if (document.hidden) return;
+    var sig = readSig();
+    if (sameSig(sig, lastSig)) return;
+    lastSig = sig;
     var st = computeStats();
     var l = getLang();
     var rName = l === "en" ? st.rank.en : st.rank.fr;
     var chip = document.getElementById("rk-chip");
     if (chip) {
-      chip.style.setProperty("--rc", st.rank.color);
-      chip.innerHTML =
+      if (lastChipColor !== st.rank.color) {
+        lastChipColor = st.rank.color;
+        chip.style.setProperty("--rc", st.rank.color);
+      }
+      var html =
         '<span class="rk-dot"></span>' +
         '<span class="rk-chip-n">' + rName + '</span>' +
         '<span class="rk-chip-p">' + st.points + ' pts</span>';
+      if (html !== lastChipHtml || !chip.firstChild) {
+        lastChipHtml = html;
+        chip.innerHTML = html;
+      }
     }
   }
 
@@ -858,11 +905,21 @@
           }
         }
       });
-      obs.observe(main, {
-        attributes: true,
-        subtree: true,
-        attributeFilter: ["class"]
-      });
+      /* On ne surveille que la classe des sections (enfants directs de
+         main), pas tout le sous-arbre : les coches, onglets et cartes du
+         planning ne declenchent plus l'observateur. */
+      var watchSec = function (el) {
+        if (el && el.tagName === "SECTION" && !el._rkObs) {
+          el._rkObs = true;
+          obs.observe(el, { attributes: true, attributeFilter: ["class"] });
+        }
+      };
+      Array.prototype.forEach.call(main.children, watchSec);
+      new MutationObserver(function (muts) {
+        for (var m = 0; m < muts.length; m++) {
+          Array.prototype.forEach.call(muts[m].addedNodes, watchSec);
+        }
+      }).observe(main, { childList: true });
     }
 
     var oldBtn = document.getElementById("nav-ranks");
@@ -896,6 +953,9 @@
     }
 
     window.addEventListener("storage", updateTopChip);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) updateTopChip();
+    });
     // Rafraichissement de secours, seulement quand l'appli est visible
     setInterval(function () {
       if (!document.hidden) updateTopChip();

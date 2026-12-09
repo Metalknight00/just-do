@@ -154,9 +154,15 @@
     }
   };
 
+  /* Langue lue une seule fois (changer de langue recharge la page) */
+  var langCache = null;
   function lg() {
-    var l = localStorage.getItem('justdo-lang');
-    return l === 'en' ? 'en' : 'fr';
+    if (langCache === null) {
+      var l = localStorage.getItem('justdo-lang');
+      if (l === 'fr' || l === 'en') langCache = l;
+      return l === 'en' ? 'en' : 'fr';
+    }
+    return langCache;
   }
   function t(k) { return TX[lg()][k] || TX.fr[k] || k; }
 
@@ -966,10 +972,12 @@
           data: collectSnapshot()
         }, null, 2)], { type: 'application/json' });
         var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
+        var url = URL.createObjectURL(blob);
+        a.href = url;
         a.download = 'justdo-backup-' +
           new Date().toISOString().slice(0, 10) + '.json';
         a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       };
     }
 

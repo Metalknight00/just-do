@@ -24,8 +24,7 @@
   animation: mSlideDown 0.45s var(--ease) backwards;
 }
 
-.m-tabs button,
-.meth-wrap .seg-b {
+.m-tabs button {
   padding: 8px 18px;
   border-radius: 999px;
   font-size: 13.5px;
@@ -35,14 +34,12 @@
     transform 0.2s var(--ease), box-shadow 0.25s var(--ease);
 }
 
-.m-tabs button:hover,
-.meth-wrap .seg-b:hover {
+.m-tabs button:hover {
   color: var(--txt);
 }
 
 .m-tabs button.on,
-.m-tabs button.active,
-.meth-wrap .seg-b.on {
+.m-tabs button.active {
   color: #fff;
   background: linear-gradient(135deg,
     rgba(154, 164, 255, 0.28),
@@ -65,54 +62,6 @@
   display: none;
 }
 
-.m-chip {
-  position: relative;
-  overflow: hidden;
-  padding: 9px 18px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--mut);
-  background: linear-gradient(180deg,
-    rgba(255, 255, 255, 0.04),
-    rgba(255, 255, 255, 0.01)), var(--panel);
-  border: 1px solid var(--line2);
-  white-space: nowrap;
-  flex-shrink: 0;
-  animation: mChipPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-  transition: color 0.25s, border-color 0.25s, background 0.25s,
-    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.25s;
-}
-
-.m-chip:nth-child(1) { animation-delay: 0.03s; }
-.m-chip:nth-child(2) { animation-delay: 0.07s; }
-.m-chip:nth-child(3) { animation-delay: 0.11s; }
-.m-chip:nth-child(4) { animation-delay: 0.15s; }
-.m-chip:nth-child(5) { animation-delay: 0.19s; }
-.m-chip:nth-child(6) { animation-delay: 0.23s; }
-.m-chip:nth-child(7) { animation-delay: 0.27s; }
-
-.m-chip:hover {
-  color: var(--txt);
-  border-color: rgba(154, 164, 255, 0.45);
-  transform: translateY(-2.5px) scale(1.03);
-  box-shadow: 0 8px 20px -6px rgba(154, 164, 255, 0.28);
-}
-
-.m-chip:active {
-  transform: scale(0.95);
-}
-
-.m-chip.on {
-  color: #050508;
-  font-weight: 700;
-  border-color: #fff;
-  background: linear-gradient(135deg, #ffffff 0%, #cfd5ff 100%);
-  box-shadow: 0 6px 22px -4px rgba(154, 164, 255, 0.55),
-    inset 0 1px 0 #fff;
-  transform: translateY(-1px);
-}
 
 /* --- Corps & Animations de cascade --- */
 .m-body {
@@ -126,10 +75,6 @@
   to { opacity: 1; transform: none; }
 }
 
-@keyframes mChipPop {
-  from { opacity: 0; transform: translateY(10px) scale(0.88); }
-  to { opacity: 1; transform: none; }
-}
 
 @keyframes mCardIn {
   from {
@@ -172,7 +117,7 @@
   width: 4px;
   border-radius: 999px;
   background: linear-gradient(180deg, #fff, var(--acc));
-  box-shadow: 0 0 14px var(--acc);
+  box-shadow: 0 0 16px var(--acc);
   animation: mPulseBar 2.8s ease-in-out infinite;
 }
 
@@ -197,29 +142,12 @@
   100% { transform: translateX(320%) skewX(-20deg); }
 }
 
+/* Lueur fixe (box-shadow du ::before) : seule l'opacite pulse */
 @keyframes mPulseBar {
-  0%, 100% { opacity: 0.75; box-shadow: 0 0 10px var(--acc); }
-  50% { opacity: 1; box-shadow: 0 0 20px var(--acc); }
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
 }
 
-.m-prin-k {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--acc);
-  margin-bottom: 6px;
-}
-
-.m-prin-p {
-  font-size: 14.5px;
-  line-height: 1.62;
-  color: var(--txt);
-  font-weight: 500;
-}
 
 /* --- Titre de section --- */
 .m-lab {
@@ -251,8 +179,8 @@
   border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.75);
-  animation: mCardIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+  animation: mCardIn 0.52s var(--out) backwards;
+  transition: transform 0.3s var(--spring),
     border-color 0.3s var(--ease),
     box-shadow 0.3s var(--ease),
     background 0.3s var(--ease);
@@ -298,7 +226,7 @@
   box-shadow: 0 0 12px var(--acc);
   transform: scaleY(0);
   opacity: 0;
-  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+  transition: transform 0.35s var(--spring),
     opacity 0.25s;
 }
 
@@ -321,83 +249,6 @@
   background: rgba(255, 255, 255, 0.02);
 }
 
-.mi-num {
-  width: 38px;
-  height: 38px;
-  border-radius: 13px;
-  background: var(--panel2);
-  border: 1px solid var(--line2);
-  display: grid;
-  place-items: center;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: var(--mut);
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-  transition: color 0.25s, border-color 0.25s, background 0.25s,
-    box-shadow 0.25s,
-    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.mi:hover .mi-num {
-  color: var(--txt);
-  border-color: rgba(154, 164, 255, 0.4);
-  transform: scale(1.06) rotate(-3deg);
-}
-
-.mi.open .mi-num {
-  color: #050508;
-  border-color: #fff;
-  background: linear-gradient(135deg, #fff, var(--acc));
-  box-shadow: 0 0 20px rgba(154, 164, 255, 0.55);
-  transform: scale(1.1) rotate(0deg);
-}
-
-.mi-txt {
-  flex: 1;
-  min-width: 0;
-}
-
-.mi-t {
-  font-size: 15.5px;
-  font-weight: 700;
-  color: var(--txt);
-  letter-spacing: -0.01em;
-  transition: color 0.2s;
-}
-
-.mi.open .mi-t {
-  color: #fff;
-}
-
-.mi-tag {
-  font-size: 12.5px;
-  color: var(--mut);
-  margin-top: 2px;
-}
-
-.mi-chev {
-  width: 18px;
-  height: 18px;
-  color: var(--mut);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
-  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
-    color 0.25s;
-}
-
-.mi:hover .mi-chev {
-  color: var(--txt);
-}
-
-.mi.open .mi-chev {
-  transform: rotate(180deg) scale(1.15);
-  color: var(--acc);
-}
 
 .mi-body {
   display: grid;
@@ -483,8 +334,8 @@
   text-decoration: none;
   color: var(--txt);
   box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.75);
-  animation: mCardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+  animation: mCardIn 0.5s var(--out) backwards;
+  transition: transform 0.28s var(--spring),
     border-color 0.25s var(--ease),
     background 0.25s var(--ease),
     box-shadow 0.28s var(--ease);
@@ -560,7 +411,7 @@
   color: var(--mut);
   transition: color 0.25s, border-color 0.25s, background 0.25s,
     box-shadow 0.25s,
-    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.3s var(--spring);
 }
 
 .rl-a svg {
@@ -571,7 +422,7 @@
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.3s var(--spring);
 }
 
 .rl:hover .rl-a {
@@ -593,8 +444,7 @@
     width: 100%;
     display: flex;
   }
-  .m-tabs button,
-  .meth-wrap .seg-b {
+  .m-tabs button {
     flex: 1;
     text-align: center;
     padding: 9px 10px;
@@ -610,11 +460,7 @@
     padding: 14px 14px 14px 16px;
     gap: 11px;
   }
-  .mi-num {
-    width: 34px;
-    height: 34px;
-    border-radius: 11px;
-  }
+
   .mi-in p,
   .mi-in ul {
     padding: 0 16px 16px 16px;
@@ -622,4 +468,12 @@
   .mi-in ul {
     padding-left: 32px;
   }
+}
+
+
+/* Mode Performance : animations d'entree et boucles coupees */
+html.perf-mode .meth-wrap *,
+html.perf-mode .meth-wrap *::before,
+html.perf-mode .meth-wrap *::after {
+  animation: none !important;
 }

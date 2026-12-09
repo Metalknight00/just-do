@@ -70,7 +70,7 @@
       stDay: 'Jour',
       stTime: 'Temps',
       stEmpty: 'Termine un Pomodoro pour voir tes statistiques ici.',
-      done: 'Fermer'
+      done: 'Fermer', chk: 'Cocher', close: 'Fermer'
     },
     en: {
       focus: 'Focus', short: 'Short break', long: 'Long break',
@@ -124,7 +124,7 @@
       stDay: 'Day',
       stTime: 'Time',
       stEmpty: 'Finish a Pomodoro to see your stats here.',
-      done: 'Close'
+      done: 'Close', chk: 'Check', close: 'Close'
     }
   };
 
@@ -608,21 +608,43 @@
     render();
   }
 
+  /* Elements du minuteur gardes en memoire (refaits apres render) */
+  var ui = null;
+  function getUI() {
+    if (ui && ui.pt && ui.pt.isConnected) return ui;
+    ui = {
+      pt: $('#pt'),
+      pr: $('#pr'),
+      pb: $('#pb'),
+      pc: $('#pomo-view .pomo-card'),
+      glow: $$('#pomo-view .pomo-ring-glow'),
+      root: $('#pomo-view'),
+      sec: -1,
+      run: null
+    };
+    return ui;
+  }
+
   function paintTime() {
+    var u = getUI();
+    if (u.root && u.root.classList.contains('hidden')) return;
     var s = Math.max(0, st.rem);
+    var shown = Math.ceil(s);
+    var run = !!st.run;
+    /* On ne repeint que quand la seconde affichee change */
+    if (shown === u.sec && run === u.run) return;
+    u.sec = shown;
+    u.run = run;
     var tot = Math.max(1, durSec(st.mode));
     var ratio = Math.max(0, Math.min(1, s / tot));
-    var el = $('#pt');
-    if (el) el.textContent = fmt(s);
-    var pr = $('#pr');
-    if (pr) {
-      var C = 666.02;
-      pr.style.strokeDashoffset = (C * (1 - ratio)).toFixed(2);
+    if (u.pt) u.pt.textContent = fmt(s);
+    var off = (666.02 * (1 - ratio)).toFixed(2);
+    if (u.pr) u.pr.style.strokeDashoffset = off;
+    for (var g = 0; g < u.glow.length; g++) {
+      u.glow[g].style.strokeDashoffset = off;
     }
-    var pb = $('#pb');
-    if (pb) pb.style.width = ((1 - ratio) * 100).toFixed(1) + '%';
-    var pc = $('#pomo-view .pomo-card');
-    if (pc) pc.classList.toggle('running', !!st.run);
+    if (u.pb) u.pb.style.transform = 'scaleX(' + (1 - ratio).toFixed(4) + ')';
+    if (u.pc) u.pc.classList.toggle('running', run);
   }
 
   /* ===== Statistiques (temps de concentration) ===== */
@@ -795,6 +817,13 @@
     if (tbl) tbl.addEventListener('toggle', function () { tblOpen = tbl.open; });
   }
 
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    syncClock();
+    if (ui) ui.sec = -1;
+    paintTime();
+  });
+
   function editorHTML(tk) {
     var isNew = !tk;
     var title = isNew ? '' : tk.txt;
@@ -847,7 +876,8 @@
       var act = curTk && tk.id === curTk.id;
       return '<div class="task' + (tk.checked ? ' done' : '') +
         (act ? ' active' : '') + '" data-id="' + tk.id + '">' +
-        '<button class="chk" data-act="chk" aria-label="Check"></button>' +
+        '<button class="chk" data-act="chk" aria-label="' + tr('chk') +
+          '"></button>' +
         '<div class="t-body" data-act="sel">' +
           '<div class="t-title">' + escHTML(tk.txt) + '</div>' +
           (tk.note
@@ -897,13 +927,17 @@
           '<div class="pomo-dial">' +
             '<svg class="pomo-ring" viewBox="0 0 240 240" aria-hidden="true">' +
               '<circle class="pomo-ring-bg" cx="120" cy="120" r="106"/>' +
+              '<circle class="pomo-ring-glow g1" cx="120" cy="120" ' +
+                'r="106" stroke-dasharray="666.02" stroke-dashoffset="0"/>' +
+              '<circle class="pomo-ring-glow g2" cx="120" cy="120" ' +
+                'r="106" stroke-dasharray="666.02" stroke-dashoffset="0"/>' +
               '<circle class="pomo-ring-fg" id="pr" cx="120" cy="120" ' +
                 'r="106" stroke-dasharray="666.02" stroke-dashoffset="0"/>' +
             '</svg>' +
             '<div class="pomo-time" id="pt">' + fmt(st.rem) + '</div>' +
           '</div>' +
 
-          '<div class="pomo-bar"><i id="pb" style="width:0%"></i></div>' +
+          '<div class="pomo-bar"><i id="pb" style="transform:scaleX(0)"></i></div>' +
 
           '<div class="pomo-ctl">' +
             '<button class="ghost" id="p-reset">' + tr('reset') + '</button>' +
@@ -922,7 +956,13 @@
           '<span>' + tr('tasks') + '</span>' +
           '<div class="menu-wrap">' +
             '<button class="ghost sm" id="p-menu-btn">' +
-              tr('actions') + ' &#9662;</button>' +
+              tr('actions') +
+              '<svg viewBox="0 0 24 24" width="12" height="12" ' +
+                'aria-hidden="true" style="margin-left:4px;' +
+                'vertical-align:-1px"><path d="M6 9l6 6 6-6" ' +
+                'fill="none" stroke="currentColor" stroke-width="2.4" ' +
+                'stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+              '</button>' +
             '<div class="menu' + (menuOpen ? '' : ' hidden') + '" id="p-menu">' +
               '<button id="p-clr-done">' + tr('clearDone') + '</button>' +
               '<button id="p-unchk-all">' + tr('unchkAll') + '</button>' +
@@ -956,7 +996,7 @@
           '<div class="dlg-head">' +
             '<h3>' + tr('cfgTitle') + '</h3>' +
             '<button class="ghost sq" id="p-dlg-x" ' +
-              'aria-label="Close">&times;</button>' +
+              'aria-label="' + tr('close') + '">&times;</button>' +
           '</div>' +
 
           '<div class="set-sec">' + tr('timers') + '</div>' +
@@ -1021,6 +1061,7 @@
         '</div>' +
       '</dialog>';
 
+    ui = null;
     paintTime();
     paintTitle();
     bind(root);
