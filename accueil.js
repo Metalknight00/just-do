@@ -10,7 +10,7 @@
     sleep: '#7891ff', gym: '#ff6b6b', prod: '#2dd47b',
     pomo: '#9aa4ff', meth: '#4cc3e8', plan: '#d4af5a',
     rank: '#ffd479', settings: '#9aa4b2', discord: '#7c8cff',
-    add: '#9aa4ff'
+    add: '#9aa4ff', bilan: '#e5383b', board: '#f0b438'
   };
 
   const TXT = {
@@ -34,7 +34,18 @@
       rankLab: 'Rangs',
       settings: 'Performance et installation',
       discord: 'Rejoins la communauté',
-      discordLab: 'Discord'
+      discordLab: 'Discord',
+      nowLab: 'En ce moment', nextLab: 'Ensuite', startLab: 'Ta journée commence',
+      freeLab: 'Temps libre', endLab: 'Journée terminée',
+      endSub: 'Demain se prépare ce soir.',
+      until: "jusqu'à ", left: 'encore ', inLab: 'dans ', at: ' à ',
+      focus: 'Lancer le focus', openPlan: 'Voir ma journée',
+      done: 'validés',
+      today: 'À noter', logged: 'noté', log: 'Noter',
+      bilan: 'Bilan', bilanSub: 'Ta semaine en un coup d\'œil',
+      board: 'Qui est le plus discipliné ?',
+      bilanReady: 'Ton bilan de la semaine est prêt',
+      bilanGo: 'Le voir'
     },
     en: {
       s1: 'Tracking', s2: 'Work', s3: 'More',
@@ -56,13 +67,26 @@
       rankLab: 'Ranks',
       settings: 'Performance and install',
       discord: 'Join the community',
-      discordLab: 'Discord'
+      discordLab: 'Discord',
+      nowLab: 'Right now', nextLab: 'Next', startLab: 'Your day starts',
+      freeLab: 'Free time', endLab: 'Day done',
+      endSub: 'Tomorrow starts tonight.',
+      until: 'until ', left: '', inLab: 'in ', at: ' at ',
+      focus: 'Start focus', openPlan: 'See my day',
+      done: 'done',
+      today: 'To log', logged: 'logged', log: 'Log',
+      bilan: 'Recap', bilanSub: 'Your week at a glance',
+      board: 'Who is the most disciplined?',
+      bilanReady: 'Your weekly recap is ready',
+      bilanGo: 'See it'
     }
   };
 
   const ICO_PLUS = '<path d="M12 5v14M5 12h14"/>';
   const ICO_EXT = '<path d="M7 17L17 7M8 7h9v9"/>';
   const ICO_ARR = '<path d="M5 12h14M13 6l6 6-6 6"/>';
+  const ICO_PLAY = '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>';
+  const ICO_BILAN = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
   const ESC = {
     '&': '&amp;', '<': '&lt;', '>': '&gt;',
     '"': '&quot;', "'": '&#39;'
@@ -137,6 +161,123 @@
     return L.planEnd + p;
   }
 
+  /* ---------- Carte "En ce moment" (lue dans le Planifier) ---------- */
+  const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' +
+    String(m % 60).padStart(2, '0');
+  const dur = m => {
+    const h = Math.floor(m / 60);
+    const r = m % 60;
+    return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min';
+  };
+  function nowData() {
+    try {
+      return window.JustDoPlan && window.JustDoPlan.now
+        ? window.JustDoPlan.now() : null;
+    } catch (e) { return null; }
+  }
+  function nowHTML(L, n) {
+    const s = n.slot;
+    let lab = L.nowLab;
+    let title = '';
+    let sub = '';
+    let p = 0;
+    const c = s ? s.color : COL.plan;
+    if (n.kind === 'slot') {
+      title = s.title;
+      sub = L.left + dur(s.endMin - n.nowMin) + ' · ' + L.until + s.end;
+      p = (n.nowMin - s.startMin) / Math.max(1, s.endMin - s.startMin);
+    } else if (n.kind === 'free') {
+      title = L.freeLab;
+      sub = L.nextLab + ' : ' + s.title + L.at + s.start + ' · ' + L.inLab +
+        dur(s.startMin - n.nowMin);
+    } else if (n.kind === 'before') {
+      lab = L.startLab;
+      title = s ? s.title : '';
+      sub = s ? s.start : '';
+    } else {
+      lab = L.endLab;
+      title = L.endSub;
+    }
+    const pr = n.progress && n.progress.total
+      ? '<span class="hm-now-pr">' + n.progress.done + '/' + n.progress.total + ' ' +
+        esc(L.done) + '</span>' : '';
+    const focus = s && s.focus && n.kind !== 'after'
+      ? '<button type="button" class="hm-now-go" data-focus="' + esc(s.focus) +
+        '" data-c="' + esc(c) + '" data-m="' + (s.mins || 0) + '">' + svg(ICO_PLAY) +
+        '<span>' + esc(L.focus) + '</span></button>'
+      : '<button type="button" class="hm-now-go ghosty" data-home="plan">' +
+        '<span>' + esc(L.openPlan) + '</span>' + svg(ICO_ARR) + '</button>';
+    const after = n.after
+      ? '<div class="hm-now-after">' + esc(L.nextLab) + ' · <b>' + esc(n.after.title) +
+        '</b> ' + esc(L.at.trim()) + ' ' + n.after.start + '</div>' : '';
+    return '<div class="hm-now k-' + n.kind + '" style="--c:' + okColor(c) + '">' +
+      '<button type="button" class="hm-now-hit" data-home="plan" aria-label="' +
+      esc(L.openPlan) + '"></button>' +
+      '<div class="hm-now-top"><span class="hm-now-lab"><i class="hm-live"></i>' +
+      esc(lab) + '</span>' + pr + '</div>' +
+      '<div class="hm-now-t">' + esc(title) + '</div>' +
+      (sub ? '<div class="hm-now-sub">' + esc(sub) + '</div>' : '') +
+      (n.kind === 'slot' ? '<div class="hm-now-bar"><i style="transform:scaleX(' +
+        Math.min(1, Math.max(0, p)).toFixed(3) + ')"></i></div>' : '') +
+      '<div class="hm-now-row">' + focus + after + '</div></div>';
+  }
+
+  /* ---------- Aujourd'hui : saisie rapide ---------- */
+  function logHTML(L) {
+    const ks = ['sleep', 'gym', 'prod'];
+    if (app.custom()) ks.push('custom');
+    /* ce qui est deja note aujourd'hui disparait ; tout note = rien */
+    const todo = ks.filter(k => !(app.today && app.today(k)));
+    if (!todo.length) return '';
+    const n = ks.length - todo.length;
+    const chips = todo.map((k, i) => {
+      const c = k === 'custom' ? app.custom().color : COL[k];
+      return '<button type="button" class="hm-log-c" data-log="' + k +
+        '" style="--tc:' + okColor(c) + ';--i:' + i + '">' +
+        '<span class="hm-log-i">' + svg(app.icon(k)) + '</span>' +
+        '<span class="hm-log-tx"><small>' + esc(k === 'custom' ? app.custom().name
+          : app.label(k)) + '</small><b>+ ' + esc(L.log) + '</b></span></button>';
+    }).join('');
+    return '<div class="hm-log"><div class="home-sec-t">' + esc(L.today) +
+      '<span class="hm-log-n">' + n + '/' + ks.length + ' ' + esc(L.logged) +
+      '</span></div><div class="hm-log-g" data-n="' + todo.length + '">' + chips + '</div></div>';
+  }
+
+  function bilanBanner(L) {
+    const w = window.JustDoBilan && window.JustDoBilan.pending();
+    if (!w) return '';
+    return '<button type="button" class="hm-bilan" data-home="bilan">' +
+      '<span class="hm-bilan-i">' + svg(ICO_BILAN) + '</span><span class="hm-bilan-t">' +
+      esc(L.bilanReady) + '</span><span class="hm-bilan-go">' + esc(L.bilanGo) +
+      svg(ICO_ARR) + '</span></button>';
+  }
+
+  /* Parties vivantes (heure, saisies) : repeintes seules, sans rejouer
+     l'entree de la page */
+  let lastNow = '';
+  let lastLog = '';
+  function paintLive(force) {
+    const lang = app.lang() === 'en' ? 'en' : 'fr';
+    const L = TXT[lang];
+    const nb = sec.querySelector('#hm-now-slot');
+    if (nb) {
+      const n = nowData();
+      const h = n ? nowHTML(L, n) : '';
+      if (force || h !== lastNow) {
+        lastNow = h;
+        nb.innerHTML = h;
+      }
+    }
+    const lb = sec.querySelector('#hm-log-slot');
+    if (lb) {
+      const h = logHTML(L) + bilanBanner(L);
+      if (force || h !== lastLog) {
+        lastLog = h;
+        lb.innerHTML = h;
+      }
+    }
+  }
+
   /* Cle du dernier rendu : si rien n'a change (salutation, date,
      tableau perso, rangs), l'ecran deja construit est garde tel quel */
   let lastKey = '';
@@ -146,10 +287,11 @@
     const L = TXT[lang];
     const c = app.custom();
     const hasRank = !!document.getElementById('rk-chip');
-    const pSub = planSub(L);
+    const hasNow = !!nowData();
+    const pSub = hasNow ? '' : planSub(L);
     const key = [lang, greeting(lang), new Date().toDateString(),
-      JSON.stringify(c), hasRank, pSub].join('|');
-    if (key === lastKey && sec.firstChild) return;
+      JSON.stringify(c), hasRank, pSub, hasNow].join('|');
+    if (key === lastKey && sec.firstChild) { paintLive(false); return; }
     lastKey = key;
 
     const std = (k, group) => ({
@@ -176,6 +318,21 @@
     }
 
     const work = [std('pomo'), std('meth')];
+    if (hasNow) {
+      work.unshift({
+        go: 'plan', label: app.label('plan'), sub: planSub(L),
+        color: COL.plan, ico: app.icon('plan')
+      });
+    }
+
+    track.push({
+      go: 'bilan', label: L.bilan, sub: L.bilanSub,
+      color: COL.bilan, ico: ICO_BILAN
+    });
+    track.push({
+      go: 'board', label: app.label('board'), sub: L.board,
+      color: COL.board, ico: app.icon('board')
+    });
 
     const more = [];
     if (hasRank) {
@@ -191,7 +348,7 @@
     });
 
     let i = 0;
-    const featBlock = featHTML(feat, i++);
+    const featBlock = hasNow ? '' : featHTML(feat, i++);
     const block = (title, list) =>
       '<div class="home-sec">' +
       '<div class="home-sec-t">' + esc(title) + '</div>' +
@@ -209,13 +366,48 @@
       '<div class="home-hello">' + esc(greeting(lang)) + '</div>' +
       '<div class="home-date">' + esc(date) + '</div>' +
       '</div>' +
+      '<div id="hm-now-slot" class="hm-slot"></div>' +
       featBlock +
+      '<div id="hm-log-slot" class="hm-slot"></div>' +
       block(L.s1, track) +
       block(L.s2, work) +
       block(L.s3, more);
+    paintLive(true);
   }
 
-  function go(k) {
+  /* Transition de page : la tuile touchee s'agrandit jusqu'a devenir la
+     page (View Transitions). Sans support, ou en mode calme, on change
+     de page normalement. */
+  const calm = () => document.documentElement.classList.contains('perf-mode') ||
+    !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function morph(from, run) {
+    if (!from || calm() || typeof document.startViewTransition !== 'function') {
+      run();
+      return;
+    }
+    const root = document.documentElement;
+    from.style.viewTransitionName = 'jd-page';
+    root.classList.add('vt-prep');
+    let to = null;
+    const vt = document.startViewTransition(() => {
+      from.style.viewTransitionName = '';
+      root.classList.add('vt-run');
+      run();
+      to = main.querySelector(':scope > section:not(.hidden)');
+      if (to) to.style.viewTransitionName = 'jd-page';
+    });
+    vt.finished.finally(() => {
+      root.classList.remove('vt-run', 'vt-prep');
+      if (to) to.style.viewTransitionName = '';
+      from.style.viewTransitionName = '';
+    });
+  }
+
+  function go(k, from) {
+    if (k === 'bilan') {
+      if (window.JustDoBilan) window.JustDoBilan.open();
+      return;
+    }
     if (k === 'discord') {
       window.open(app.discordUrl(), '_blank', 'noopener');
       return;
@@ -226,12 +418,62 @@
       if (chip) chip.click();
       return;
     }
-    if (window.setView) window.setView(k);
+    if (window.setView) morph(from, () => window.setView(k));
   }
 
   sec.addEventListener('click', e => {
+    const f = e.target.closest('[data-focus]');
+    if (f) {
+      if (typeof window.pomoFocus === 'function') {
+        const m = +f.dataset.m || 0;
+        morph(f.closest('.hm-now'), () => window.pomoFocus({
+          title: f.dataset.focus, color: f.dataset.c,
+          est: m ? Math.max(1, Math.round(m / 30)) : 1
+        }));
+      }
+      return;
+    }
+    const lg = e.target.closest('[data-log]');
+    if (lg) {
+      logging = lg.dataset.log;
+      if (app.quickLog) app.quickLog(logging);
+      return;
+    }
     const b = e.target.closest('[data-home]');
-    if (b) go(b.dataset.home);
+    if (b) {
+      const tile = b.classList.contains('hm-now-hit') ? b.closest('.hm-now') : b;
+      go(b.dataset.home, tile);
+    }
+  });
+
+  /* apres une saisie rapide : les pastilles du jour se mettent a jour */
+  let logging = '';
+  const dlg = document.getElementById('entry-dlg');
+  if (dlg) {
+    dlg.addEventListener('close', () => {
+      const k = logging;
+      logging = '';
+      if (sec.classList.contains('hidden')) return;
+      const chip = k && sec.querySelector('.hm-log-c[data-log="' + k + '"]');
+      const done = k && app.today && app.today(k);
+      /* la pastille notee s'efface avant de disparaitre */
+      if (chip && done && !calm() && typeof chip.animate === 'function') {
+        chip.animate([
+          { opacity: 1, transform: 'none' },
+          { opacity: 0, transform: 'scale(.86)' }
+        ], { duration: 220, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' })
+          .finished.then(() => paintLive(false), () => paintLive(false));
+        return;
+      }
+      paintLive(false);
+    });
+  }
+  /* l'heure avance : la carte "En ce moment" suit */
+  setInterval(() => {
+    if (!document.hidden && !sec.classList.contains('hidden')) paintLive(false);
+  }, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !sec.classList.contains('hidden')) render();
   });
 
   window.EXTRA_VIEWS = window.EXTRA_VIEWS || {};

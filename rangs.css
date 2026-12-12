@@ -528,14 +528,12 @@
 }
 
 #rk-warn-dlg {
-  border: none;
-  background: transparent;
-  padding: 0;
-  color: var(--txt);
   max-width: 400px;
   width: calc(100% - 28px);
   margin: auto;
+  border-color: rgba(229, 56, 59, .35);
 }
+#rk-warn-dlg h3 { font-size: 22px; }
 
 #rk-warn-dlg::backdrop {
   background: rgba(0, 0, 0, 0.8);
@@ -543,8 +541,9 @@
 }
 
 .rk-warn-p {
-  font-size: 0.85rem;
-  line-height: 1.6;
+  margin: 10px 0 20px;
+  font-size: 1rem;
+  line-height: 1.55;
   color: #c5c5d2;
 }
 

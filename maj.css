@@ -270,3 +270,71 @@ html.perf-mode .maj-dot {
     backdrop-filter: none;
   }
 }
+
+/* ---------- Annonce des classements (v1.3.0) ---------- */
+.mjb {
+  position: relative;
+  flex-shrink: 0;
+  margin: -14px -10px 10px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 212, 121, .18);
+  background: linear-gradient(180deg, #0c0a06, #07070c);
+}
+.mjb svg { display: block; width: 100%; height: auto; }
+.mjb-gr { stroke-width: 2.4; stroke-linecap: round; opacity: .55; }
+.mjb-gr2 {
+  stroke-width: 2;
+  stroke-dasharray: 3 14;
+  stroke-linecap: round;
+  opacity: .35;
+  animation: mjbGround .7s linear infinite;
+}
+@keyframes mjbGround { to { stroke-dashoffset: 17; } }
+
+/* course : chacun prend la tete a son tour (periode 6 s) */
+.mjb-run { animation: 6s ease-in-out infinite; }
+.mjb-run.gold { animation-name: mjbGold; }
+.mjb-run.red { animation-name: mjbRed; }
+@keyframes mjbGold {
+  0%, 8% { transform: translateX(-46px); }
+  42%, 58% { transform: translateX(46px); }
+  92%, 100% { transform: translateX(-46px); }
+}
+@keyframes mjbRed {
+  0%, 8% { transform: translateX(46px); }
+  42%, 58% { transform: translateX(-46px); }
+  92%, 100% { transform: translateX(46px); }
+}
+/* le "1" au-dessus de celui qui mene */
+.mjb-one text { font: 800 13px system-ui, sans-serif; }
+.mjb-one { animation: 6s ease-in-out infinite; opacity: 0; }
+.gold .mjb-one { animation-name: mjbOneGold; }
+.red .mjb-one { animation-name: mjbOneRed; }
+@keyframes mjbOneGold {
+  0%, 24% { opacity: 0; } 26%, 74% { opacity: 1; } 76%, 100% { opacity: 0; }
+}
+@keyframes mjbOneRed {
+  0%, 24% { opacity: 1; } 26%, 74% { opacity: 0; } 76%, 100% { opacity: 1; }
+}
+.mjb-push { animation: s7Push 1.1s ease-in-out infinite; }
+.red .mjb-push { animation-delay: -.5s; }
+.mjb-rock {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mjbRoll 1.6s linear infinite;
+}
+@keyframes mjbRoll { to { transform: rotate(360deg); } }
+.mjb-leg { animation: mjbStep .55s ease-in-out infinite alternate; }
+.mjb-leg.b { animation-direction: alternate-reverse; }
+@keyframes mjbStep { to { opacity: .45; } }
+@keyframes s7Push {
+  0%, 100% { transform: translate(0, 0); }
+  65% { transform: translate(4px, -2.5px); }
+}
+.maj-card.has-hero { padding-top: 24px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mjb * { animation: none !important; }
+  .gold .mjb-one { opacity: 1; }
+}

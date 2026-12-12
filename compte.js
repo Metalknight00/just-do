@@ -257,15 +257,26 @@
     var lPomo = localSnap['justdo-pomo-stats'] || {};
     var cPomo = cloudSnap['justdo-pomo-stats'] || {};
     if (lPomo.totalMinutes || cPomo.totalMinutes) {
-      var byDay = Object.assign({}, cPomo.byDay || {});
-      Object.keys(lPomo.byDay || {}).forEach(function (d) {
-        byDay[d] = Math.max(byDay[d] || 0, lPomo.byDay[d] || 0);
+      var maxMap = function (a, b) {
+        var out = Object.assign({}, b || {});
+        Object.keys(a || {}).forEach(function (d) {
+          out[d] = Math.max(out[d] || 0, a[d] || 0);
+        });
+        return out;
+      };
+      var bySubj = {};
+      var lS = lPomo.bySubj || {};
+      var cS = cPomo.bySubj || {};
+      Object.keys(lS).concat(Object.keys(cS)).forEach(function (d) {
+        bySubj[d] = maxMap(lS[d], cS[d]);
       });
       writeJSON('justdo-pomo-stats', {
         totalMinutes: Math.max(lPomo.totalMinutes || 0,
           cPomo.totalMinutes || 0),
         sessions: Math.max(lPomo.sessions || 0, cPomo.sessions || 0),
-        byDay: byDay
+        byDay: maxMap(lPomo.byDay, cPomo.byDay),
+        history: maxMap(lPomo.history, cPomo.history),
+        bySubj: bySubj
       });
     }
 
@@ -873,6 +884,23 @@
     return !!(session && session.is_premium);
   };
   window.justdoOpenAccount = openDialog;
+
+  /* Pour le classement (classement.js) : qui est connecte, et des
+     requetes signees avec sa session */
+  window.JustDoAuth = {
+    url: SB_URL,
+    key: SB_KEY,
+    user: function () {
+      if (!session || !session.access_token || !session.user) return null;
+      return { id: session.user.id, pseudo: session.pseudo || '' };
+    },
+    fetch: function (url, opts) {
+      return authFetch(url, opts || {}).catch(function (e) {
+        if (e && e.code === 'expired') dropSession();
+        throw e;
+      });
+    }
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

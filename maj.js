@@ -13,6 +13,40 @@
 
   var NOTES = [
     {
+      v: '1.3.0',
+      hero: 'board',
+      fr: {
+        title: 'Les classements arrivent',
+        items: [
+          'Classement : montre ton rang au monde entier avec le pseudo ' +
+          'de ton compte. Rang, série et points, classés pour tous. ' +
+          'Reposte pour mettre ta ligne à jour. Menu ou accueil > Classement.',
+          'Tricher, c\'est te mentir à toi-même. Et de toute façon, on ' +
+          'saura 😉',
+          'Bilan de la semaine : chaque dimanche soir, revis ta semaine ' +
+          'en quelques écrans (travail, sommeil, sport, plan) et ' +
+          'partage-la en image.',
+          'Planifier la discipline s\'affiche dès l\'ouverture : l\'accueil ' +
+          'te montre ce que tu dois faire maintenant, lance un focus en ' +
+          'un geste et te laisse noter ta journée directement.'
+        ]
+      },
+      en: {
+        title: 'Leaderboards are here',
+        items: [
+          'Leaderboard: show your rank to everyone with your account ' +
+          'username. Rank, streak and points, ranked for all. Post again ' +
+          'to update your row. Menu or home > Leaderboard.',
+          'Cheating is lying to yourself. And anyway, we\'ll know 😉',
+          'Weekly recap: every Sunday evening, relive your week in a few ' +
+          'screens (work, sleep, sport, plan) and share it as an image.',
+          'Your plan shows up as soon as you open the app: the home ' +
+          'screen shows what to do right now, starts a focus in one tap ' +
+          'and lets you log your day directly.'
+        ]
+      }
+    },
+    {
       v: '1.2.2',
       fr: {
         title: 'Ce que tu dois faire, maintenant',
@@ -164,6 +198,50 @@
       '</div>';
   }
 
+  /* Annonce des classements : deux Sisyphe (rang Obsession), l'un dore,
+     l'autre rouge, poussent leur rocher cote a cote et se depassent
+     tour a tour. Le sol defile, le "1" suit celui qui mene. */
+  function sisyphe(c) {
+    return '<g class="mjb-push">' +
+      '<g transform="translate(4.6 8.9)"><g class="mjb-rock">' +
+      '<circle cx="86" cy="46" r="21" fill="#0b0905" ' +
+      'stroke="' + c + '" stroke-width="2.8"/>' +
+      '<path d="M74 36 L86 46 L98 38 M86 46 L82 60" stroke="' + c +
+      '" stroke-width="1.8" fill="none"/></g></g>' +
+      '<g stroke="' + c + '" stroke-width="3.4" stroke-linecap="round" ' +
+      'stroke-linejoin="round" fill="none">' +
+      '<circle cx="52" cy="66" r="7.5" fill="#07070c"/>' +
+      '<line x1="52" y1="74" x2="40" y2="94"/>' +
+      '<path d="M48 78 L66 64 L72 56"/><path d="M46 82 L68 72 L76 62"/>' +
+      '<path class="mjb-leg a" d="M40 94 L56 90 L58 100"/>' +
+      '<path class="mjb-leg b" d="M40 94 L26 112"/></g></g>';
+  }
+  function lane(c, cls, y) {
+    return '<g transform="translate(0 ' + y + ')">' +
+      '<line class="mjb-gr" x1="-40" y1="0" x2="420" y2="0" stroke="' + c +
+      '"/><line class="mjb-gr2" x1="-40" y1="6" x2="420" y2="6" stroke="' + c +
+      '"/>' +
+      '<g class="mjb-run ' + cls + '">' +
+      '<g transform="translate(150 0) scale(.62) rotate(27.4) translate(-26 -112)">' +
+      sisyphe(c) + '</g>' +
+      '<g class="mjb-one" transform="translate(202 -52)">' +
+      '<circle r="11" fill="' + c + '"/><text y="4.5" text-anchor="middle" ' +
+      'fill="#07070c">1</text></g>' +
+      '</g></g>';
+  }
+  function boardHero() {
+    return '<div class="mjb" aria-hidden="true">' +
+      '<svg viewBox="0 0 340 170">' +
+      '<defs><radialGradient id="mjb-g" cx="50%" cy="60%" r="60%">' +
+      '<stop offset="0%" stop-color="#ffd479" stop-opacity=".16"/>' +
+      '<stop offset="100%" stop-color="#ffd479" stop-opacity="0"/>' +
+      '</radialGradient></defs>' +
+      '<rect width="340" height="170" fill="url(#mjb-g)"/>' +
+      '<g transform="translate(-20 8) rotate(-12 170 85)">' +
+      lane('#ff5a5f', 'red', 72) + lane('#ffd479', 'gold', 132) +
+      '</g></svg></div>';
+  }
+
   function onKey(e) {
     if (e.key === 'Escape') close();
   }
@@ -195,14 +273,16 @@
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'maj-title');
-    overlay.innerHTML =
-      '<div class="maj-card">' +
+    var hero = list[0].hero === 'board' ? boardHero() :
       '<div class="maj-ico">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<circle cx="12" cy="12" r="9"/>' +
       '<path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/>' +
       '</svg>' +
-      '</div>' +
+      '</div>';
+    overlay.innerHTML =
+      '<div class="maj-card' + (list[0].hero ? ' has-hero' : '') + '">' +
+      hero +
       '<div class="maj-kicker">' + esc(tx.kicker) + '</div>' +
       '<h3 id="maj-title" class="maj-title">' + esc(tx.head) +
       ' · v' + esc(list[0].v) + '</h3>' +

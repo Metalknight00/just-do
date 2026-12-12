@@ -41,7 +41,8 @@
       autoC: 'Cocher la tâche quand ses pomodoros sont atteints',
       bot: 'Déplacer les tâches cochées en bas',
       snd: 'Signal sonore en fin de session',
-      done: 'Fermer', chk: 'Cocher', close: 'Fermer'
+      done: 'Fermer', chk: 'Cocher', close: 'Fermer',
+      fromPlan: 'Planifier'
     },
     en: {
       focus: 'Focus', short: 'Short break', long: 'Long break',
@@ -71,7 +72,8 @@
       autoC: 'Auto-complete task when target is reached',
       bot: 'Move completed tasks to bottom',
       snd: 'Play sound when timer ends',
-      done: 'Close', chk: 'Check', close: 'Close'
+      done: 'Close', chk: 'Check', close: 'Close',
+      fromPlan: 'Planner'
     }
   };
 
@@ -144,10 +146,21 @@
       run: !!r.run,
       endAt: Number.isFinite(r.endAt) ? r.endAt : null,
       doneCount: num(r.doneCount, 0, 0, 9999),
-      activeId: typeof r.activeId === 'string' ? r.activeId : null
+      activeId: typeof r.activeId === 'string' ? r.activeId : null,
+      link: fixLink(r.link)
     };
   }
   function saveSt() { store.set(KST, st); }
+
+  /* Lien avec un creneau du Planifier : sert a ranger les minutes
+     de focus par matiere (titre du creneau) */
+  function fixLink(l) {
+    if (!l || typeof l !== 'object' || typeof l.title !== 'string') return null;
+    return {
+      title: l.title.slice(0, 80),
+      color: /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : null
+    };
+  }
 
   function fmt(sec) {
     var s = Math.max(0, Math.ceil(sec));
@@ -271,10 +284,38 @@
     });
   }
 
+  /* Statistiques (justdo-pomo-stats) : avant, rien n'etait ecrit, donc
+     les sessions ne donnaient aucun point dans les Rangs.
+     byDay = minutes par jour, history = sessions par jour (lu par
+     rangs.js), bySubj = minutes par jour et par matiere */
+  var KSTAT = 'justdo-pomo-stats';
+  function dayKey(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' +
+      pad(d.getDate());
+  }
   function logPomo(sec) {
-    if (typeof window.rangsLogPomo === 'function') {
-      window.rangsLogPomo(Math.max(1, Math.round(sec / 60)));
+    var min = Math.max(1, Math.round(sec / 60));
+    var s = store.get(KSTAT, {}) || {};
+    if (typeof s !== 'object' || Array.isArray(s)) s = {};
+    var k = dayKey(new Date());
+    s.totalMinutes = (parseInt(s.totalMinutes, 10) || 0) + min;
+    s.sessions = (parseInt(s.sessions, 10) || 0) + 1;
+    ['byDay', 'history', 'bySubj'].forEach(function (f) {
+      if (!s[f] || typeof s[f] !== 'object') s[f] = {};
+    });
+    s.byDay[k] = (s.byDay[k] || 0) + min;
+    s.history[k] = (s.history[k] || 0) + 1;
+    var subj = st.link ? st.link.title : '';
+    if (!subj) {
+      var tk = activeTask();
+      subj = tk ? tk.txt.slice(0, 80) : '';
     }
+    if (subj) {
+      var day = s.bySubj[k] || (s.bySubj[k] = {});
+      day[subj] = (day[subj] || 0) + min;
+    }
+    store.set(KSTAT, s);
+    if (typeof window.rangsLogPomo === 'function') window.rangsLogPomo(min);
   }
 
   function complete(silent) {
@@ -477,6 +518,12 @@
           '<div class="pomo-cur">' +
             '<span class="pomo-n">#' + (st.doneCount + 1) + '</span>' +
             '<span>' + escHTML(curLabel) + '</span>' +
+            (st.link && curTk && curTk.txt.toLowerCase() ===
+              st.link.title.toLowerCase()
+              ? '<span class="pomo-link" style="--c:' +
+                (st.link.color || '#d4af5a') + '">' + tr('fromPlan') +
+                '</span>'
+              : '') +
           '</div>' +
         '</div>' +
 
@@ -677,6 +724,8 @@
           editId = id;
         } else {
           st.activeId = id;
+          if (st.link && st.link.title.toLowerCase() !==
+              tk.txt.toLowerCase()) st.link = null;
           saveSt();
         }
         render();
@@ -708,4 +757,39 @@
   }
 
   window.pomoShow = function () { render(); };
+
+  /* Lance une session de focus depuis le Planifier :
+     la tache du meme nom est choisie (ou creee), puis le minuteur part */
+  window.pomoFocus = function (o) {
+    if (!o || !o.title) return;
+    var title = String(o.title).slice(0, 140);
+    var low = title.toLowerCase();
+    var tk = tasks.find(function (x) {
+      return !x.checked && x.txt.toLowerCase() === low;
+    });
+    if (!tk) {
+      tk = {
+        id: Math.random().toString(36).slice(2, 9), txt: title,
+        note: '', est: Math.max(1, Math.min(12, o.est || 1)),
+        done: 0, checked: false
+      };
+      tasks.unshift(tk);
+      sortTasks();
+      saveT();
+    }
+    st.activeId = tk.id;
+    st.link = fixLink({ title: title, color: o.color });
+    var keep = st.run && st.mode === 'focus';
+    if (!keep) {
+      stopLoop();
+      st.mode = 'focus';
+      st.rem = durSec('focus');
+      st.run = true;
+      st.endAt = Date.now() + st.rem * 1000;
+    }
+    saveSt();
+    if (window.setView) window.setView('pomo');
+    else render();
+    if (!keep) startLoop();
+  };
 })();

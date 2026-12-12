@@ -53,6 +53,8 @@
       'M9.5 16.5h7"/>'),
     pen: svg('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>'),
     play: svg('<path d="M8 5.5v13l10.5-6.5z"/>'),
+    bell: svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/>' +
+      '<path d="M10 20.5a2 2 0 0 0 4 0"/>'),
     spark: svg('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5' +
       'M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>'),
     cal: svg('<rect x="3.5" y="5" width="17" height="15" rx="3"/>' +
@@ -1017,6 +1019,7 @@
       t('Photo EDT', 'Snap timetable') + '</b><input type="file" ' +
       'accept="image/*" capture="environment" data-in="photo" hidden></label>' +
       btn('rhythm', t('Ma journée type', 'My typical day'), ICO.tune, '') +
+      btn('ics', t('Rappels sur le téléphone', 'Phone reminders'), ICO.bell, '') +
       btn('repropose', t('Re-proposer les plages', 'Re-suggest blocks'),
         ICO.spark, 'pl-btn-ghost') +
       '</div>';
@@ -1033,6 +1036,17 @@
   }
   const colOf = (s) => s.color || TYPE_COL[s.type] || '#9aa4ff';
 
+  /* Bouton Focus : lance le Pomodoro sur ce creneau ou cette tache
+     (seulement aujourd'hui, et pas une fois l'heure passee) */
+  function focusBtn(title, color, mins) {
+    if (typeof window.pomoFocus !== 'function') return '';
+    return '<button type="button" class="pl-focus" data-act="focus" ' +
+      'data-title="' + esc(title) + '" data-c="' + esc(color) + '" ' +
+      'data-m="' + (mins || 0) + '" aria-label="' +
+      t('Lancer un Pomodoro : ', 'Start a Pomodoro: ') + esc(title) + '">' +
+      ICO.play + '<span>Focus</span></button>';
+  }
+
   function taskRow(x, k) {
     return '<li class="pl-task' + (x.done ? ' is-done' : '') +
       (x.struck ? ' is-struck' : '') + '" style="--c:' +
@@ -1046,6 +1060,11 @@
         ? '<span class="pl-task-h">' + ICO.clock + toHHMM(x.start) +
           (x.end != null && x.end > x.start ? ' – ' + toHHMM(x.end) : '') +
           '</span>' : '') + '</button>' +
+      (k === todayKey() && !x.done && !x.struck &&
+        !(x.end != null && x.end <= nowMin())
+        ? focusBtn(x.title, TYPE_COL[x.cat] || TYPE_COL.task,
+          x.end != null && x.start != null ? x.end - x.start : 0)
+        : '') +
       '<button type="button" class="pl-icon-btn pl-strike" data-act="taskStrike" ' +
       'data-k="' + k + '" data-id="' + esc(x.id) + '" aria-pressed="' +
       !!x.struck + '" aria-label="' + t('Barrer', 'Strike out') + '" title="' +
@@ -1100,10 +1119,24 @@
         'aria-hidden="true"></i>' + t('Maintenant', 'Now') + '</span>' : '') +
       '<span class="pl-ev-title">' + esc(s.title || typeLabel(s.type)) +
       '</span><span class="pl-ev-sub">' + sub.join(' · ') + '</span>' +
-      '</button>' + tick + items +
+      '</button>' + tick +
+      ((s.type === 'prod' || s.type === 'task') && !done && !state.past &&
+        k === todayKey()
+        ? focusBtn(focusTitleOf(s, k), colOf(s), dur) : '') + items +
       (state.now ? '<div class="pl-ev-now" aria-hidden="true"><i style="' +
         'transform:scaleX(' + state.ratio.toFixed(3) + ')"></i></div>' : '') +
       '</div></li>';
+  }
+
+  /* titre envoye au Pomodoro : la premiere tache non cochee du creneau,
+     sinon le titre du creneau */
+  function focusTitleOf(s, k) {
+    if (s.items && s.items.length) {
+      for (let i = 0; i < s.items.length; i++) {
+        if (!isDone(k, s.id + '#' + i)) return s.items[i];
+      }
+    }
+    return s.title || typeLabel(s.type);
   }
 
   /* ---------- Le moment qui correspond a l'heure exacte ---------- */
@@ -2000,6 +2033,17 @@
         break;
       }
       case 'slot': openSlot(k, id); break;
+      case 'focus': {
+        const mins = +el.getAttribute('data-m') || 0;
+        vib(8);
+        window.pomoFocus({
+          title: el.getAttribute('data-title'),
+          color: el.getAttribute('data-c'),
+          est: mins ? Math.max(1, Math.round(mins / 30)) : 1
+        });
+        break;
+      }
+      case 'ics': exportICS(); break;
       case 'editTT':
         ui.draft = {
           source: D.timetable ? D.timetable.source : 'manual',
@@ -2182,6 +2226,108 @@
 
 
 
+  /* ---------- Rappels : export .ics ----------
+     Pas de serveur pour les notifications : on donne les 14 prochains
+     jours au calendrier du telephone, qui sonne avant chaque creneau.
+     Les UID sont stables : reimporter met a jour au lieu de doubler
+     (sur les calendriers qui le gerent). */
+  const ICS_DAYS = 14;
+  function icsEsc(v) {
+    return String(v).replace(/\\/g, '\\\\').replace(/;/g, '\\;')
+      .replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  }
+  function icsFold(line) {
+    const out = [];
+    let cur = '';
+    let n = 0;
+    for (const ch of line) {
+      const b = new TextEncoder().encode(ch).length;
+      if (n + b > 73) { out.push(cur); cur = ' '; n = 1; }
+      cur += ch;
+      n += b;
+    }
+    out.push(cur);
+    return out.join('\r\n');
+  }
+  const icsTime = (d, min) => dkey(d).replace(/-/g, '') + 'T' +
+    pad(Math.floor(min / 60) % 24) + pad(min % 60) + '00';
+  function icsEvent(d, uid, title, start, end, desc, before) {
+    const endD = end >= 1440 ? addD(d, 1) : d;
+    const stamp = new Date().toISOString().replace(/[-:]/g, '')
+      .replace(/\.\d+/, '');
+    return [
+      'BEGIN:VEVENT',
+      'UID:' + uid + '-' + dkey(d) + '@justdo',
+      'DTSTAMP:' + stamp,
+      'DTSTART:' + icsTime(d, start),
+      'DTEND:' + icsTime(endD, end % 1440),
+      'SUMMARY:' + icsEsc(title),
+      desc ? 'DESCRIPTION:' + icsEsc(desc) : '',
+      'BEGIN:VALARM', 'ACTION:DISPLAY',
+      'DESCRIPTION:' + icsEsc(title),
+      'TRIGGER:-PT' + before + 'M', 'END:VALARM',
+      'END:VEVENT'
+    ].filter(Boolean);
+  }
+  function buildICS() {
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0',
+      'PRODID:-//Just do//Planifier//FR', 'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH', 'X-WR-CALNAME:Just do'];
+    const today = day0();
+    const nm = nowMin();
+    let n = 0;
+    for (let i = 0; i < ICS_DAYS; i++) {
+      const d = addD(today, i);
+      const k = dkey(d);
+      slotsOn(d).forEach((s) => {
+        if (s.type === 'meal' || s.type === 'travel') return;
+        const isBed = s.type === 'sleep' && s.gen &&
+          s.start >= toMin(D.config.sleep) - 1;
+        if (s.type === 'sleep' && !isBed) return;
+        if (i === 0 && s.start <= nm) return;
+        const title = isBed ? t('Coucher', 'Bedtime')
+          : (s.title || typeLabel(s.type));
+        const desc = [typeLabel(s.type), s.room || '',
+          s.items && s.items.length ? s.items.join(' / ') : '']
+          .filter(Boolean).join(' · ');
+        lines.push.apply(lines, icsEvent(d, s.id, title, s.start,
+          Math.max(s.end, s.start + 5), desc, isBed ? 30 : 10));
+        n++;
+      });
+      tasksOn(d).forEach((x) => {
+        if (x.start == null || x.done || x.struck) return;
+        if (i === 0 && x.start <= nm) return;
+        const end = x.end != null && x.end > x.start ? x.end : x.start + 30;
+        lines.push.apply(lines, icsEvent(d, x.id, x.title, x.start, end,
+          t('Tâche', 'Task'), 10));
+        n++;
+      });
+    }
+    lines.push('END:VCALENDAR');
+    return { text: lines.map(icsFold).join('\r\n') + '\r\n', count: n };
+  }
+  function exportICS() {
+    const r = buildICS();
+    if (!r.count) {
+      toast(t('Rien à rappeler sur les 14 prochains jours.',
+        'Nothing to remind you of in the next 14 days.'));
+      return;
+    }
+    const blob = new Blob([r.text], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'just-do-rappels.ics';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast(r.count + t(' créneaux exportés. Ouvre le fichier pour les ' +
+      'ajouter à ton calendrier : il te préviendra 10 min avant.',
+    ' slots exported. Open the file to add them to your calendar: ' +
+      'it will alert you 10 min before.'));
+  }
+
   /* =====================================================================
      8. MESSAGES
      ===================================================================== */
@@ -2273,6 +2419,39 @@
         progress: progress(d, slots), tasks: tasksOn(d).length,
         next: next ? { title: next.title, start: toHHMM(next.start) } : null
       };
+    },
+    /* moment present pour l'accueil : creneau en cours ou prochain */
+    now: function () {
+      if (!hasRoutine()) return null;
+      const d = day0();
+      const k = dkey(d);
+      const slots = slotsOn(d).filter((s) => !(s.type === 'sleep' && s.gen &&
+        s.start < toMin(D.config.sleep) - 1));
+      const nm = nowMin();
+      const m = currentMoment(slots, nm);
+      if (!m) return null;
+      const s = m.kind === 'slot' ? m.s : m.next;
+      const pack = (x) => x ? {
+        title: x.title || typeLabel(x.type), type: x.type,
+        typeLabel: typeLabel(x.type), color: colOf(x),
+        start: toHHMM(x.start), end: toHHMM(x.end),
+        startMin: x.start, endMin: x.end,
+        focus: (x.type === 'prod' || x.type === 'task') &&
+          !unitsOf(x).every((u) => isDone(k, u)) ? focusTitleOf(x, k) : null,
+        mins: x.end - x.start
+      } : null;
+      return {
+        kind: m.kind, nowMin: nm, slot: pack(s),
+        after: m.kind === 'slot' ? pack(slots.find((x) => x.start >= m.s.end &&
+          x !== m.s) || null) : null,
+        progress: progress(d, slotsOn(d))
+      };
+    },
+    /* progression d'un jour passe (bilan de la semaine) */
+    dayProgress: function (key) {
+      if (!hasRoutine()) return null;
+      const d = fromKey(key);
+      return progress(d, slotsOn(d));
     }
   };
 

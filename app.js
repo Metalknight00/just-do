@@ -90,6 +90,8 @@ const NAV_ICO = {
   discord: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 ' +
     '8 0 1 1 21 12z"/>' +
     '<path d="M9 11h.01M15 11h.01"/>',
+  board: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/>' +
+    '<path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>',
   rank: '<path d="M12 3l8 5v8l-8 5-8-5V8z"/>' +
     '<path d="M12 8l4 2.5v5L12 18l-4-2.5v-5z"/>',
   sleep: '<path d="M21 12.8A9 9 0 1 1 11.2 3 ' +
@@ -504,6 +506,7 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
+const APP_VERSION = '1.3.0';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -577,6 +580,7 @@ function renderSettings() {
     `<a href="trailer.html?lang=${lang}">${escHTML(L('Bande-annonce', 'Trailer'))}</a>` +
     `<a href="confidentialite.html?lang=${lang}">${escHTML(L('Confidentialité', 'Privacy'))}</a>` +
     '</p>' +
+    `<p class="st-ver">Just do · v${APP_VERSION}</p>` +
     '</div>';
 
   bindBackup(box);
@@ -910,7 +914,8 @@ const AMB = {
   meth: 'rgba(76, 195, 232, .14)',
   plan: 'rgba(212, 175, 90, .15)',
   settings: 'rgba(154, 164, 255, .15)',
-  rank: 'rgba(255, 212, 121, .15)'
+  rank: 'rgba(255, 212, 121, .15)',
+  board: 'rgba(240, 180, 56, .15)'
 };
 
 /* Halo : la nouvelle couleur arrive sur la couche cachee, qui passe
@@ -1436,6 +1441,8 @@ $('#e-cats').onclick = e => {
 $('#e-save').onclick = () => {
   data[cur][editDate] = { value: entryVal, cat: entryCat };
   saveData();
+  document.dispatchEvent(new CustomEvent('justdo:entry',
+    { detail: { tracker: cur, date: editDate } }));
   pulseKey = editDate;
   $('#entry-dlg').close();
   renderTracker();
@@ -1752,7 +1759,22 @@ window.justdoApp = {
     closeDrawer();
     openCustom(true);
   },
-  discordUrl: () => DISCORD_URL
+  discordUrl: () => DISCORD_URL,
+  /* Saisie rapide depuis l'accueil : ouvre la fenetre du jour sans
+     changer de page (le tableau est mis a jour en arriere-plan) */
+  quickLog: v => {
+    if (!TRACKERS[v]) return;
+    cur = v;
+    filter = 'all';
+    page = defaultPage();
+    openEntry(iso(today0()));
+  },
+  today: v => {
+    const r = TRACKERS[v] && data[v] ? data[v][iso(today0())] : null;
+    if (!r) return null;
+    return { text: valueText(TRACKERS[v], r), rate: TRACKERS[v].rate(r.value) };
+  },
+  trackers: () => Object.keys(TRACKERS)
 };
 
 /* ===== Langue + fonctions console ===== */
