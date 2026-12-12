@@ -507,8 +507,11 @@ transform: translate3d(var(--vx, 0px), var(--vy, 12px), 0);
 
 
 @media (min-width: 900px) {
-/* fond de la barre du haut jusqu'aux bords de la zone de contenu */
-.topbar { margin: 0 -36px 6px; padding: 18px 36px; }
+/* fond de la barre du haut jusqu'aux bords de la zone de contenu.
+   Suit --gut (et non 36px fixes) : sur grand ecran le contenu est
+   centre et la marge grandit, sinon la barre s'arreterait avant les
+   bords de l'ecran. */
+.topbar { margin: 0 calc(-1 * var(--gut)) 6px; padding: 18px var(--gut); }
 #drawer { transform: none; }
 /* main occupe toute la largeur a droite du tiroir et le contenu
    (1108px max) est centre dedans au lieu d'etre colle a gauche */
