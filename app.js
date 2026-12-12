@@ -506,7 +506,7 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -578,6 +578,7 @@ function renderSettings() {
     '<p class="st-links">' +
     `<a href="tuto.html?lang=${lang}">${escHTML(L('Tuto Planifier', 'Plan tutorial'))}</a>` +
     `<a href="trailer.html?lang=${lang}">${escHTML(L('Bande-annonce', 'Trailer'))}</a>` +
+    `<a href="pub.html?lang=${lang}">${escHTML(L('Pub « Break the cycle »', 'Ad "Break the cycle"'))}</a>` +
     `<a href="confidentialite.html?lang=${lang}">${escHTML(L('Confidentialité', 'Privacy'))}</a>` +
     '</p>' +
     `<p class="st-ver">Just do · v${APP_VERSION}</p>` +

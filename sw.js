@@ -1,9 +1,9 @@
 /* ====================================================================
-   Just do - Service Worker (v1.3.2)
+   Just do - Service Worker (v1.3.3)
    Réseau d'abord : on demande toujours le fichier au serveur,
    la copie du cache ne sert que hors ligne.
    ==================================================================== */
-const CACHE_NAME = 'justdo-cache-v1.3.2-r1';
+const CACHE_NAME = 'justdo-cache-v1.3.3-r1';
 const ASSETS = [
   './',
   './index.html',
@@ -59,6 +59,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  /* les videos (pub) ne passent pas par le cache : trop lourdes */
+  if (/\.mp4$/i.test(url.pathname)) return;
   e.respondWith(
     fetch(req, { cache: 'no-cache' })
       .then(res => {
