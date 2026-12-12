@@ -467,9 +467,23 @@
 
     if (cloudSnap['justdo-pomo-tasks'] ||
         localSnap['justdo-pomo-tasks']) {
+      // Meme tache des deux cotes : la plus recemment modifiee gagne
+      // (cochee, pomodoros faits, texte...). Avant, le local gagnait
+      // toujours et les changements de l'autre appareil se perdaient.
+      var newer = {};
+      [localSnap['justdo-pomo-tasks'], cloudSnap['justdo-pomo-tasks']]
+        .forEach(function (arr) {
+          (Array.isArray(arr) ? arr : []).forEach(function (x) {
+            if (!x || !x.id) return;
+            var o = newer[x.id];
+            if (!o || tsOf(x) > tsOf(o)) newer[x.id] = x;
+          });
+        });
       writeJSON('justdo-pomo-tasks',
         mergeById(localSnap['justdo-pomo-tasks'],
-          cloudSnap['justdo-pomo-tasks']).filter(function (x) {
+          cloudSnap['justdo-pomo-tasks']).map(function (x) {
+          return (x && newer[x.id]) || x;
+        }).filter(function (x) {
           return !delSet[x.id];
         }));
     }

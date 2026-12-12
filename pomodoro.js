@@ -175,11 +175,29 @@
           note: typeof x.note === 'string' ? x.note.slice(0, 400) : '',
           est: num(x.est, 1, 1, 99),
           done: num(x.done, 0, 0, 999),
-          checked: !!x.checked
+          checked: !!x.checked,
+          ts: Number(x.ts) || 0 // dernier changement (synchro Cloud)
         };
       });
   }
-  function saveT() { store.set(KT, tasks); }
+  // Date chaque tache modifiee : a la synchro, la version la plus
+  // recente d'une tache gagne (avant, l'appareil local gagnait toujours).
+  function saveT() {
+    var old = {};
+    var prev = store.get(KT, []);
+    (Array.isArray(prev) ? prev : []).forEach(function (x) {
+      if (x && x.id) old[x.id] = x;
+    });
+    var sig = function (x) {
+      return JSON.stringify([x.txt, x.note || '', x.est, x.done, !!x.checked]);
+    };
+    var now = Date.now();
+    tasks.forEach(function (x) {
+      var o = old[x.id];
+      if (!o || sig(o) !== sig(x) || !x.ts) x.ts = now;
+    });
+    store.set(KT, tasks);
+  }
 
   // Memorise les taches supprimees pour que la synchro Cloud
   // (compte.js) ne les fasse pas revenir au prochain lancement.

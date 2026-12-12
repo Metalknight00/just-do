@@ -95,6 +95,29 @@ try:
               {'justdo-plan-remind': {'on': False, 'lead': 0}})
     r.check('les rappels ne viennent pas du Cloud', b.ev(
         "JSON.parse(localStorage.getItem('justdo-plan-remind')).on") is True)
+
+    print('[Taches Pomodoro modifiees sur les deux appareils]')
+    def task(i, ts, **k):
+        d = {'id': i, 'txt': 'Tache ' + i, 'note': '', 'est': 2, 'done': 0,
+             'checked': False, 'ts': ts}
+        d.update(k)
+        return d
+    out = run(loc, None,
+              {'justdo-pomo-tasks': [task('P1', 100), task('P2', 500, done=1),
+                                     task('P3', 100)]},
+              {'justdo-pomo-tasks': [task('P1', 400, done=2, checked=True),
+                                     task('P2', 200),
+                                     task('P4', 300)],
+               'justdo-pomo-deleted': ['P3']})
+    tk = {x['id']: x for x in b.ev(
+        "JSON.parse(localStorage.getItem('justdo-pomo-tasks'))")}
+    r.check('tache cochee sur le telephone : cochee sur le PC',
+            tk.get('P1', {}).get('checked') is True and tk['P1']['done'] == 2,
+            tk.get('P1'))
+    r.check('changement plus recent du PC garde', tk.get('P2', {}).get(
+        'done') == 1, tk.get('P2'))
+    r.check('nouvelle tache du telephone ajoutee, tache supprimee retiree',
+            sorted(tk) == ['P1', 'P2', 'P4'], sorted(tk))
 finally:
     n = r.end(b)
     b.close()
