@@ -73,6 +73,37 @@
 
 
 
+  /* ---------- Indicateur glissant de la barre du bas ----------
+     Les boutons recoivent .active depuis plusieurs fichiers (app.js,
+     rangs.js...) : on observe leur classe plutot que de toucher a
+     chacun. 4 boutons, hors de <main> : cout negligeable. */
+  function syncInd() {
+    const bar = $('#tabbar');
+    if (!bar) return;
+    const on = $('#tabbar button.active');
+    const i = on ? TABS.indexOf(on.getAttribute('data-go')) : -1;
+    bar.classList.toggle('tb-none', i < 0);
+    if (i >= 0) bar.style.setProperty('--ti', String(i));
+  }
+
+  const barEl = $('#tabbar');
+  if (barEl && 'MutationObserver' in window) {
+    let indRaf = 0;
+    const mo = new MutationObserver(() => {
+      if (indRaf) return;
+      indRaf = requestAnimationFrame(() => {
+        indRaf = 0;
+        syncInd();
+      });
+    });
+    barEl.querySelectorAll('button').forEach((b) => {
+      mo.observe(b, { attributes: true, attributeFilter: ['class'] });
+    });
+    syncInd();
+  }
+
+
+
   /* ---------- Retour Android : fenetre, puis Accueil ---------- */
   let guard = false;
   let skip = false;
@@ -122,10 +153,9 @@
       setBar(false);
       const same = b.classList.contains('active') ||
         (b.getAttribute('data-go') === 'home' && isHome());
-      if (same) {
+      /* autre onglet : setView remet deja en haut, apres le rendu */
+      if (same && window.scrollY > 0) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else {
-        setTimeout(() => window.scrollTo(0, 0), 30);
       }
     }
     later();

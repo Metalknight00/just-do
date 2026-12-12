@@ -157,7 +157,7 @@ const I18N = {
     streak: 'Série en cours', best: 'Meilleure série',
     logged: 'Jours enregistrés', avg: 'Moyenne',
     sessions: 'Séances', last7: '7 derniers jours',
-    days: 'jours', noEntry: 'Aucun enregistrement',
+    days: 'jours', dayOne: 'jour', noEntry: 'Aucun enregistrement',
     sleepInfo:
       'Dormir peu, de façon répétée, réduit la concentration, ' +
       'la mémoire et la gestion des émotions, augmente la ' +
@@ -247,7 +247,7 @@ const I18N = {
     streak: 'Current streak', best: 'Best streak',
     logged: 'Days logged', avg: 'Average',
     sessions: 'Workouts', last7: 'Last 7 days',
-    days: 'days', noEntry: 'No entry',
+    days: 'days', dayOne: 'day', noEntry: 'No entry',
     sleepInfo:
       'Repeatedly sleeping too little reduces focus, memory ' +
       'and emotional control, increases tiredness and stress, ' +
@@ -584,6 +584,7 @@ function renderSettings() {
         '</div>' +
         '</div>'
       : '') +
+    backupCardHTML() +
     '<div class="st-grid">' +
     '<div class="st-card">' +
     `<span class="st-tag">${escHTML(t('andTag'))}</span>` +
@@ -617,8 +618,14 @@ function renderSettings() {
     '</ol>' +
     '</div>' +
     '</div>' +
+    '<p class="st-links">' +
+    `<a href="tuto.html?lang=${lang}">${escHTML(L('Tuto Planifier', 'Plan tutorial'))}</a>` +
+    `<a href="trailer.html?lang=${lang}">${escHTML(L('Bande-annonce', 'Trailer'))}</a>` +
+    `<a href="confidentialite.html?lang=${lang}">${escHTML(L('Confidentialité', 'Privacy'))}</a>` +
+    '</p>' +
     '</div>';
 
+  bindBackup(box);
   const pBtn = $('#st-perf-btn', box);
   if (pBtn) {
     pBtn.onclick = () => {
@@ -649,6 +656,119 @@ function renderSettings() {
       iBtn.classList.add('hidden');
     };
   }
+}
+
+/* ===== Sauvegarde / restauration de la progression =====
+   Toutes les cles justdo-* du telephone dans un fichier JSON, sauf la
+   session de connexion (jeton personnel, jamais dans un fichier). */
+const L = (fr, en) => (lang === 'en' ? en : fr);
+const BK_SKIP = ['justdo-auth-session', 'justdo-sync-reload'];
+let bkPending = null;
+
+function backupCardHTML() {
+  const p = bkPending;
+  return '<div class="st-card">' +
+    '<div class="st-perf-row">' +
+    '<div>' +
+    `<div class="st-title">${escHTML(L('Sauvegarde', 'Backup'))}</div>` +
+    `<p class="st-desc">${escHTML(p
+      ? L(`Remplacer ta progression actuelle par la sauvegarde du ${p.when} ? ` +
+        'Cette action est définitive.',
+        `Replace your current progress with the backup from ${p.when}? ` +
+        'This cannot be undone.')
+      : L('Garde une copie de toute ta progression (suivis, Pomodoro, ' +
+        'planning, rangs) dans un fichier, ou restaure-la sur un autre ' +
+        'téléphone.', 'Keep a copy of all your progress (trackers, ' +
+        'Pomodoro, plan, ranks) in a file, or restore it on another ' +
+        'phone.'))}</p>` +
+    '</div>' +
+    '<div class="st-bk-btns">' +
+    (p
+      ? `<button type="button" id="st-bk-ok" class="primary">${escHTML(L('Restaurer', 'Restore'))}</button>` +
+        `<button type="button" id="st-bk-no" class="ghost">${escHTML(t('cancel'))}</button>`
+      : `<button type="button" id="st-bk-exp" class="primary">${escHTML(L('Exporter', 'Export'))}</button>` +
+        `<label class="ghost st-bk-imp">${escHTML(L('Importer', 'Import'))}` +
+        '<input type="file" id="st-bk-file" accept="application/json,.json" hidden></label>') +
+    '</div>' +
+    '</div>' +
+    '</div>';
+}
+
+function bindBackup(box) {
+  const exp = $('#st-bk-exp', box);
+  if (exp) {
+    exp.onclick = () => {
+      const out = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('justdo-') === 0 && BK_SKIP.indexOf(k) < 0) {
+          out[k] = localStorage.getItem(k);
+        }
+      }
+      const file = JSON.stringify({
+        app: 'justdo', version: '1.2.0', date: new Date().toISOString(),
+        data: out
+      }, null, 1);
+      const url = URL.createObjectURL(
+        new Blob([file], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'justdo-sauvegarde-' + iso(today0()) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    };
+  }
+  const inp = $('#st-bk-file', box);
+  if (inp) {
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const j = JSON.parse(String(rd.result || ''));
+          if (!j || j.app !== 'justdo' || !j.data ||
+              typeof j.data !== 'object') throw new Error('format');
+          const keys = Object.keys(j.data).filter(k =>
+            k.indexOf('justdo-') === 0 && BK_SKIP.indexOf(k) < 0 &&
+            typeof j.data[k] === 'string');
+          if (!keys.length) throw new Error('vide');
+          const d = new Date(j.date);
+          bkPending = {
+            data: j.data, keys: keys,
+            when: isNaN(d) ? '?' : d.toLocaleDateString(
+              lang === 'en' ? 'en-GB' : 'fr-FR')
+          };
+        } catch (e) {
+          bkPending = null;
+          alert(L('Ce fichier n\'est pas une sauvegarde Just do.',
+            'This file is not a Just do backup.'));
+        }
+        renderSettings();
+      };
+      rd.readAsText(f);
+    };
+  }
+  const ok = $('#st-bk-ok', box);
+  if (ok) {
+    ok.onclick = () => {
+      const p = bkPending;
+      bkPending = null;
+      if (!p) return;
+      try {
+        p.keys.forEach(k => localStorage.setItem(k, p.data[k]));
+      } catch (e) {
+        alert(L('Restauration impossible (stockage plein).',
+          'Restore failed (storage full).'));
+        return;
+      }
+      location.reload();
+    };
+  }
+  const no = $('#st-bk-no', box);
+  if (no) no.onclick = () => { bkPending = null; renderSettings(); };
 }
 
 /* Pages hors tableaux */
@@ -743,6 +863,14 @@ function startApp() {
   } else if (!firstToday) {
     const saved = store.get(KLAST, 'sleep');
     if (isView(saved)) v = saved;
+  }
+  /* retour du tuto (tuto.html -> index.html#plan) : on ouvre la page */
+  const hv = (location.hash || '').slice(1);
+  if (hv && isView(hv)) {
+    v = hv;
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) { /* ignore */ }
   }
   setView(v);
 }
@@ -856,24 +984,87 @@ const AMB = {
   prod: 'rgba(45, 212, 123, .14)',
   pomo: 'rgba(154, 164, 255, .17)',
   meth: 'rgba(76, 195, 232, .14)',
-  plan: 'rgba(79, 209, 161, .15)',
+  plan: 'rgba(212, 175, 90, .15)',
   settings: 'rgba(154, 164, 255, .15)',
   rank: 'rgba(255, 212, 121, .15)'
 };
 
+/* Halo : la nouvelle couleur arrive sur la couche cachee, qui passe
+   devant en fondu. Seul l'element #amb est touche (avant : --amb sur
+   <html>, ce qui recalculait le style de toute la page, ~50 ms mesures
+   sur mobile simule). */
+const calmQuery = window.matchMedia
+  ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const calmMotion = () => !!(calmQuery && calmQuery.matches);
+const mobileQuery = window.matchMedia
+  ? matchMedia('(max-width: 899px)') : null;
+
+let ambColor = '';
+function setAmbient(v) {
+  const c = AMB[v] || 'rgba(154, 164, 255, .15)';
+  if (c === ambColor) return;
+  ambColor = c;
+  const layers = $$('#amb i');
+  if (layers.length < 2) return;
+  if (perfMode || calmMotion()) {
+    layers[0].style.setProperty('--c', c);
+    layers[0].classList.add('on');
+    layers[1].classList.remove('on');
+    return;
+  }
+  const on = layers[0].classList.contains('on') ? 0 : 1;
+  const nx = layers[1 - on];
+  nx.style.setProperty('--c', c);
+  nx.classList.add('on');
+  layers[on].classList.remove('on');
+}
+
+/* Ordre des onglets du bas : sert a savoir dans quel sens la page
+   arrive (glisse depuis la droite si on va vers un onglet a droite). */
+const TAB_ORDER = ['home', 'habit', 'pomo', 'meth'];
+const tabOf = v => (TRACKERS[v] ? 'habit' : v);
+function enterDir(from, to) {
+  if (!from || !mobileQuery || !mobileQuery.matches) return 'u';
+  const a = TAB_ORDER.indexOf(tabOf(from));
+  const b = TAB_ORDER.indexOf(tabOf(to));
+  if (a < 0 || b < 0 || a === b) return 'u';
+  return b > a ? 'r' : 'l';
+}
+
+/* Titre de la barre du haut : glisse doucement quand il change
+   (Web Animations : pas de recalcul force de la mise en page) */
+function setTitle(txt) {
+  const el = $('#page-title');
+  if (el.textContent === txt) return;
+  el.textContent = txt;
+  if (perfMode || calmMotion() || typeof el.animate !== 'function') return;
+  el.animate([
+    { opacity: 0, transform: 'translate3d(0, 6px, 0)' },
+    { opacity: 1, transform: 'none' }
+  ], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+}
+
 let viewRAF = 0;
 let lastSavedView = null;
+let curView = null;
 function setView(v) {
   const wasOpen = $('#drawer').classList.contains('open');
+  const prevView = curView;
+  const same = prevView === v;
+  curView = v;
+  /* Remise en haut AVANT toute modification : la mise en page est
+     encore a jour, donc lire/ecrire le defilement ne coute rien. Apres
+     le rendu, la meme ligne forcait un calcul complet de la page. Sur
+     la meme page, mobile.js remonte en douceur a la place. */
+  if (!same && window.scrollY) window.scrollTo(0, 0);
   closeDrawer();
   if (lastSavedView !== v) {
     lastSavedView = v;
     store.set(KLAST, v);
   }
   openGroupOf(v);
-  document.documentElement.style.setProperty(
-    '--amb', AMB[v] || 'rgba(154, 164, 255, .15)'
-  );
+  setAmbient(v);
+  if (!same) $('main').setAttribute('data-dir', enterDir(prevView, v));
   $$('.nav-item[data-view]').forEach(b => {
     b.classList.toggle('active', b.dataset.view === v);
   });
@@ -891,11 +1082,10 @@ function setView(v) {
   });
   $('#habit-view').classList.toggle('hidden', !!ex);
   $('#fab').classList.toggle('hidden', !!ex);
-  window.scrollTo({ top: 0, behavior: 'instant' });
 
   const runView = () => {
     if (ex) {
-      $('#page-title').textContent = ex.title();
+      setTitle(ex.title());
       ex.show();
     } else {
       const sameTracker = (cur === v) &&
@@ -906,7 +1096,7 @@ function setView(v) {
       page = defaultPage();
       animHeat = !perfMode && !sameTracker;
       $('#info').classList.add('hidden');
-      $('#page-title').textContent = TRACKERS[v].name[lang];
+      setTitle(TRACKERS[v].name[lang]);
       renderTracker();
     }
   };
@@ -1030,7 +1220,11 @@ function renderStats() {
     if (run > best) best = run;
     prev = dt;
   });
-  const days = v => `${Math.round(v)} ${t('days')}`;
+  const days = v => {
+    const n = Math.round(v);
+    const one = n === 1 || (lang === 'fr' && n === 0);
+    return `${n} ${t(one ? 'dayOne' : 'days')}`;
+  };
   const int = v => String(Math.round(v));
   const cards = [
     { v: streak, f: days, l: t('streak') },
@@ -1140,7 +1334,7 @@ function renderHeat() {
     'grid-template-columns:var(--lw,34px) ' +
     `repeat(${W},minmax(var(--cmin,0px),1fr))">` +
     `${h}</div>`;
-  if (en) scrollToday();
+  if (en) requestAnimationFrame(scrollToday);
 }
 
 /* Sur petit écran, centre la case d'aujourd'hui si ça défile */
@@ -1570,25 +1764,69 @@ const RIPPLE =
 window.JUSTDO_RIPPLE = RIPPLE;
 const rippleCalm = window.matchMedia
   ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-document.addEventListener('pointerdown', e => {
-  if (perfMode || (rippleCalm && rippleCalm.matches)) return;
-  const b = e.target.closest(RIPPLE);
-  if (!b || b.disabled) return;
+function spawnRipple(b, x, y) {
+  if (!b.isConnected) return;
   const r = b.getBoundingClientRect();
   const d = Math.max(r.width, r.height) * 2;
   const s = document.createElement('span');
   s.className = 'rip';
   s.style.cssText =
     `width:${d}px;height:${d}px;` +
-    `left:${e.clientX - r.left - d / 2}px;` +
-    `top:${e.clientY - r.top - d / 2}px`;
+    `left:${x - r.left - d / 2}px;` +
+    `top:${y - r.top - d / 2}px`;
   b.appendChild(s);
   setTimeout(() => s.remove(), 650);
-});
+}
+/* Au doigt, la vague attend 70 ms : si le doigt glisse (defilement),
+   elle n'apparait pas. Avant, chaque defilement commence sur un bouton
+   allumait une vague, ce qui faisait "bon marche". Souris : immediat. */
+let ripWait = null;
+const ripStop = () => {
+  if (ripWait) clearTimeout(ripWait.t);
+  ripWait = null;
+};
+const ripFire = () => {
+  const w = ripWait;
+  ripStop();
+  if (w) spawnRipple(w.b, w.x, w.y);
+};
+document.addEventListener('pointerdown', e => {
+  ripStop();
+  if (perfMode || (rippleCalm && rippleCalm.matches)) return;
+  if (e.isPrimary === false) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const b = e.target.closest(RIPPLE);
+  if (!b || b.disabled) return;
+  if (e.pointerType !== 'touch') {
+    spawnRipple(b, e.clientX, e.clientY);
+    return;
+  }
+  ripWait = {
+    b, x: e.clientX, y: e.clientY, id: e.pointerId,
+    t: setTimeout(ripFire, 70)
+  };
+}, { passive: true });
+document.addEventListener('pointermove', e => {
+  if (!ripWait || e.pointerId !== ripWait.id) return;
+  const dx = e.clientX - ripWait.x, dy = e.clientY - ripWait.y;
+  if (dx * dx + dy * dy > 100) ripStop();
+}, { passive: true });
+document.addEventListener('pointerup', e => {
+  if (ripWait && e.pointerId === ripWait.id) ripFire();
+}, { passive: true });
+document.addEventListener('pointercancel', ripStop, { passive: true });
 
 /* ===== Interface pour les écrans ajoutés (accueil) ===== */
 window.justdoApp = {
   lang: () => lang,
+  /* Page affichee hors setView (Rangs) : halo, titre et sens d'entree
+     restent coherents, et le prochain onglet sera bien "une autre page" */
+  enterAside: (key, title) => {
+    curView = key;
+    setAmbient(key);
+    $('main').setAttribute('data-dir', 'u');
+    setTitle(title);
+  },
   label: v => navLabel(v),
   icon: v => NAV_ICO[v] || NAV_ICO.custom,
   custom: () => (cfg && cfg.custom ? Object.assign({}, cfg.custom)

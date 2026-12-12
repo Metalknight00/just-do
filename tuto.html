@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#010103">
+<title>Just do - Tuto : Planifier la discipline</title>
+<meta name="description" content="Comment transformer ton emploi du temps en vrai plan avec Just do.">
+<link rel="icon" href="logo-square.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#010103;color:#ecebf2;
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+-webkit-font-smoothing:antialiased;
+--ac:#d4af5a;--al:#f3dca0;--mu:#8e8ca0;--in:#9aa4ff}
+.wrap{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;
+align-items:center;justify-content:center;gap:14px;padding:12px}
+
+/* ---------- telephone ---------- */
+.phone{position:relative;overflow:hidden;
+width:min(94vw,calc((100vh - 120px) * .5625));
+width:min(94vw,calc((100dvh - 120px) * .5625));
+aspect-ratio:9/16;container-type:inline-size;border-radius:28px;
+border:1px solid rgba(255,255,255,.1);
+background:linear-gradient(180deg,#0a0910,#010103);
+box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(212,175,90,.06);
+user-select:none;-webkit-user-select:none;cursor:pointer}
+.glow{position:absolute;inset:0;pointer-events:none;opacity:1;
+background:radial-gradient(75% 45% at 50% 0%,var(--amb,rgba(212,175,90,.16)),transparent 72%);
+transition:opacity .6s}
+.prog{position:absolute;top:3.4cqw;left:5cqw;right:5cqw;z-index:5;display:flex;gap:1.2cqw}
+.prog i{flex:1;height:.9cqw;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.14)}
+.prog b{display:block;height:100%;background:var(--ac);transform-origin:left;transform:scaleX(0)}
+
+.sc{position:absolute;inset:0;padding:11cqw 6.5cqw 6.5cqw;display:flex;flex-direction:column;
+gap:4.5cqw;opacity:0;pointer-events:none;transition:opacity .4s ease}
+.sc.on{opacity:1;pointer-events:auto}
+.sc.mid{justify-content:center;align-items:center;text-align:center}
+.tag{font-size:2.9cqw;letter-spacing:.22em;text-transform:uppercase;color:var(--ac);
+font-weight:750;margin-bottom:2.2cqw}
+.cap h2{font-size:7.2cqw;line-height:1.1;font-weight:780;letter-spacing:-.02em}
+.cap p{margin-top:2.6cqw;font-size:3.8cqw;line-height:1.45;color:var(--mu)}
+.mock{flex:1;position:relative;display:flex;flex-direction:column;gap:2.6cqw;
+justify-content:center;min-height:0}
+.big{font-size:10.4cqw;line-height:1.08;font-weight:820;letter-spacing:-.025em}
+.big em{font-style:normal;background:linear-gradient(180deg,#fff3d6,#d4af5a);
+-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.sub{font-size:4.2cqw;line-height:1.5;color:var(--mu);max-width:80cqw;margin-top:4cqw}
+.logo{width:22cqw;height:22cqw;border-radius:6cqw;display:block;margin-bottom:5cqw;
+box-shadow:0 0 0 1px rgba(255,255,255,.1),0 0 14cqw rgba(212,175,90,.35)}
+
+/* ---------- animations (seulement transform / opacity) ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(4cqw)}to{opacity:1;transform:none}}
+@keyframes pop{0%{opacity:0;transform:scale(.4)}70%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:none}}
+@keyframes slideL{from{opacity:0;transform:translateX(9cqw)}to{opacity:1;transform:none}}
+@keyframes up{from{transform:translateY(105%)}to{transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes flash{0%{opacity:0}8%{opacity:.95}100%{opacity:0}}
+@keyframes scan{0%{transform:translateY(0)}100%{transform:translateY(58cqw)}}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes tap{0%{opacity:0;transform:scale(.3)}30%{opacity:.8}100%{opacity:0;transform:scale(1.6)}}
+@keyframes strike{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes shimmer{0%{transform:translateX(-120%)}100%{transform:translateX(220%)}}
+@keyframes swap1{0%,30%{opacity:1}36%,100%{opacity:0}}
+@keyframes swap2{0%,30%{opacity:0}36%,64%{opacity:1}70%,100%{opacity:0}}
+@keyframes swap3{0%,64%{opacity:0}70%,100%{opacity:1}}
+@keyframes ind{0%,30%{transform:translateX(0)}36%,64%{transform:translateX(100%)}70%,100%{transform:translateX(200%)}}
+.sc.on .a{animation:rise .65s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d,0s)}
+.sc.on .p{animation:pop .5s cubic-bezier(.34,1.56,.64,1) both;animation-delay:var(--d,0s)}
+.sc.on .sl{animation:slideL .55s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d,0s)}
+.phone.paused *{animation-play-state:paused!important}
+.sc:not(.on) *{animation-play-state:paused}
+
+/* ---------- scene 1 : photo ---------- */
+.cam{position:relative;align-self:center;width:78cqw;aspect-ratio:4/3.4;border-radius:5cqw;
+overflow:hidden;background:#17151d;border:1px solid rgba(255,255,255,.08)}
+.paper{position:absolute;inset:7cqw 6cqw;border-radius:2cqw;background:#efe9dc;
+transform:rotate(-2.5deg);display:grid;grid-template-columns:7cqw repeat(5,1fr);
+grid-template-rows:5cqw repeat(5,1fr);gap:.6cqw;padding:1.6cqw;color:#3a3542}
+.paper span{font-size:2cqw;font-weight:700;display:grid;place-items:center}
+.paper i{border-radius:.8cqw;background:var(--cc);opacity:.75}
+.paper .h{color:#6a6475;font-weight:600}
+.vf{position:absolute;inset:4cqw;border:.5cqw solid transparent;
+background:
+linear-gradient(var(--ac),var(--ac)) top left/8cqw .6cqw no-repeat,
+linear-gradient(var(--ac),var(--ac)) top left/.6cqw 8cqw no-repeat,
+linear-gradient(var(--ac),var(--ac)) top right/8cqw .6cqw no-repeat,
+linear-gradient(var(--ac),var(--ac)) top right/.6cqw 8cqw no-repeat,
+linear-gradient(var(--ac),var(--ac)) bottom left/8cqw .6cqw no-repeat,
+linear-gradient(var(--ac),var(--ac)) bottom left/.6cqw 8cqw no-repeat,
+linear-gradient(var(--ac),var(--ac)) bottom right/8cqw .6cqw no-repeat,
+linear-gradient(var(--ac),var(--ac)) bottom right/.6cqw 8cqw no-repeat}
+.sc.on .vf{animation:beat 1.4s ease-in-out 2 both}
+.fl{position:absolute;inset:0;background:#fff;opacity:0}
+.sc.on .fl{animation:flash .9s ease-out 2.9s both}
+.sline{position:absolute;left:4cqw;right:4cqw;top:4cqw;height:1cqw;border-radius:9px;opacity:0;
+background:linear-gradient(90deg,transparent,var(--al),transparent);
+box-shadow:0 0 6cqw rgba(243,220,160,.8)}
+.sc.on .sline{animation:fadeIn .2s 3.6s both,scan 1.6s ease-in-out 3.6s 2 alternate both}
+.shutter{align-self:center;width:15cqw;height:15cqw;border-radius:50%;border:1cqw solid #fff;
+display:grid;place-items:center;margin-top:3cqw}
+.shutter i{width:10cqw;height:10cqw;border-radius:50%;background:#fff}
+.sc.on .shutter i{animation:beat .3s ease-in-out 2.7s 2}
+.opts{display:flex;justify-content:center;gap:2cqw;margin-top:1cqw}
+.opts span{font-size:2.7cqw;padding:1.6cqw 3cqw;border-radius:99px;color:var(--mu);
+border:1px solid rgba(255,255,255,.12)}
+
+/* ---------- scene 2 : verification ---------- */
+.rv{display:grid;grid-template-columns:repeat(5,1fr);gap:1.4cqw}
+.rv .dh{font-size:2.4cqw;color:var(--mu);font-weight:750;letter-spacing:.1em;text-align:center;padding-bottom:1cqw}
+.cl{position:relative;border-radius:1.8cqw;padding:1.6cqw 1.2cqw;border-left:.8cqw solid var(--cc);
+background:color-mix(in srgb,var(--cc) 18%,#0c0b12);font-size:2.3cqw;font-weight:700;line-height:1.2;
+min-height:var(--h,9cqw);overflow:hidden}
+.cl small{display:block;font-weight:500;color:#c9c6d6;font-size:1.9cqw;margin-top:.4cqw}
+.cl.g{outline:.35cqw dashed color-mix(in srgb,var(--cc) 80%,#fff);outline-offset:-.35cqw}
+.sc.on .cl.g{animation:pop .5s both var(--d,0s)}
+.fix{position:absolute;inset:0;border-radius:1.8cqw;background:color-mix(in srgb,var(--cc) 18%,#0c0b12);
+border-left:.8cqw solid var(--cc);padding:1.6cqw 1.2cqw;opacity:0}
+.sc.on .fix{animation:fadeIn .3s 5.4s both}
+.tapdot{position:absolute;width:12cqw;height:12cqw;margin:-6cqw 0 0 -6cqw;border-radius:50%;
+background:radial-gradient(circle,rgba(243,220,160,.9),rgba(243,220,160,0) 70%);opacity:0;pointer-events:none}
+.sc.on .tapdot{animation:tap .9s ease-out var(--d,0s) both}
+.ok{align-self:center;margin-top:3cqw;font-size:3.6cqw;font-weight:750;padding:2.6cqw 8cqw;border-radius:3cqw;
+background:linear-gradient(180deg,#fff,#d4d7e6);color:#06060a}
+
+/* ---------- scene 3 : la journee ---------- */
+.tl{position:relative;display:grid;gap:1.5cqw}
+.tl::before{content:"";position:absolute;left:12.2cqw;top:2cqw;bottom:2cqw;width:.4cqw;
+background:rgba(255,255,255,.12);border-radius:9px}
+.ev{display:grid;grid-template-columns:10cqw 1fr;gap:4.4cqw;align-items:center}
+.ev b{font-size:2.6cqw;text-align:right;font-variant-numeric:tabular-nums;color:#d7d5e2}
+.ev div{position:relative;border-radius:2.2cqw;padding:1.7cqw 2.6cqw;font-size:3cqw;font-weight:650;
+border-left:.8cqw solid var(--cc);background:color-mix(in srgb,var(--cc) var(--m,9%),#0c0b12)}
+.ev div::before{content:"";position:absolute;left:-4.2cqw;top:50%;width:2cqw;height:2cqw;margin-top:-1cqw;
+border-radius:50%;border:.45cqw solid var(--cc);background:#0a0910}
+.ev.c div{--m:20%}
+.ev.n div{box-shadow:0 0 0 .3cqw color-mix(in srgb,var(--cc) 60%,transparent)}
+.ev small{color:var(--mu);font-weight:500;font-size:2.3cqw;margin-left:1.4cqw}
+
+/* ---------- scene 4 : vues ---------- */
+.seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:.8cqw;border-radius:3cqw;
+border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03)}
+.seg span{position:relative;z-index:1;text-align:center;font-size:3.2cqw;font-weight:650;padding:2cqw 0;color:var(--mu)}
+.seg i{position:absolute;top:.8cqw;bottom:.8cqw;left:.8cqw;width:calc((100% - 1.6cqw)/3);border-radius:2.4cqw;
+background:linear-gradient(180deg,rgba(212,175,90,.3),rgba(212,175,90,.1));box-shadow:inset 0 0 0 1px rgba(212,175,90,.45)}
+.sc.on .seg i{animation:ind 8.4s cubic-bezier(.32,1.24,.5,1) .4s both}
+.views{position:relative;height:72cqw}
+.vw{position:absolute;inset:0;opacity:0}
+.sc.on .v1{animation:swap1 8.4s .4s both}
+.sc.on .v2{animation:swap2 8.4s .4s both}
+.sc.on .v3{animation:swap3 8.4s .4s both}
+.vlab{font-size:3cqw;color:var(--al);font-weight:700;margin-bottom:2cqw}
+.wk{display:grid;grid-template-columns:repeat(5,1fr);gap:1.2cqw}
+.wk div{display:grid;gap:1cqw;align-content:start}
+.wk b{font-size:2.4cqw;color:var(--mu);text-align:center}
+.wk i{display:block;height:var(--h,6cqw);border-radius:1.2cqw;border-left:.7cqw solid var(--cc);
+background:color-mix(in srgb,var(--cc) 16%,#0c0b12)}
+.mo{display:grid;grid-template-columns:repeat(7,1fr);gap:1cqw}
+.mo span{aspect-ratio:1/1.05;border-radius:1.6cqw;background:rgba(255,255,255,.035);font-size:2.4cqw;
+font-weight:700;display:grid;justify-items:center;align-content:start;padding-top:1.2cqw;gap:.8cqw;color:#cfcddb}
+.mo span.t{background:rgba(212,175,90,.16);box-shadow:inset 0 0 0 .3cqw var(--ac);color:#fff3d6}
+.mo span.o{opacity:.3}
+.dt{display:flex;gap:.6cqw}
+.dt i{width:1.2cqw;height:1.2cqw;border-radius:50%;background:var(--cc)}
+
+/* ---------- scene 5 : a l'avance ---------- */
+.sheet{position:absolute;left:0;right:0;bottom:0;border-radius:5cqw 5cqw 0 0;padding:5cqw 5cqw 6cqw;
+background:#12111a;border:1px solid rgba(255,255,255,.1);border-bottom:0;transform:translateY(105%);
+box-shadow:0 -6cqw 12cqw rgba(0,0,0,.6)}
+.sc.on .sheet{animation:up .6s cubic-bezier(.22,1,.36,1) 1.6s both}
+.sheet h4{font-size:4cqw;margin-bottom:3cqw}
+.fld{border:1px solid rgba(255,255,255,.14);border-radius:2.4cqw;padding:2.4cqw 3cqw;font-size:3.2cqw;
+margin-bottom:2.2cqw;color:#dedbe9;position:relative;overflow:hidden;white-space:nowrap}
+.fld .ty{display:inline-block;overflow:hidden;vertical-align:bottom;max-width:0;
+animation:none}
+.sc.on .fld .ty{animation:typing 1.6s steps(22) 2.4s both}
+@keyframes typing{to{max-width:60cqw}}
+.chips{display:flex;gap:1.6cqw;flex-wrap:wrap}
+.chips span{font-size:2.6cqw;padding:1.4cqw 2.8cqw;border-radius:99px;border:1px solid rgba(255,255,255,.14);color:var(--mu)}
+.chips span.on{border-color:var(--in);color:#fff;background:rgba(154,164,255,.16)}
+.save{margin-top:3cqw;text-align:center;font-size:3.4cqw;font-weight:750;padding:2.6cqw;border-radius:2.6cqw;
+background:linear-gradient(180deg,#fff,#d4d7e6);color:#06060a}
+.sc.on .newdot{animation:pop .5s cubic-bezier(.34,1.56,.64,1) 5.4s both}
+.sc.on .sheet.out{animation:up .6s cubic-bezier(.22,1,.36,1) 1.6s both,sheetOut .45s ease-in 5s forwards}
+@keyframes sheetOut{to{transform:translateY(110%)}}
+
+/* ---------- scene 6 : cocher / barrer ---------- */
+.tk{display:flex;align-items:center;gap:3cqw;padding:2.4cqw 3cqw;border-radius:3cqw;background:rgba(255,255,255,.035);
+font-size:3.5cqw;font-weight:620}
+.ck{position:relative;width:7cqw;height:7cqw;border-radius:50%;border:.6cqw solid #5b5868;flex:none}
+.ck::after{content:"";position:absolute;inset:-.6cqw;border-radius:50%;background:#2dd47b;transform:scale(0);opacity:0}
+.ck svg{position:absolute;inset:1cqw;width:3.8cqw;height:3.8cqw;stroke:#04140b;stroke-width:3.4;fill:none;
+stroke-linecap:round;stroke-linejoin:round;z-index:1;opacity:0}
+.sc.on .tk.d .ck::after{animation:pop .45s cubic-bezier(.34,1.56,.64,1) var(--d) both}
+.sc.on .tk.d .ck svg{animation:fadeIn .2s calc(var(--d) + .2s) both}
+.tt{position:relative}
+.tt::after{content:"";position:absolute;left:0;right:0;top:55%;height:.4cqw;background:currentColor;
+transform:scaleX(0);transform-origin:left}
+.sc.on .tk.d .tt::after,.sc.on .tk.s .tt::after{animation:strike .45s ease-out var(--d) both}
+.sc.on .tk.d .tt{animation:toG .3s var(--d) both}
+@keyframes toG{to{color:#9fe8be}}
+.sc.on .tk.s{animation:dim .4s var(--d) both}
+@keyframes dim{to{opacity:.45}}
+.tk em{margin-left:auto;font-style:normal;font-size:2.4cqw;color:var(--mu)}
+.score{align-self:center;display:flex;align-items:center;gap:3cqw;margin-top:2cqw}
+.ring{position:relative;width:16cqw;height:16cqw;border-radius:50%;
+background:conic-gradient(var(--ac) 0 75%,rgba(255,255,255,.1) 0)}
+.ring::after{content:"75%";position:absolute;inset:1.6cqw;border-radius:50%;background:#0b0a11;display:grid;
+place-items:center;font-size:3.4cqw;font-weight:780}
+.score span{font-size:3.2cqw;color:var(--mu);max-width:44cqw}
+
+/* ---------- scene 7 : modifier ---------- */
+.edit{border-radius:4cqw;padding:4cqw;background:#12111a;border:1px solid rgba(255,255,255,.1)}
+.edit h4{font-size:4cqw;margin-bottom:3cqw}
+.tm{display:flex;gap:2cqw;align-items:center;font-size:3.6cqw;margin-bottom:3cqw}
+.tm span{position:relative;border:1px solid rgba(255,255,255,.14);border-radius:2.2cqw;padding:2cqw 3cqw;
+font-variant-numeric:tabular-nums;overflow:hidden;min-width:16cqw;text-align:center}
+.tm .old,.tm .new{display:block}
+.tm .new{position:absolute;inset:0;padding:2cqw 3cqw;color:var(--al);opacity:0}
+.sc.on .tm .old{animation:fadeOut .3s 2.4s both}
+.sc.on .tm .new{animation:fadeIn .3s 2.5s both}
+.sc.on .scope .s2{animation:onC .01s 4.2s both}
+.sc.on .scope .s1{animation:offC .01s 4.2s both}
+@keyframes onC{to{border-color:var(--ac);color:#fff3d6;background:rgba(212,175,90,.16)}}
+@keyframes offC{to{border-color:rgba(255,255,255,.14);color:var(--mu);background:transparent}}
+.scope span.s1{border-color:var(--ac);color:#fff3d6;background:rgba(212,175,90,.16)}
+.free{display:flex;flex-wrap:wrap;gap:2cqw;margin-top:2cqw}
+.free span{font-size:2.8cqw;padding:1.6cqw 3cqw;border-radius:2cqw;border:1px dashed rgba(212,175,90,.4);color:#cdb98a}
+
+/* ---------- fin ---------- */
+.btns{display:flex;flex-direction:column;gap:2.6cqw;margin-top:6cqw;width:66cqw}
+.btn{display:block;text-align:center;text-decoration:none;font-size:4cqw;font-weight:700;padding:3.4cqw;
+border-radius:99px;color:#ecebf2;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05)}
+.btn.pri{background:linear-gradient(180deg,#f3dca0,#d4af5a);color:#120d02;border-color:transparent;
+box-shadow:0 2cqw 8cqw -2cqw rgba(212,175,90,.6)}
+
+/* ---------- commandes ---------- */
+.ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.ctl button,.ctl a{font:inherit;font-size:14px;color:#ecebf2;background:rgba(255,255,255,.06);text-decoration:none;
+border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:9px 16px;cursor:pointer;display:flex;
+align-items:center;gap:6px;min-height:40px}
+.ctl button:hover,.ctl a:hover{border-color:var(--ac)}
+.ctl button.on{border-color:var(--ac);color:var(--al)}
+.ctl svg{width:16px;height:16px;fill:currentColor}
+.sp{width:1px;height:22px;background:rgba(255,255,255,.14)}
+@media (prefers-reduced-motion:reduce){
+.sc.on *{animation-duration:.01s!important;animation-delay:0s!important}
+.sc.on .v1,.sc.on .v2,.sc.on .v3,.sc.on .seg i{animation:none!important}
+.sc.on .v3{opacity:1}.sc.on .seg i{transform:translateX(200%)}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="phone" id="phone">
+<div class="glow" id="glow"></div>
+<div class="prog" id="prog"></div>
+
+<!-- 0. Accroche -->
+<section class="sc mid">
+<img class="logo p" src="logo-square.png" alt="">
+<h1 class="big a" style="--d:.3s" data-h="k0t"></h1>
+<p class="sub a" style="--d:1.2s" data-k="k0s"></p>
+</section>
+
+<!-- 1. Photo -->
+<section class="sc">
+<div class="cap a"><div class="tag" data-k="k1g"></div><h2 data-k="k1t"></h2><p data-k="k1s"></p></div>
+<div class="mock">
+<div class="cam a" style="--d:.3s">
+<div class="paper" id="paper"></div>
+<div class="vf"></div>
+<div class="sline"></div>
+<div class="fl"></div>
+</div>
+<div class="shutter a" style="--d:.5s"><i></i></div>
+<div class="opts a" style="--d:.7s"><span data-k="k1a"></span><span data-k="k1b"></span><span>.ics</span></div>
+</div>
+</section>
+
+<!-- 2. Verification -->
+<section class="sc">
+<div class="cap a"><div class="tag" data-k="k2g"></div><h2 data-k="k2t"></h2><p data-k="k2s"></p></div>
+<div class="mock">
+<div class="rv" id="rv"></div>
+<div class="ok a" style="--d:6.4s" data-k="k2b"></div>
+</div>
+</section>
+
+<!-- 3. La journee -->
+<section class="sc">
+<div class="cap a"><div class="tag" data-k="k3g"></div><h2 data-k="k3t"></h2></div>
+<div class="mock"><div class="tl" id="tl"></div></div>
+</section>
+
+<!-- 4. Vues -->
+<section class="sc">
+<div class="cap a"><div class="tag" data-k="k4g"></div><h2 data-k="k4t"></h2><p data-k="k4s"></p></div>
+<div class="mock">
+<div class="seg a" style="--d:.2s"><i></i><span data-k="kD"></span><span data-k="kW"></span><span data-k="kM"></span></div>
+<div class="views">
+<div class="vw v1" id="v1"></div>
+<div class="vw v2" id="v2"></div>
+<div class="vw v3" id="v3"></div>
+</div>
+</div>
+</section>
+
+<!-- 5. A l'avance -->
+<section class="sc">
+<div class="cap a"><div class="tag" data-k="k5g"></div><h2 data-k="k5t"></h2><p data-k="k5s"></p></div>
+<div class="mock">
+<div class="mo a" id="mo5" style="--d:.3s"></div>
+<div class="sheet out">
+<h4 data-k="k5h"></h4>
+<div class="fld"><span class="ty" data-k="k5f"></span></div>
+<div class="fld" data-k="k5d"></div>
+<div class="chips"><span class="on" data-k="kc1"></span><span data-k="kc2"></span><span data-k="kc3"></span></div>
+<div class="save" data-k="k5b"></div>
+</div>
+</div>
+</section>
+
+<!-- 6. Cocher / barrer -->
+<section class="sc">
+<div class="cap a"><div class="tag" data-k="k6g"></div><h2 data-k="k6t"></h2><p data-k="k6s"></p></div>
+<div class="mock" id="tk6"></div>
+</section>
+
+<!-- 7. Modifier -->
+<section class="sc">
+<div class="cap a"><div class="tag" data-k="k7g"></div><h2 data-k="k7t"></h2><p data-k="k7s"></p></div>
+<div class="mock">
+<div class="edit a" style="--d:.4s">
+<h4 data-k="k7h"></h4>
+<div class="tm"><span><i class="old">17:30</i><i class="new">18:00</i></span><b>→</b><span>19:00</span></div>
+<div class="chips scope"><span class="s1" data-k="k7a"></span><span class="s2" data-k="k7b"></span></div>
+</div>
+<div class="free a" style="--d:5.2s"><span data-k="k7c"></span><span data-k="k7d"></span><span data-k="k7e"></span></div>
+</div>
+</section>
+
+<!-- 8. Fin -->
+<section class="sc mid">
+<h2 class="big a" data-h="k8t"></h2>
+<p class="sub a" style="--d:.5s" data-k="k8s"></p>
+<div class="btns a" style="--d:.9s">
+<a class="btn pri" id="bopen" href="index.html#plan" data-k="k8a"></a>
+<a class="btn" href="#" id="bagain" data-k="k8b"></a>
+</div>
+</section>
+</div>
+
+<div class="ctl">
+<button id="bprev" type="button" aria-label="Précédent"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12L19 5v14z"/></svg></button>
+<button id="bplay" type="button"></button>
+<button id="bnext" type="button" aria-label="Suivant"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM14.5 12L5 19V5z"/></svg></button>
+<span class="sp"></span>
+<button data-l="fr" type="button">FR</button>
+<button data-l="en" type="button">EN</button>
+<span class="sp"></span>
+<a href="index.html#plan" id="bback" data-k="kback"></a>
+</div>
+</main>
+
+<script>
+(function () {
+'use strict';
+/* duree de chaque scene (ms) : ~75 s au total */
+var D = [6500, 8500, 9000, 9500, 9000, 8000, 8000, 8500, 9000];
+var AMB = ['rgba(212,175,90,.2)', 'rgba(212,175,90,.14)', 'rgba(111,168,255,.16)',
+'rgba(212,175,90,.16)', 'rgba(154,164,255,.16)', 'rgba(212,175,90,.16)',
+'rgba(45,212,123,.14)', 'rgba(212,175,90,.15)', 'rgba(212,175,90,.22)'];
+var T = {
+fr: {
+k0t: 'Ton emploi du temps te dit où être.<br><em>Pas quoi faire du reste.</em>',
+k0s: 'En 1 minute, Just do le transforme en plan complet, du réveil au coucher.',
+k1g: 'Étape 1', k1t: 'Prends-le en photo', k1s: 'Ou importe une capture, ou le fichier .ics de Pronote / ton ENT.',
+k1a: 'Photo', k1b: 'Image',
+k2g: 'Étape 2', k2t: 'Vérifie en 10 secondes', k2s: "L'app repère tes cours. Une case douteuse ? Un doigt suffit pour corriger.",
+k2b: "C'est bon",
+k3g: 'Étape 3', k3t: 'Ta journée se construit toute seule',
+k4g: 'Trois vues', k4t: 'Jour. Semaine. Mois.', k4s: 'Glisse pour passer au jour, à la semaine ou au mois suivant.',
+kD: 'Jour', kW: 'Semaine', kM: 'Mois',
+k5g: "À l'avance", k5t: 'Programme ce qui arrive', k5s: 'Un DS jeudi prochain ? Touche le jour, écris, c\'est noté.',
+k5h: 'Nouvelle tâche', k5f: 'Réviser le DS de maths', k5d: 'jeu. 17 déc. · 17:00 → 18:30',
+kc1: 'Travail', kc2: 'Sport', kc3: 'Perso', k5b: 'Enregistrer',
+k6g: 'Chaque jour', k6t: 'Coche. Ou barre.', k6s: 'Sois honnête : ce qui est barré ne compte pas. Ce qui est coché te fait avancer.',
+k7g: 'Liberté totale', k7t: 'Tout se modifie', k7s: 'Touche un créneau : horaires, tâches, pour ce jour seulement ou chaque semaine.',
+k7h: 'Sport', k7a: 'Chaque semaine', k7b: 'Ce jour seulement', k7c: 'Pas cours ce jour', k7d: '+ Libre 1h30', k7e: 'Re-proposer les plages',
+k8t: 'Le plan est prêt.<br><em>À toi de jouer.</em>', k8s: 'Ouvre Planifier la discipline et donne ton emploi du temps.',
+k8a: 'Ouvrir Planifier', k8b: 'Revoir le tuto', kback: "Retour à l'app",
+play: 'Lecture', pause: 'Pause', again: 'Rejouer',
+days: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+cls: [['Maths', 'S. 204'], ['Anglais', 'S. 12'], ['Physique', 'Labo'], ['Histoire', 'S. 31'], ['NSI', 'S. 108'], ['Philo', 'S. 9'], ['EPS', 'Gymnase']],
+day: [['06:30', 'Réveil & routine', '#8f95d6', ''], ['07:30', 'Trajet', '#8a8a9c', '20 min'], ['08:00', 'Maths', '#6fa8ff', 'c'],
+['10:00', 'Anglais', '#ff8f6b', 'c'], ['12:15', 'Déjeuner', '#f0b438', ''], ['13:30', 'Physique', '#4fd1a1', 'c'],
+['17:30', 'Sport', '#ff7a7a', 'n'], ['19:30', 'Dîner & déconnexion', '#f0b438', ''], ['20:15', 'Révisions : DS maths', '#9aa4ff', ''],
+['22:30', 'Coucher', '#8f95d6', '']],
+tasks: [['Exos de maths p. 42', 'd', '1.4s'], ['Fiche histoire', 'd', '2.6s'], ['Lire 20 pages', 's', '3.8s'], ['Réviser le DS', 'd', '5s']],
+dropped: 'barré'
+},
+en: {
+k0t: 'Your timetable tells you where to be.<br><em>Not what to do with the rest.</em>',
+k0s: 'In 1 minute, Just do turns it into a complete plan, from waking up to bedtime.',
+k1g: 'Step 1', k1t: 'Snap a photo', k1s: 'Or import a screenshot, or your school calendar .ics file.',
+k1a: 'Photo', k1b: 'Image',
+k2g: 'Step 2', k2t: 'Check it in 10 seconds', k2s: 'The app finds your classes. Something off? One tap fixes it.',
+k2b: 'Looks good',
+k3g: 'Step 3', k3t: 'Your day builds itself',
+k4g: 'Three views', k4t: 'Day. Week. Month.', k4s: 'Swipe to move to the next day, week or month.',
+kD: 'Day', kW: 'Week', kM: 'Month',
+k5g: 'Ahead of time', k5t: "Plan what's coming", k5s: 'A test next Thursday? Tap the day, type, done.',
+k5h: 'New task', k5f: 'Study for the maths test', k5d: 'Thu 17 Dec · 17:00 → 18:30',
+kc1: 'Study', kc2: 'Workout', kc3: 'Personal', k5b: 'Save',
+k6g: 'Every day', k6t: 'Tick it. Or strike it.', k6s: "Be honest: struck tasks don't count. Ticked ones move you forward.",
+k7g: 'Total freedom', k7t: 'Change anything', k7s: 'Tap a slot: times, tasks, for this day only or every week.',
+k7h: 'Workout', k7a: 'Every week', k7b: 'This day only', k7c: 'No class this day', k7d: '+ Free 1h30', k7e: 'Re-suggest blocks',
+k8t: 'Your plan is ready.<br><em>Your move.</em>', k8s: 'Open Plan your discipline and give it your timetable.',
+k8a: 'Open Plan', k8b: 'Watch again', kback: 'Back to the app',
+play: 'Play', pause: 'Pause', again: 'Replay',
+days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+cls: [['Maths', 'R. 204'], ['English', 'R. 12'], ['Physics', 'Lab'], ['History', 'R. 31'], ['CS', 'R. 108'], ['Philosophy', 'R. 9'], ['PE', 'Gym']],
+day: [['06:30', 'Wake up & routine', '#8f95d6', ''], ['07:30', 'Commute', '#8a8a9c', '20 min'], ['08:00', 'Maths', '#6fa8ff', 'c'],
+['10:00', 'English', '#ff8f6b', 'c'], ['12:15', 'Lunch', '#f0b438', ''], ['13:30', 'Physics', '#4fd1a1', 'c'],
+['17:30', 'Workout', '#ff7a7a', 'n'], ['19:30', 'Dinner & unwind', '#f0b438', ''], ['20:15', 'Study: maths test', '#9aa4ff', ''],
+['22:30', 'Bedtime', '#8f95d6', '']],
+tasks: [['Maths exercises p. 42', 'd', '1.4s'], ['History notes', 'd', '2.6s'], ['Read 20 pages', 's', '3.8s'], ['Study for the test', 'd', '5s']],
+dropped: 'struck'
+}
+};
+var COLS = ['#6fa8ff', '#ff8f6b', '#4fd1a1', '#c58bff', '#f0b438', '#ff6b9a', '#4cc3e8'];
+var ICO = {
+play: '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',
+pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
+redo: '<svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>'
+};
+var CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var qs = new URLSearchParams(location.search);
+var lang = qs.get('lang') === 'en' ? 'en' : (qs.get('lang') === 'fr' ? 'fr'
+: (localStorage.getItem('justdo-lang') === 'en' ? 'en' : 'fr'));
+var phone = $('#phone');
+var scenes = $$('.sc');
+var cur = 0, local = 0, last = performance.now(), paused = false, ended = false;
+var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+
+/* --- maquettes construites selon la langue --- */
+function build() {
+var L = T[lang];
+/* papier photographie : 5 jours, quelques cours colores */
+var p = '<span></span>' + L.days.slice(0, 5).map(function (d) { return '<span class="h">' + d + '</span>'; }).join('');
+var grid = [[0, 1, 2, 0, 4], [3, 0, 1, 2, 4], [-1, 2, -1, 3, 0], [4, 3, 0, 1, -1], [1, -1, 4, 0, 2]];
+['8h', '10h', '13h', '15h', '17h'].forEach(function (h, r) {
+p += '<span class="h">' + h + '</span>';
+grid[r].forEach(function (c) { p += c < 0 ? '<span></span>' : '<i style="--cc:' + COLS[c] + '"></i>'; });
+});
+$('#paper').innerHTML = p;
+/* verification */
+var rv = L.days.slice(0, 5).map(function (d) { return '<div class="dh">' + d + '</div>'; }).join('');
+var cols = [[0, 1, 5], [2, 3], [4, 0, 6], [1, 2], [3, 4, 0]];
+var k = 0;
+for (var row = 0; row < 3; row++) {
+for (var d = 0; d < 5; d++) {
+var ci = cols[d][row];
+if (ci == null) { rv += '<div></div>'; continue; }
+var guess = d === 2 && row === 1;
+var delay = (0.9 + k * 0.18).toFixed(2) + 's';
+k++;
+rv += '<div class="cl p' + (guess ? ' g' : '') + '" style="--cc:' + COLS[ci] + ';--d:' + delay +
+';--h:' + (row === 0 ? 11 : 9) + 'cqw">' + (guess ? '?' + '<small>14:??</small>' : L.cls[ci][0] + '<small>' +
+L.cls[ci][1] + '</small>') + (guess ? '<div class="fix">' + L.cls[ci][0] + '<small>14:00 – 15:00</small></div>' +
+'<i class="tapdot" style="left:50%;top:50%;--d:5.1s"></i>' : '') + '</div>';
+}
+}
+$('#rv').innerHTML = rv;
+/* journee */
+$('#tl').innerHTML = L.day.map(function (e, i) {
+return '<div class="ev sl' + (e[3] === 'c' ? ' c' : e[3] === 'n' ? ' n' : '') + '" style="--d:' +
+(0.5 + i * 0.55).toFixed(2) + 's;--cc:' + e[2] + '"><b>' + e[0] + '</b><div>' + e[1] +
+(e[3] && e[3] !== 'c' && e[3] !== 'n' ? '<small>' + e[3] + '</small>' : '') + '</div></div>';
+}).join('');
+/* vues */
+$('#v1').innerHTML = '<div class="vlab">' + L.days[3] + ' 10</div><div class="tl">' + L.day.slice(2, 8).map(function (e) {
+return '<div class="ev' + (e[3] === 'c' ? ' c' : '') + '" style="--cc:' + e[2] + '"><b>' + e[0] + '</b><div>' + e[1] + '</div></div>';
+}).join('') + '</div>';
+var wk = '<div class="vlab">7 – 13</div><div class="wk">';
+for (var w = 0; w < 5; w++) {
+wk += '<div><b>' + L.days[w] + '</b>';
+for (var j = 0; j < 5; j++) {
+var c = COLS[(w + j * 2) % 7];
+wk += '<i style="--cc:' + (j === 3 ? '#ff7a7a' : j === 4 ? '#9aa4ff' : c) + ';--h:' + (5 + (w * 3 + j) % 4 * 1.6) + 'cqw"></i>';
+}
+wk += '</div>';
+}
+$('#v2').innerHTML = wk + '</div>';
+$('#v3').innerHTML = '<div class="vlab">' + (lang === 'fr' ? 'Décembre' : 'December') + '</div>' + monthHtml(10, false);
+$('#mo5').innerHTML = monthHtml(10, true);
+/* taches */
+$('#tk6').innerHTML = L.tasks.map(function (x, i) {
+return '<div class="tk a ' + x[1] + '" style="--d:' + x[2] + ';animation-delay:' + (0.3 + i * 0.15) + 's">' +
+'<span class="ck">' + CHECK + '</span><span class="tt">' + x[0] + '</span>' +
+(x[1] === 's' ? '<em>' + L.dropped + '</em>' : '') + '</div>';
+}).join('') + '<div class="score a" style="--d:5.6s"><div class="ring"></div><span>' +
+(lang === 'fr' ? '3 sur 4 validées aujourd\'hui. Continue.' : '3 of 4 done today. Keep going.') + '</span></div>';
+}
+function monthHtml(today, withNew) {
+var h = '';
+for (var i = 0; i < 35; i++) {
+var n = i - 1;
+var out = n < 1 || n > 31;
+var dots = '';
+if (!out && (i % 7) < 5) dots += '<i style="--cc:#6fa8ff"></i>';
+if (!out && (n === 3 || n === 8 || n === 12 || n === 22)) dots += '<i style="--cc:#d4af5a"></i>';
+if (!out && n < today && n % 3 === 0) dots += '<i style="--cc:#2dd47b"></i>';
+if (withNew && n === 17) dots += '<i class="newdot" style="--cc:#d4af5a"></i>';
+h += '<span class="' + (out ? 'o' : n === today ? 't' : '') + '">' + (out ? (n < 1 ? 30 + n : n - 31) : n) +
+'<span class="dt" style="display:flex;padding:0;background:none">' + dots + '</span></span>';
+}
+return '<div class="mo">' + h + '</div>';
+}
+
+/* --- textes --- */
+function apply() {
+var L = T[lang];
+document.documentElement.lang = lang;
+$$('[data-k]').forEach(function (el) { var v = L[el.dataset.k]; if (v != null) el.textContent = v; });
+$$('[data-h]').forEach(function (el) { el.innerHTML = L[el.dataset.h]; });
+$$('[data-l]').forEach(function (b) { b.classList.toggle('on', b.dataset.l === lang); });
+build();
+updateBtn();
+}
+function setLang(l) {
+lang = l;
+apply();
+go(cur);
+}
+
+/* --- lecture --- */
+var prog = $('#prog');
+prog.innerHTML = D.map(function () { return '<i><b></b></i>'; }).join('');
+var bars = $$('#prog b');
+function updateBtn() {
+var L = T[lang];
+var b = $('#bplay');
+b.innerHTML = ended ? ICO.redo + L.again : (paused ? ICO.play + L.play : ICO.pause + L.pause);
+}
+function show(i) {
+scenes.forEach(function (s, k) { if (k !== i) s.classList.remove('on'); });
+var s = scenes[i];
+s.classList.remove('on');
+void s.offsetWidth; /* relance les animations de la scene */
+s.classList.add('on');
+phone.style.setProperty('--amb', AMB[i]);
+}
+function go(i) {
+cur = clamp(i, 0, D.length - 1);
+local = 0;
+ended = false;
+show(cur);
+updateBtn();
+}
+function setPaused(p) {
+paused = p;
+phone.classList.toggle('paused', p);
+updateBtn();
+}
+function toggle() {
+if (ended) { setPaused(false); go(0); return; }
+setPaused(!paused);
+}
+function next() { if (cur < D.length - 1) go(cur + 1); }
+function prev() { if (local > 1500 || cur === 0) go(cur); else go(cur - 1); }
+
+function tick(now) {
+var dt = Math.min(100, now - last);
+last = now;
+if (!paused && !ended && !document.hidden) {
+local += dt;
+if (local >= D[cur]) {
+if (cur < D.length - 1) go(cur + 1);
+else { local = D[cur]; ended = true; updateBtn(); }
+}
+}
+for (var i = 0; i < bars.length; i++) {
+var v = i < cur ? 1 : (i === cur ? local / D[cur] : 0);
+bars[i].style.transform = 'scaleX(' + v.toFixed(3) + ')';
+}
+requestAnimationFrame(tick);
+}
+
+phone.addEventListener('click', function (e) {
+if (e.target.closest('a,button')) return;
+var r = phone.getBoundingClientRect();
+var x = (e.clientX - r.left) / r.width;
+if (x < 0.33) prev();
+else if (x > 0.67) next();
+else toggle();
+});
+$('#bplay').onclick = toggle;
+$('#bprev').onclick = prev;
+$('#bnext').onclick = next;
+$('#bagain').onclick = function (e) { e.preventDefault(); setPaused(false); go(0); };
+$$('[data-l]').forEach(function (b) { b.onclick = function () { setLang(b.dataset.l); }; });
+document.addEventListener('keydown', function (e) {
+if (e.key === ' ') { e.preventDefault(); toggle(); }
+else if (e.key === 'ArrowRight') next();
+else if (e.key === 'ArrowLeft') prev();
+});
+document.addEventListener('visibilitychange', function () { last = performance.now(); });
+
+apply();
+show(0);
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

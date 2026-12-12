@@ -191,6 +191,24 @@
   flex-shrink: 0;
 }
 
+/* Fenetre "Rejoins-nous" (Discord) */
+.maj-dc-text {
+  margin-top: 10px;
+  color: var(--mut);
+  font-size: 14.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+.maj-dc .maj-ico {
+  color: #b9c0ff;
+}
+.maj-later {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  flex-shrink: 0;
+}
+
 @keyframes majPop {
   from { transform: scale(0.5) rotate(-12deg); opacity: 0; }
   to { transform: none; opacity: 1; }

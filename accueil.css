@@ -1,8 +1,5 @@
 /* Just do - Accueil : ecran d'applications (repris de la version d'origine) */
 #home-view { padding-top: 6px; }
-#home-view:not(.hidden) {
-  animation: pageIn .26s var(--ease) backwards;
-}
 
 /* Salutation */
 .home-hero {

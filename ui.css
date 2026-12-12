@@ -1,0 +1,345 @@
+/* ==========================================================================
+   Just do v1.2.0 - ui.css : regles globales (barre du haut, rangs, sommeil,
+   parametres, mode performance). Elles vivaient dans planning.css ; ce
+   fichier est charge exactement a la meme place, l'ordre de priorite ne
+   change donc pas.
+   ========================================================================== */
+
+:root {
+  --pls: var(--spring, cubic-bezier(.3, 1.35, .5, 1));
+}
+
+/* 1. RANGS DANS LA BARRE DU HAUT ------------------------------------------ */
+
+#rk-chip {
+  cursor: pointer;
+  gap: 7px;
+  border-color: color-mix(in srgb, var(--rk-c, var(--rc, var(--acc))) 42%,
+    var(--line2));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--rk-c, var(--rc, var(--acc))) 16%, transparent),
+    rgba(255, 255, 255, .02)
+  );
+  box-shadow: 0 0 18px -6px color-mix(in srgb, var(--rk-c, var(--rc, var(--acc))) 55%,
+    transparent);
+  transition: transform .18s var(--ease), border-color .2s, box-shadow .2s;
+}
+#rk-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--rk-c, var(--rc, var(--acc)));
+}
+.rk-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rk-c, var(--rc, var(--acc)));
+  box-shadow: 0 0 8px var(--rk-c, var(--rc, var(--acc)));
+}
+
+
+/* 2. BOUTON "CHANGER MES ACTIVITES" MIS EN VALEUR ------------------------- */
+
+.chip.chip-accent {
+  background: linear-gradient(
+    135deg, rgba(154, 164, 255, .24), rgba(110, 122, 255, .12)
+  );
+  border: 1px solid rgba(154, 164, 255, .65);
+  color: #ffffff;
+  font-weight: 650;
+  box-shadow:
+    0 4px 16px -4px rgba(154, 164, 255, .4),
+    inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.chip.chip-accent:hover {
+  background: linear-gradient(
+    135deg, rgba(154, 164, 255, .36), rgba(110, 122, 255, .22)
+  );
+  border-color: #b8c0ff;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px -4px rgba(154, 164, 255, .58);
+}
+
+
+/* 3. SOMMEIL : 4 NIVEAUX DE COULEURS -------------------------------------- */
+
+.c-gd {
+  background: rgba(10, 118, 62, .86) !important;
+  border: 1.5px solid #1ee883 !important;
+  box-shadow:
+    inset 0 0 6px rgba(30, 232, 131, .45),
+    0 0 8px rgba(16, 168, 92, .42) !important;
+}
+.c-g {
+  background: rgba(78, 222, 146, .46) !important;
+  border: 1.5px solid #9effc8 !important;
+  box-shadow:
+    inset 0 0 5px rgba(158, 255, 200, .4),
+    0 0 7px rgba(78, 222, 146, .32) !important;
+}
+.tx-gd {
+  color: #1ee883;
+  text-shadow: 0 0 24px rgba(30, 232, 131, .45);
+}
+
+
+/* 4. OPTIMISATIONS GPU GLOBALES ET MODE PERFORMANCE ----------------------- */
+
+.fab { animation: none !important; }
+#drawer {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.heat-grid.enter .cell { animation: none !important; }
+.cell { contain: layout style; }
+
+html.perf-mode *,
+html.perf-mode *::before,
+html.perf-mode *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.perf-mode #drawer,
+html.perf-mode #tabbar { background: #06060b !important; }
+html.perf-mode .topbar { background: #030307 !important; }
+html.perf-mode #scrim,
+html.perf-mode dialog::backdrop { background: rgba(0, 0, 0, .86) !important; }
+html.perf-mode .logo-lg { animation: none !important; }
+html.perf-mode .stat,
+html.perf-mode .card,
+html.perf-mode .pomo-card,
+html.perf-mode .st-card {
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .9) !important;
+}
+
+
+
+/* ---------- 15. Parametres ---------- */
+#settings-view .st-stack {
+  display: grid;
+  gap: 14px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.st-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  background: var(--panel);
+  box-shadow: 0 14px 34px -22px rgba(0, 0, 0, .8);
+}
+
+.st-perf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.st-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--txt);
+}
+
+.st-desc {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mut);
+}
+
+.st-toggle-btn {
+  flex: none;
+  padding: 9px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--mut);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color .2s, border-color .2s, color .2s;
+}
+
+.st-toggle-btn.is-on {
+  border-color: var(--acc);
+  background: rgba(154, 164, 255, .14);
+  color: var(--txt);
+}
+
+.st-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.st-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--mut);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.st-steps {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.st-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--txt);
+}
+
+.st-num {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line2);
+  border-radius: 50%;
+  background: var(--panel2);
+  color: var(--acc);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.st-install-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 11px 18px;
+  border: 1px solid rgba(154, 164, 255, .45);
+  border-radius: var(--rad-m);
+  background: rgba(154, 164, 255, .14);
+  color: #dfe3ff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+
+/* Sauvegarde et liens bas de page (Parametres) */
+.st-bk-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
+}
+.st-bk-imp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.st-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  padding: 6px 0 4px;
+  font-size: 13px;
+}
+.st-links a {
+  color: var(--mut);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, .2);
+  text-underline-offset: 3px;
+}
+.st-links a:hover { color: var(--txt); }
+
+/* ---------- Mobile : barre du haut compacte ---------- */
+@media (max-width: 700px) {
+  /* Seul html masque le debordement horizontal. Avec body aussi, body
+     devenait une zone de defilement et la barre du haut ne restait plus
+     collee en haut de l'ecran. "clip" coupe sans creer de zone de
+     defilement (ignore par les vieux navigateurs, sans consequence). */
+  html { overflow-x: hidden; }
+  body { overflow-x: clip; }
+
+  #menu-btn { display: none !important; }
+
+  /* Une seule ligne : le titre se raccourcit (...) au lieu de pousser
+     les pastilles sur une deuxieme ligne. */
+  .topbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-bottom: 10px;
+  }
+
+  #page-title {
+    font-size: 18px;
+    margin-right: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #day-badge,
+  #rk-chip,
+  #acc-chip {
+    flex: none;
+    padding: 5px 9px;
+    font-size: 11px;
+    gap: 5px;
+  }
+
+  .st-perf-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Tres petits ecrans : la barre du haut tient sur une ligne */
+@media (max-width: 420px) {
+  .rk-chip-n {
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* L'icone suffit pour ouvrir le compte */
+  .acc-chip-txt { display: none; }
+}
+
+/* Parametres : choix de la langue (ta version) */
+.st-lang-btns {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.st-lang-btns .st-toggle-btn { min-width: 96px; }
+
+@media (max-width: 700px) {
+  .st-lang-btns .st-toggle-btn { flex: 1; }
+}
+
+/* fin de ui.css */

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#010103">
+<title>Just do - Confidentialité</title>
+<link rel="icon" href="logo-square.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#010103;color:#e9eaf2;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+-webkit-font-smoothing:antialiased;line-height:1.65;padding:28px 18px 60px}
+.w{max-width:680px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:26px}
+a{color:#9aa4ff}
+.top a,.top button{font:inherit;font-size:14px;color:#e9eaf2;text-decoration:none;background:rgba(255,255,255,.06);
+border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:8px 14px;cursor:pointer}
+.top button.on{border-color:#9aa4ff;color:#b9c0ff}
+h1{font-size:28px;letter-spacing:-.02em;margin-bottom:6px}
+.date{color:#8c8fa6;font-size:13px;margin-bottom:24px}
+section{padding:18px;margin-bottom:12px;border-radius:18px;border:1px solid rgba(255,255,255,.08);
+background:linear-gradient(180deg,#0c0c15,#07070d)}
+h2{font-size:16px;margin-bottom:6px}
+p,li{color:#c3c5d4;font-size:14.5px}
+ul{padding-left:20px;margin-top:6px}
+[data-l]{display:none}
+html[lang=fr] [data-l=fr],html[lang=en] [data-l=en]{display:block}
+</style>
+</head>
+<body>
+<div class="w">
+<div class="top">
+<a href="index.html" data-l="fr">← Retour à l'app</a><a href="index.html" data-l="en">← Back to the app</a>
+<span><button type="button" data-set="fr">FR</button> <button type="button" data-set="en">EN</button></span>
+</div>
+
+<div data-l="fr">
+<h1>Confidentialité</h1>
+<p class="date">Dernière mise à jour : décembre 2026</p>
+<section><h2>Tes données restent sur ton téléphone</h2>
+<p>Tout ce que tu notes dans Just do (sommeil, sport, travail, Pomodoro, planning, emploi du temps) est enregistré dans la mémoire de ton navigateur, sur ton appareil. Personne d'autre n'y a accès. Si tu effaces les données du site, elles disparaissent : pense à la sauvegarde dans Paramètres.</p></section>
+<section><h2>Compte (facultatif)</h2>
+<p>Si tu crées un compte, ton adresse e-mail, ton pseudo et une copie de ta progression sont stockés chez Supabase pour la synchroniser entre tes appareils. Sans compte, rien n'est envoyé.</p></section>
+<section><h2>Photo de l'emploi du temps</h2>
+<p>La photo est lue <b>directement sur ton téléphone</b> (Tesseract.js). Elle n'est envoyée à aucun serveur et n'est pas conservée : seuls les cours que tu valides sont enregistrés. Il faut juste une connexion la première fois pour télécharger l'outil de lecture.</p></section>
+<section><h2>Pas de mesure d'audience</h2>
+<p>Ce site n'utilise aucun outil de statistiques de visite ni de pistage.</p></section>
+<section><h2>Ce que nous ne faisons pas</h2>
+<ul><li>Pas de publicité.</li><li>Pas de revente de données.</li><li>Pas de cookies de suivi.</li></ul></section>
+<section><h2>Une question ?</h2>
+<p>Écris-nous sur la <a href="https://github.com/Metalknight00/just-do/issues" target="_blank" rel="noopener">page GitHub du projet</a>. Pour supprimer ton compte et sa copie dans le cloud, fais la demande là-bas en indiquant ton pseudo (jamais ton mot de passe).</p></section>
+</div>
+
+<div data-l="en">
+<h1>Privacy</h1>
+<p class="date">Last updated: December 2026</p>
+<section><h2>Your data stays on your phone</h2>
+<p>Everything you log in Just do (sleep, workouts, study, Pomodoro, plan, timetable) is stored in your browser's storage, on your device. Nobody else can access it. If you clear the site's data, it is gone: use the backup in Settings.</p></section>
+<section><h2>Account (optional)</h2>
+<p>If you create an account, your email, your username and a copy of your progress are stored with Supabase to sync it across your devices. Without an account, nothing is sent.</p></section>
+<section><h2>Timetable photo</h2>
+<p>The photo is read <b>on your phone</b> (Tesseract.js). It is never uploaded and never kept: only the classes you confirm are saved. You only need a connection the first time, to download the reading tool.</p></section>
+<section><h2>No audience tracking</h2>
+<p>This site uses no visit statistics or tracking tool.</p></section>
+<section><h2>What we don't do</h2>
+<ul><li>No ads.</li><li>No selling of data.</li><li>No tracking cookies.</li></ul></section>
+<section><h2>Questions?</h2>
+<p>Reach us on the project's <a href="https://github.com/Metalknight00/just-do/issues" target="_blank" rel="noopener">GitHub page</a>. To delete your account and its cloud copy, ask there and give your username (never your password).</p></section>
+</div>
+</div>
+<script>
+(function () {
+var q = new URLSearchParams(location.search).get('lang');
+var l = q === 'en' || q === 'fr' ? q : (localStorage.getItem('justdo-lang') === 'en' ? 'en' : 'fr');
+function set(x) {
+document.documentElement.lang = x;
+document.querySelectorAll('[data-set]').forEach(function (b) { b.classList.toggle('on', b.dataset.set === x); });
+}
+document.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () { set(b.dataset.set); }; });
+set(l);
+})();
+</script>
+</body>
+</html>

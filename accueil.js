@@ -13,7 +13,7 @@
 
   const COL = {
     sleep: '#7891ff', gym: '#ff6b6b', prod: '#2dd47b',
-    pomo: '#9aa4ff', meth: '#4cc3e8', plan: '#4fd1a1',
+    pomo: '#9aa4ff', meth: '#4cc3e8', plan: '#d4af5a',
     rank: '#ffd479', settings: '#9aa4b2', discord: '#7c8cff',
     add: '#9aa4ff'
   };
@@ -29,8 +29,12 @@
       addLab: 'Nouveau tableau',
       pomo: 'Reste concentré',
       meth: 'Apprends mieux',
-      planHook: 'Une journée claire, avec des plages ' +
-        'adaptées à ton rythme.',
+      planHook: 'Prends ton emploi du temps en photo : ta journée ' +
+        'se construit autour, du réveil au coucher.',
+      planNext: 'Prochain : ',
+      planAt: ' à ',
+      planDone: 'validés',
+      planEnd: 'Journée terminée',
       rank: 'Ta progression',
       rankLab: 'Rangs',
       settings: 'Performance et installation',
@@ -47,8 +51,12 @@
       addLab: 'New tracker',
       pomo: 'Stay focused',
       meth: 'Learn better',
-      planHook: 'A clear day, with time blocks ' +
-        'that fit your rhythm.',
+      planHook: 'Snap your timetable: your day is built around it, ' +
+        'from waking up to bedtime.',
+      planNext: 'Next: ',
+      planAt: ' at ',
+      planDone: 'done',
+      planEnd: 'Day complete',
       rank: 'Your progress',
       rankLab: 'Ranks',
       settings: 'Performance and install',
@@ -120,6 +128,20 @@
       '</button></div>';
   }
 
+  /* Sous-titre de Planifier : le prochain creneau du jour s'il existe */
+  function planSub(L) {
+    let d = null;
+    try {
+      d = window.JustDoPlan && window.JustDoPlan.today();
+    } catch (e) { d = null; }
+    if (!d) return L.planHook;
+    const p = d.progress.total
+      ? ' · ' + d.progress.done + '/' + d.progress.total + ' ' + L.planDone
+      : '';
+    if (d.next) return L.planNext + d.next.title + L.planAt + d.next.start + p;
+    return L.planEnd + p;
+  }
+
   /* Cle du dernier rendu : si rien n'a change (salutation, date,
      tableau perso, rangs), l'ecran deja construit est garde tel quel */
   let lastKey = '';
@@ -130,8 +152,9 @@
     const c = app.custom();
     const hasRank = !!document.getElementById('rk-chip');
     const hasDiscord = !!app.discordUrl();
+    const pSub = planSub(L);
     const key = [lang, greeting(lang), new Date().toDateString(),
-      JSON.stringify(c), hasRank, hasDiscord].join('|');
+      JSON.stringify(c), hasRank, hasDiscord, pSub].join('|');
     if (key === lastKey && sec.firstChild) return;
     lastKey = key;
 
@@ -141,7 +164,7 @@
     });
 
     const feat = {
-      go: 'plan', label: app.label('plan'), sub: L.planHook,
+      go: 'plan', label: app.label('plan'), sub: pSub,
       color: COL.plan, ico: app.icon('plan')
     };
 

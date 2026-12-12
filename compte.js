@@ -329,6 +329,11 @@
     ['justdo-cfg', 'justdo-pomo-settings', 'justdo-discipline-plan']
       .forEach(function (k) {
         var lv = localSnap[k], cv = cloudSnap[k];
+        // Planning au nouveau format (version 2) : fusionne plus bas. Une
+        // ancienne copie (appareil encore en v1.3.0) ne doit pas l'ecraser.
+        if (k === 'justdo-discipline-plan' &&
+            ((isObj(lv) && lv.version === 2) ||
+             (isObj(cv) && cv.version === 2))) return;
         if (isObj(cv) && (!isObj(lv) || tsOf(cv) > tsOf(lv))) writeJSON(k, cv);
       });
 
@@ -427,11 +432,40 @@
       });
     }
 
+    /* Planning (format 2) : la version la plus recente sert de base,
+       puis on reunit les taches et les coches des deux cotes. */
+    var lP = localSnap['justdo-discipline-plan'];
+    var cP = cloudSnap['justdo-discipline-plan'];
+    if (cP && typeof cP === 'object' && cP.version === 2) {
+      if (!lP || typeof lP !== 'object' || lP.version !== 2) {
+        writeJSON('justdo-discipline-plan', cP);
+      } else {
+        var base = (cP.updated || 0) > (lP.updated || 0) ? cP : lP;
+        var other = base === cP ? lP : cP;
+        var plan = JSON.parse(JSON.stringify(base));
+        plan.agenda = plan.agenda || {};
+        Object.keys(other.agenda || {}).forEach(function (k) {
+          var list = plan.agenda[k] || (plan.agenda[k] = []);
+          (other.agenda[k] || []).forEach(function (x) {
+            if (x && !list.some(function (y) { return y.id === x.id; })) {
+              list.push(x);
+            }
+          });
+        });
+        plan.done = plan.done || {};
+        Object.keys(other.done || {}).forEach(function (k) {
+          plan.done[k] = Object.assign({}, other.done[k], plan.done[k]);
+        });
+        writeJSON('justdo-discipline-plan', plan);
+      }
+    }
+
     return stableStr(collectSnapshot()) !== before;
   }
 
   function refreshAppUI() {
     if (typeof window.rangsRefresh === 'function') window.rangsRefresh();
+    if (typeof window.planReload === 'function') window.planReload();
     var pv = document.getElementById('pomo-view');
     if (typeof window.pomoShow === 'function' && pv &&
         !pv.classList.contains('hidden')) {

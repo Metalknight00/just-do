@@ -102,6 +102,7 @@
       mult: "Multiplicateur série",
       strk: "Série active",
       days: "jours",
+      day1: "jour",
       scale: "Échelle des 8 Rangs",
       unlocked: "Débloqué",
       locked: "Verrouillé",
@@ -136,6 +137,7 @@
       mult: "Streak multiplier",
       strk: "Active streak",
       days: "days",
+      day1: "day",
       scale: "The 8 Ranks Ladder",
       unlocked: "Unlocked",
       locked: "Locked",
@@ -700,7 +702,9 @@
       '</div>' +
       '<div class="rk-stat">' +
       '<span>' + t.strk + '</span>' +
-      '<b>' + st.streak + ' ' + t.days + '</b>' +
+      '<b>' + st.streak + ' ' +
+      (st.streak === 1 || (l === "fr" && st.streak === 0) ? t.day1 : t.days) +
+      '</b>' +
       '</div>' +
       '<div class="rk-stat">' +
       '<span>' + t.mult + '</span>' +
@@ -727,6 +731,7 @@
       '<p class="rk-note">' + t.noDrop + '</p>' +
       '</div>' +
       '</div>';
+    watchArts(sec);
   }
 
   /* Cles lues par computeStats : si aucune ne change (et que le jour
@@ -781,6 +786,27 @@
     }
   }
 
+  /* Les illustrations (SVG animes en boucle) ne tournent que lorsqu'elles
+     sont a l'ecran : les animations SVG passent par le processeur
+     principal, 9 scenes en meme temps coutaient en continu. */
+  var artIO = null;
+  function watchArts(sec) {
+    if (!("IntersectionObserver" in window)) return;
+    if (!artIO) {
+      artIO = new IntersectionObserver(function (ents) {
+        for (var i = 0; i < ents.length; i++) {
+          ents[i].target.classList.toggle("rk-still", !ents[i].isIntersecting);
+        }
+      }, { rootMargin: "80px 0px" });
+    }
+    artIO.disconnect();
+    var arts = sec.querySelectorAll(".rk-art, .rk-hero-art");
+    for (var j = 0; j < arts.length; j++) {
+      arts[j].classList.add("rk-still");
+      artIO.observe(arts[j]);
+    }
+  }
+
   function hideRanksView() {
     var sec = document.getElementById("ranks-view");
     if (sec && !sec.classList.contains("hidden")) {
@@ -809,8 +835,13 @@
         b.classList.remove("active");
       });
 
-    var pt = document.getElementById("page-title");
-    if (pt) pt.textContent = TXT[getLang()].title;
+    var app = window.justdoApp;
+    if (app && app.enterAside) {
+      app.enterAside("rank", TXT[getLang()].title);
+    } else {
+      var pt = document.getElementById("page-title");
+      if (pt) pt.textContent = TXT[getLang()].title;
+    }
 
     var drw = document.getElementById("drawer");
     var scr = document.getElementById("scrim");

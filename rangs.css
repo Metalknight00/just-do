@@ -958,3 +958,9 @@ html.perf-mode #rk-warn-dlg::backdrop {
     animation-play-state: running;
   }
 }
+
+/* Illustration hors de l'ecran : animations en pause (rangs.js) */
+.rk-still,
+.rk-still * {
+  animation-play-state: paused !important;
+}

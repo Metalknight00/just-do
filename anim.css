@@ -6,6 +6,8 @@
   --out: cubic-bezier(.22, 1, .36, 1);
   --fx-soft: cubic-bezier(.3, 1.3, .5, 1);
   --fx-in: cubic-bezier(.4, 0, 1, 1);
+  /* ressort doux : un leger depassement, jamais "elastique" */
+  --glide: cubic-bezier(.32, 1.24, .5, 1);
 }
 
 /* ---------- 2. Animations d'entree (transform et opacity) ---------- */
@@ -13,13 +15,6 @@
   from {
     opacity: 0;
     transform: translate3d(0, 14px, 0) scale(.985);
-  }
-}
-
-@keyframes pageIn {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(.99);
   }
 }
 
@@ -54,24 +49,6 @@
   0% { transform: translateY(2px) scale(.8); }
   55% { transform: translateY(-3px) scale(1.2); }
   100% { transform: translateY(-1px) scale(1.1); }
-}
-
-/* cascade d'entree de la page Suivi */
-#habit-view > *:nth-child(2) { animation-delay: .03s; }
-#habit-view > *:nth-child(3) { animation-delay: .06s; }
-#habit-view > *:nth-child(4) { animation-delay: .09s; }
-#habit-view > *:nth-child(5) { animation-delay: .12s; }
-#habit-view > *:nth-child(6) { animation-delay: .15s; }
-#habit-view > *:nth-child(7) { animation-delay: .18s; }
-#habit-view > *:nth-child(8) { animation-delay: .21s; }
-
-#pomo-view:not(.hidden),
-#meth-view:not(.hidden),
-#ranks-view:not(.hidden),
-#plan-view:not(.hidden),
-#settings-view:not(.hidden) {
-  animation-duration: .38s;
-  animation-timing-function: var(--out);
 }
 
 dialog::backdrop { animation: bdIn .28s ease; }
@@ -238,31 +215,52 @@ dialog::backdrop { animation: bdIn .28s ease; }
   }
 
   #tabbar button {
-    isolation: isolate;
+    z-index: 1;
     min-height: 56px;
     transition: color .2s, transform .3s var(--spring);
   }
 
   #tabbar button:active { transform: scale(.92); }
 
-  #tabbar button::before {
+  /* Indicateur unique qui GLISSE d'un onglet a l'autre (transform
+     seulement). mobile.js pose --ti (0 a 3) et .tb-none sur #tabbar.
+     Largeur = (barre - 2 x 8 px de marge - 3 x 4 px d'ecart) / 4 ;
+     translateX en % = sa propre largeur, + 4 px d'ecart par onglet. */
+  #tabbar .tb-ind {
+    position: absolute;
+    z-index: 0;
+    left: 8px;
+    top: 6px;
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    width: calc((100% - 28px) / 4);
+    pointer-events: none;
+    transform: translate3d(calc(var(--ti, 0) * (100% + 4px)), 0, 0);
+    transition: transform .55s var(--glide), opacity .25s;
+  }
+
+  #tabbar .tb-ind::before {
     content: "";
     position: absolute;
-    z-index: -1;
     inset: 5px 10%;
     border-radius: 15px;
     background: linear-gradient(180deg,
       rgba(154, 164, 255, .2), rgba(154, 164, 255, .06));
     box-shadow: inset 0 0 0 1px rgba(154, 164, 255, .22);
-    opacity: 0;
-    transform: scale(.7);
-    transition: opacity .25s, transform .4s var(--spring);
   }
 
-  #tabbar button.active::before {
-    opacity: 1;
-    transform: scale(1);
+  #tabbar .tb-ind::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 30%;
+    right: 30%;
+    height: 2.5px;
+    border-radius: 2px;
+    background: var(--acc);
+    box-shadow: 0 0 10px var(--acc);
   }
+
+  #tabbar.tb-none .tb-ind { opacity: 0; }
 
   /* l'icone garde sa position finale et revient en douceur */
   #tabbar button svg {
@@ -306,7 +304,7 @@ dialog::backdrop { animation: bdIn .28s ease; }
 /* ---------- 8. Mode Performance et mouvement reduit ---------- */
 html.perf-mode dialog::backdrop { animation: none !important; }
 
-html.perf-mode #tabbar button::before {
+html.perf-mode #tabbar .tb-ind {
   transition: none !important;
 }
 
@@ -325,16 +323,9 @@ html.perf-mode .topbar { transition: none !important; }
 
   dialog[open] { animation: none !important; }
 
-  #habit-view > *,
-  #pomo-view:not(.hidden),
-  #meth-view:not(.hidden),
-  #ranks-view:not(.hidden),
-  #plan-view:not(.hidden),
-  #settings-view:not(.hidden) {
-    animation: none !important;
-  }
+  main > section { animation: none !important; }
 
-  #tabbar button::before,
+  #tabbar .tb-ind,
   #tabbar button svg,
   .topbar {
     transition: none !important;
@@ -353,7 +344,6 @@ html.perf-mode .topbar { transition: none !important; }
   }
 }
 
-/* fin de anim.css */
 
 /* ---------- 9. Retours au toucher (transform seulement) ----------
    Controles qui n'avaient pas d'enfoncement : leurs transitions de
@@ -414,3 +404,176 @@ html.perf-mode .t-edit,
 html.perf-mode .pl-item-btn {
   transition: none;
 }
+
+/* ---------- 10. Halo au toucher (fx.js, couche unique) ---------- */
+#fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  pointer-events: none;
+  overflow: hidden;
+  contain: layout paint;
+}
+
+.fx-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    rgba(154, 164, 255, .34) 0%,
+    rgba(154, 164, 255, .14) 45%,
+    rgba(154, 164, 255, 0) 70%);
+  opacity: 0;
+  transform: translate3d(-300px, -300px, 0) scale(.2);
+}
+
+@media (pointer: coarse) {
+  .fx-dot {
+    width: 150px;
+    height: 150px;
+  }
+}
+
+/* Mode Performance et mouvement reduit : couche coupee */
+html.perf-mode #fx-layer { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  #fx-layer { display: none; }
+}
+
+/* ---------- 11. Sisyphe pendant les attentes (loader.js) ----------
+   Seulement pendant une vraie attente (> 350 ms). */
+#jd-wait {
+  position: fixed;
+  left: 50%;
+  top: 46%;
+  z-index: 950;
+  padding: 14px 18px 10px;
+  border-radius: 24px;
+  border: 1px solid rgba(154, 164, 255, .16);
+  background: #08080e;
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .9);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale(.88);
+  transition: opacity .25s ease, transform .4s var(--out, ease);
+}
+#jd-wait.on {
+  opacity: 1;
+  transform: translate3d(-50%, -50%, 0) scale(1);
+}
+#jd-wait .wt { display: block; width: 132px; height: auto; overflow: visible; }
+#jd-wait .wt * { transform-box: view-box; }
+.wt-slope { stroke: url(#wtSl); stroke-width: 2.4; stroke-linecap: round; }
+.wt-steps {
+  stroke: url(#wtSl);
+  stroke-width: 1.6;
+  stroke-dasharray: 1.5 10;
+  opacity: .6;
+  animation: wtSteps 1.3s linear infinite;
+}
+.wt-climb { animation: wtClimb 3.6s cubic-bezier(.45, 0, .55, 1) infinite; }
+.wt-rock {
+  transform-origin: 115px 66px;
+  animation: wtRoll 3.6s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+.wt-man {
+  fill: none;
+  stroke: #e9eaf2;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: wtBob .9s ease-in-out infinite alternate;
+}
+.wt-l1, .wt-l2 {
+  transform-origin: 64px 98px;
+  animation: wtStep .9s ease-in-out infinite alternate;
+}
+.wt-l2 { animation-direction: alternate-reverse; }
+@keyframes wtSteps { to { stroke-dashoffset: 11.5; } }
+@keyframes wtClimb {
+  0% { transform: translate(0, 0); }
+  68% { transform: translate(7px, -2.8px); }
+  80% { transform: translate(5.5px, -2.2px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes wtRoll {
+  0% { transform: rotate(0); }
+  68% { transform: rotate(30deg); }
+  80% { transform: rotate(24deg); }
+  100% { transform: rotate(0); }
+}
+@keyframes wtBob { to { transform: translate(.6px, .9px); } }
+@keyframes wtStep {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(6deg); }
+}
+html.perf-mode #jd-wait { box-shadow: none; }
+html.perf-mode .wt-steps { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #jd-wait { transition: opacity .2s; }
+  #jd-wait .wt * { animation: none !important; }
+}
+
+/* ---------- 12. Icone de fond : Sisyphe (rang Obsession) ----------
+   Derriere le contenu (meme couche que le halo #amb). Seules des
+   transformations animees : le telephone n'a rien a redessiner. */
+#obs {
+  --oc: #ffd479;
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: -1;
+  width: 84px;
+  height: 84px;
+  pointer-events: none;
+  opacity: .5;
+}
+#obs .obs-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 212, 121, .55);
+  background: radial-gradient(circle, rgba(255, 212, 121, .12), transparent 70%);
+  will-change: transform;
+  animation: rkOrbit 14s linear infinite;
+}
+#obs .obs-push {
+  position: absolute;
+  inset: 8%;
+  will-change: transform;
+  animation: obsPush 2.6s ease-in-out infinite;
+}
+#obs svg { position: absolute; overflow: visible; stroke: var(--oc); }
+#obs .obs-fig { inset: 0; width: 100%; height: 100%; }
+/* le rocher : centre (86,46) r 21 dans un carre de 140 */
+#obs .obs-rock {
+  left: 46.4%;
+  top: 15%;
+  width: 35.7%;
+  height: 35.7%;
+  will-change: transform;
+  animation: rkOrbit 7s linear infinite;
+}
+@keyframes obsPush {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  65% { transform: translate3d(3px, -1.8px, 0); }
+}
+@keyframes rkOrbit { to { transform: rotate(360deg); } }
+@media (max-width: 899px) {
+  #obs {
+    right: 14px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    width: 64px;
+    height: 64px;
+  }
+}
+html.perf-mode #obs * { animation: none; will-change: auto; }
+@media (prefers-reduced-motion: reduce) {
+  #obs * { animation: none !important; }
+}
+
+/* fin de anim.css */

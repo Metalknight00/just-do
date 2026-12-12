@@ -1,12 +1,13 @@
 /* ==========================================================================
-   Just do - Fenetre des nouveautes (v1.3.0)
+   Just do - Fenetre des nouveautes (v1.4.0)
    Reprise de la version d'origine de Just do (Road-to-x), avec les
    nouveautes de ta version.
    S'affiche une seule fois par version publiee, sur chaque appareil.
    Pour annoncer une version : ajoute un bloc en HAUT de NOTES, puis
    mets le meme numero dans index.html (?v=...) et sw.js.
-   Un element { need: 'discord', text: '...' } n'est affiche que si un
-   lien Discord est defini dans app.js.
+   Un element { need: 'discord', text: '...' } et la fenetre
+   "Rejoins-nous" (une seule fois, a la 2e visite) ne s'affichent que
+   si un lien Discord est defini dans app.js (DISCORD_URL).
    ========================================================================== */
 (function () {
   'use strict';
@@ -18,6 +19,49 @@
   var BEFORE_POPUP = '1.0.3';
 
   var NOTES = [
+    {
+      v: '1.4.0',
+      fr: {
+        title: 'Ton emploi du temps devient ton plan',
+        items: [
+          'Planifier la discipline : prends ton emploi du temps en ' +
+          'photo, ou importe le fichier .ics de Pronote ou de ton ENT. ' +
+          'L\'app repère tes cours, tu vérifies. La photo reste sur ' +
+          'ton téléphone.',
+          'Ta journée se construit du réveil au coucher autour de tes ' +
+          'cours : repas, trajets, sport, loisirs et révisions.',
+          'Vues Jour, Semaine et Mois, sur n\'importe quelle date. ' +
+          'Programme des tâches à l\'avance, puis coche-les.',
+          '« En ce moment » : ce que tu dois faire à cette heure-ci ' +
+          'est mis en avant.',
+          'Un tuto animé explique tout : bouton « Tuto » dans Planifier.',
+          'Écran de lancement avec l\'ouroboros, et Sisyphe pousse son ' +
+          'rocher quand la connexion traîne.',
+          'Paramètres : sauvegarde de ta progression dans un fichier, ' +
+          'et page de confidentialité.'
+        ]
+      },
+      en: {
+        title: 'Your timetable becomes your plan',
+        items: [
+          'Plan your discipline: snap a photo of your timetable, or ' +
+          'import an .ics calendar file. The app finds your classes, ' +
+          'you check them. The photo stays on your phone.',
+          'Your day is built from waking up to bedtime around your ' +
+          'classes: meals, commute, workouts, free time and study.',
+          'Day, Week and Month views, on any date. Schedule tasks in ' +
+          'advance, then tick them off.',
+          '"Right now": what you should be doing at this hour is ' +
+          'highlighted.',
+          'An animated tutorial explains everything: "Tutorial" button ' +
+          'in Plan.',
+          'Launch screen with the ouroboros, and Sisyphus pushes his ' +
+          'boulder when the connection lags.',
+          'Settings: back up your progress to a file, and a privacy ' +
+          'page.'
+        ]
+      }
+    },
     {
       v: '1.3.0',
       fr: {
@@ -297,9 +341,102 @@
     if (seen === null) seen = BEFORE_POPUP;
 
     var list = pendingList(seen);
-    if (!list.length) return;
+    if (!list.length) { maybeDiscord(); return; }
     waitThenShow(list, latest);
   }
+
+  /* ---------- Rejoins-nous (Discord) ---------- */
+  var K_DC = 'justdo-discord-seen';
+  var DC = {
+    fr: {
+      kicker: 'Communauté', title: 'Tu n\'es pas seul à te discipliner',
+      text: 'Rejoins la communauté Just do sur Discord : partage tes ' +
+        'routines et tes plannings, et motive-toi avec les autres.',
+      go: 'Rejoindre le Discord', later: 'Plus tard'
+    },
+    en: {
+      kicker: 'Community', title: 'You are not alone in this',
+      text: 'Join the Just do community on Discord: share your ' +
+        'routines and schedules, and keep each other motivated.',
+      go: 'Join the Discord', later: 'Later'
+    }
+  };
+
+  function visitCount() {
+    try {
+      var v = JSON.parse(localStorage.getItem('justdo-visits') || 'null');
+      return v && typeof v.count === 'number' ? v.count : 0;
+    } catch (e) { return 0; }
+  }
+
+  function maybeDiscord() {
+    /* Pas de lien Discord dans app.js : jamais de fenetre */
+    if (!hasDiscord()) return;
+    try { if (localStorage.getItem(K_DC)) return; } catch (e) { return; }
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      /* app.js compte les visites au demarrage : on attend l'app */
+      if (canShow() && !overlay) {
+        clearInterval(timer);
+        if (visitCount() < 2) return;
+        try { localStorage.setItem(K_DC, String(Date.now())); } catch (e) {}
+        showDiscord();
+      } else if (tries >= 20) {
+        clearInterval(timer);
+      }
+    }, 1500);
+  }
+
+  function showDiscord() {
+    if (overlay) return;
+    var L = lang();
+    var tx = DC[L];
+    /* Uniquement ton lien (app.js), jamais celui de la version d'origine */
+    var url = hasDiscord() ? window.justdoApp.discordUrl() : '';
+    if (!url) return;
+    overlay = document.createElement('div');
+    overlay.id = 'maj-ov';
+    overlay.className = 'maj-ov maj-dc';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'maj-title');
+    overlay.innerHTML =
+      '<div class="maj-card">' +
+      '<div class="maj-ico">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M8 17c-2.5-.6-4-1.6-4-1.6.2-3.8 1.3-7 2.6-9.1C8 5.6 9.5 5 ' +
+      '9.5 5l.5 1.2h4l.5-1.2s1.5.6 2.9 1.3c1.3 2.1 2.4 5.3 2.6 9.1 0 0-1.5 ' +
+      '1-4 1.6l-1-1.8"/><path d="M9 16.2c1.9.6 4.1.6 6 0"/>' +
+      '<circle cx="9.5" cy="12" r="1.2"/><circle cx="14.5" cy="12" r="1.2"/>' +
+      '</svg></div>' +
+      '<div class="maj-kicker">' + esc(tx.kicker) + '</div>' +
+      '<h3 id="maj-title" class="maj-title">' + esc(tx.title) + '</h3>' +
+      '<p class="maj-dc-text">' + esc(tx.text) + '</p>' +
+      '<button type="button" class="primary maj-ok" id="maj-ok">' +
+      esc(tx.go) + '</button>' +
+      '<button type="button" class="ghost maj-later" id="maj-later">' +
+      esc(tx.later) + '</button>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) close();
+    });
+    var ok = overlay.querySelector('#maj-ok');
+    ok.addEventListener('click', function () {
+      window.open(url, '_blank', 'noopener');
+      close();
+    });
+    overlay.querySelector('#maj-later').addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (overlay) overlay.classList.add('show');
+        try { ok.focus({ preventScroll: true }); } catch (e) {}
+      });
+    });
+  }
+  window.discordShow = showDiscord;
 
   /* Pour tester dans la console : majShow() */
   window.majShow = function () {

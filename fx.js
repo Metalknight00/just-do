@@ -16,7 +16,7 @@
   var rm = window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : null;
-  /* Taille du halo, identique a fx.css (150 px au doigt, 120 sinon) */
+  /* Taille du halo, identique a anim.css (150 px au doigt, 120 sinon) */
   var coarse = window.matchMedia
     ? window.matchMedia('(pointer: coarse)')
     : null;

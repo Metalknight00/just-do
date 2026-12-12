@@ -40,19 +40,28 @@ line-height: 1.45;
 -webkit-font-smoothing: antialiased;
 -webkit-tap-highlight-color: transparent;
 }
-body::before {
-content: "";
+/* Halo d'ambiance : deux couches qui se relaient en fondu (opacity
+   seulement). La couleur est posee sur la couche elle-meme par app.js :
+   changer de page ne recalcule plus le style de tout le document. */
+#amb {
 position: fixed;
 inset: 0;
 z-index: -1;
 pointer-events: none;
+overflow: hidden;
+}
+#amb i {
+position: absolute;
+inset: 0;
+opacity: 0;
 background:
 radial-gradient(760px 460px at 78% -6%,
-var(--amb), transparent 68%),
+var(--c, var(--amb)), transparent 68%),
 radial-gradient(640px 420px at 4% 106%,
 rgba(154, 164, 255, .05), transparent 68%);
-transform: translateZ(0);
+transition: opacity .9s var(--ease);
 }
+#amb i.on { opacity: 1; }
 
 button {
 font: inherit;
@@ -478,24 +487,28 @@ mask: radial-gradient(circle, transparent 4px, #000 5px);
 }
 
 
-#habit-view > * {
-animation: rise .32s var(--ease) backwards;
+/* Entree des pages : UNE animation par page (transform + opacity,
+   un seul calque). app.js pose main[data-dir] : r/l = glisse depuis
+   la droite/gauche (onglets du bas), u = monte doucement. */
+main > section:not(.hidden) {
+animation: viewIn .46s var(--out) backwards;
 }
-#habit-view > *:nth-child(2) { animation-delay: .02s; }
-#habit-view > *:nth-child(3) { animation-delay: .04s; }
-#habit-view > *:nth-child(4) { animation-delay: .06s; }
-#habit-view > *:nth-child(5) { animation-delay: .08s; }
-#habit-view > *:nth-child(6) { animation-delay: .1s; }
-#pomo-view:not(.hidden),
-#meth-view:not(.hidden),
-#ranks-view:not(.hidden),
-#plan-view:not(.hidden),
-#settings-view:not(.hidden) {
-animation: pageIn .26s var(--ease) backwards;
+@supports (overflow: clip) {
+main { overflow-x: clip; }
+main[data-dir="r"] { --vx: 30px; --vy: 0px; }
+main[data-dir="l"] { --vx: -30px; --vy: 0px; }
+}
+@keyframes viewIn {
+from {
+opacity: 0;
+transform: translate3d(var(--vx, 0px), var(--vy, 12px), 0);
+}
 }
 
 
 @media (min-width: 900px) {
+/* fond de la barre du haut jusqu'aux bords de la zone de contenu */
+.topbar { margin: 0 -36px 6px; padding: 18px 36px; }
 #drawer { transform: none; }
 /* main occupe toute la largeur a droite du tiroir et le contenu
    (1108px max) est centre dedans au lieu d'etre colle a gauche */
@@ -519,6 +532,10 @@ padding: 0 var(--gut) calc(130px + env(safe-area-inset-bottom, 0px));
 .topbar {
 padding-top: calc(14px + env(safe-area-inset-top, 0px));
 padding-bottom: 12px;
+margin-left: -14px;
+margin-right: -14px;
+padding-left: 14px;
+padding-right: 14px;
   }
 #drawer { width: min(292px, 86vw); }
 #drawer.open {
@@ -552,21 +569,7 @@ font-weight: 500;
 color: var(--mut);
 transition: color .2s, transform .15s;
   }
-#tabbar button::after {
-content: "";
-position: absolute;
-top: 0;
-left: 30%;
-right: 30%;
-height: 2.5px;
-border-radius: 2px;
-background: var(--acc);
-box-shadow: 0 0 10px var(--acc);
-transform: scaleX(0);
-transition: transform .28s var(--ease);
-  }
 #tabbar button.active { color: var(--txt); }
-#tabbar button.active::after { transform: scaleX(1); }
 #tabbar svg {
 width: 22px;
 height: 22px;
@@ -1187,7 +1190,6 @@ color: #fff;
 .pomo-wrap {
 max-width: 620px;
 margin: 0 auto;
-animation: fade .32s var(--ease);
 }
 .pomo-top {
 display: flex;
@@ -1784,9 +1786,8 @@ html.perf-mode *::after {
 -webkit-backdrop-filter: none !important;
 backdrop-filter: none !important;
 }
-html.perf-mode body::before {
-display: none !important;
-}
+html.perf-mode #amb i { transition: none; }
+html.perf-mode #amb i + i { display: none; }
 html.perf-mode .rip {
 display: none !important;
 }
@@ -1800,14 +1801,8 @@ background: #030307 !important;
 html.perf-mode #tabbar {
 background: #06060b !important;
 }
-html.perf-mode #habit-view > *,
 html.perf-mode .stat,
-html.perf-mode .pomo-wrap,
-html.perf-mode #pomo-view:not(.hidden),
-html.perf-mode #meth-view:not(.hidden),
-html.perf-mode #ranks-view:not(.hidden),
-html.perf-mode #plan-view:not(.hidden),
-html.perf-mode #settings-view:not(.hidden) {
+html.perf-mode main > section {
 animation: none !important;
 }
 html.perf-mode .stat,
