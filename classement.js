@@ -182,20 +182,17 @@
     const u = me();
     const st = window.rangsStats ? window.rangsStats() : null;
     if (!u || !st) return Promise.reject(new Error('noauth'));
+    /* envoi par la fonction serveur lb_post : elle prend l'id et le
+       pseudo du compte elle-meme (rien a falsifier cote app) */
     const body = {
-      user_id: u.id,
-      pseudo: pseudo,
-      rank_id: st.rankId,
-      points: Math.max(0, Math.round(st.points)),
-      streak: Math.max(0, st.streak | 0),
-      doubts: window.rangsDoubts ? Math.min(999, window.rangsDoubts()) : 0
+      p_rank: st.rankId | 0,
+      p_points: Math.max(0, Math.round(st.points)),
+      p_streak: Math.max(0, st.streak | 0),
+      p_doubts: window.rangsDoubts ? Math.min(999, window.rangsDoubts()) : 0
     };
-    return auth().fetch(auth().url + '/rest/v1/leaderboard?on_conflict=user_id', {
+    return auth().fetch(auth().url + '/rest/v1/rpc/lb_post', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates,return=minimal'
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     }).then((r) => {
       if (!r.ok) {
@@ -383,7 +380,8 @@
         go.textContent = posted ? L.confirmUp : L.confirm;
         err.textContent = e && e.code === 'expired' ? L.expired
           : e && e.status === 409 ? L.taken
-            : e && e.status === 400 ? L.noPseudo : L.fail;
+            : e && e.status === 400 ? L.noPseudo
+              : L.fail + (e && e.status ? ' (' + e.status + ')' : '');
         err.hidden = false;
       });
     };

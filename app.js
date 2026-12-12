@@ -506,7 +506,7 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
