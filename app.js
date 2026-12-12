@@ -506,7 +506,7 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -807,8 +807,24 @@ function startApp() {
   setView(v);
 }
 
+/* Badge en haut : la série de jours actifs (même calcul que les rangs
+   et le classement) */
+function paintStreak() {
+  const b = $('#day-badge');
+  if (!b) return;
+  let n = 0;
+  try { if (window.rangsStats) n = window.rangsStats().streak | 0; } catch (e) { /* ignore */ }
+  b.textContent = lang === 'en'
+    ? `${n}-day streak`
+    : `${n} ${n > 1 ? 'jours' : 'jour'} de série`;
+}
+window.paintStreak = paintStreak;
+window.addEventListener('load', paintStreak);
+document.addEventListener('justdo:entry', () => setTimeout(paintStreak, 0));
+
 /* Anneau autour du badge : part de la journée écoulée */
 function tickRing() {
+  paintStreak();
   const n = new Date();
   const p = (n.getHours() * 60 + n.getMinutes()) / 14.4;
   $('#day-badge').style.setProperty('--p', p.toFixed(1));
@@ -837,7 +853,7 @@ function applyStatic() {
   if (tabMethSvg) tabMethSvg.innerHTML = NAV_ICO.meth;
   const tabHomeSvg = $('#tabbar [data-go="home"] svg');
   if (tabHomeSvg) tabHomeSvg.innerHTML = NAV_ICO.home;
-  $('#day-badge').textContent = `${t('day')} ${visits.count}`;
+  paintStreak();
   renderCustomNav();
 }
 
@@ -977,6 +993,7 @@ let viewRAF = 0;
 let lastSavedView = null;
 let curView = null;
 function setView(v) {
+  paintStreak();
   const wasOpen = $('#drawer').classList.contains('open');
   const prevView = curView;
   const same = prevView === v;
