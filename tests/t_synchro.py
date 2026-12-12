@@ -1,0 +1,101 @@
+# Synchronisation du planning entre deux appareils (PC + telephone), avec
+# le vrai code de compte.js et de fausses copies locales et Cloud.
+import sys
+from cdp import Browser, Report
+from outils import J, block_supabase, start
+
+b = Browser(1000, 800)
+r = Report()
+
+
+def v2(updated, agenda, done, wake='07:00'):
+    return {'version': 2, 'updated': updated,
+            'config': {'wake': wake, 'sleep': '23:00'},
+            'timetable': None, 'routine': [[] for _ in range(7)],
+            'agenda': agenda, 'overrides': {}, 'done': done, 'view': 'day'}
+
+
+V1 = {'config': {'wake': '06:00', 'sleep': '22:00'},
+      'schedule': [[] for _ in range(7)], 'viewMode': 'day',
+      'skips': {}, 'done': {}, 'ts': 9000}
+
+
+def run(local, cloud, extra_local=None, extra_cloud=None):
+    snap = {}
+    if cloud is not None:
+        snap['justdo-discipline-plan'] = cloud
+    snap.update(extra_cloud or {})
+    return b.ev("""(function(local, extra, snap){
+      localStorage.removeItem('justdo-discipline-plan');
+      if (local !== null)
+        localStorage.setItem('justdo-discipline-plan', JSON.stringify(local));
+      Object.keys(extra).forEach(function(k){
+        localStorage.setItem(k, JSON.stringify(extra[k])); });
+      var changed = window.__merge(snap);
+      return {changed: changed,
+        plan: JSON.parse(localStorage.getItem('justdo-discipline-plan')||'null'),
+        cfg: JSON.parse(localStorage.getItem('justdo-cfg')||'null')};
+    })(%s, %s, %s)""" % (J(local), J(extra_local or {}), J(snap)))
+
+
+try:
+    block_supabase(b)
+    start(b)
+    ok = b.ev("""(async function(){
+      var src = await (await fetch('compte.js', {cache:'no-store'})).text();
+      var hook = 'window.JustDoAuth = { pushCloud: function () { schedulePush(); } };';
+      if (src.indexOf(hook) < 0) return 'hook not found';
+      src = src.replace(hook, 'window.__merge = mergeSnapshot; return;');
+      (new Function(src))();
+      return typeof window.__merge;
+    })()""")
+    r.check('code de synchro charge pour le test', ok == 'function', ok)
+
+    print('[Telephone encore en v1.3.0, PC a jour]')
+    loc = v2(2000, {'2026-12-12': [{'id': 'A', 'title': 'Devoir maths'}]},
+             {'2026-12-12': {'u1': True}})
+    out = run(loc, V1)
+    r.check('ancienne copie du Cloud n\'ecrase pas le planning du PC',
+            out['plan'] == loc, out['plan'] and out['plan'].get('version'))
+
+    print('[Deux appareils a jour]')
+    cl = v2(3000, {'2026-12-12': [{'id': 'B', 'title': 'Fiche histoire'}],
+                   '2026-12-13': [{'id': 'C', 'title': 'Sport'}]},
+            {'2026-12-12': {'u2': True}}, wake='06:30')
+    out = run(loc, cl)
+    p = out['plan']
+    r.check('la copie la plus recente sert de base (reveil 06:30)',
+            p['config']['wake'] == '06:30' and p['updated'] == 3000)
+    ids = sorted(x['id'] for v in p['agenda'].values() for x in v)
+    r.check('taches des deux appareils reunies', ids == ['A', 'B', 'C'], ids)
+    r.check('coches des deux appareils reunies',
+            p['done'].get('2026-12-12') == {'u1': True, 'u2': True},
+            p['done'])
+    r.check('changement detecte (rafraichit l\'affichage)', out['changed'])
+    out2 = run(p, cl)
+    r.check('deuxieme passage : rien ne change', not out2['changed'])
+
+    print('[Telephone qui vient d\'etre mis a jour, avec une vieille copie]')
+    out = run(V1, cl)
+    r.check('copie v1 locale remplacee par la v2 du Cloud',
+            out['plan'] == cl)
+
+    print('[Sans planning dans le Cloud]')
+    out = run(loc, None)
+    r.check('planning local garde', out['plan'] == loc)
+
+    print('[Reglages : le plus recent gagne toujours]')
+    out = run(loc, None, {'justdo-cfg': {'ts': 1, 'x': 'local'}},
+              {'justdo-cfg': {'ts': 2, 'x': 'cloud'}})
+    r.check('reglages du Cloud plus recents appliques',
+            (out['cfg'] or {}).get('x') == 'cloud', out['cfg'])
+
+    print('[Reglages propres a l\'appareil]')
+    out = run(loc, None, {'justdo-plan-remind': {'on': True, 'lead': 5}},
+              {'justdo-plan-remind': {'on': False, 'lead': 0}})
+    r.check('les rappels ne viennent pas du Cloud', b.ev(
+        "JSON.parse(localStorage.getItem('justdo-plan-remind')).on") is True)
+finally:
+    n = r.end(b)
+    b.close()
+sys.exit(1 if n else 0)

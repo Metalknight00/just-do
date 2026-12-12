@@ -1479,4 +1479,53 @@ html.perf-mode .pl-task-t { transition: none; }
   }
 }
 
+/* ---------- 15. v1.5.0 : rappels et bouton Pomodoro ---------- */
+.pl-remind-btn.on { border-color: rgba(212, 175, 90, .45); color: #f3dca0; }
+.pl-remind-btn.on::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4fd1a1;
+  box-shadow: 0 0 8px rgba(79, 209, 161, .8);
+}
+.pl-nowgrp { display: grid; gap: 8px; }
+.pl-nowpomo, .pl-pomo-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid rgba(212, 175, 90, .5);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(212, 175, 90, .22), rgba(212, 175, 90, .07));
+  color: #f3dca0;
+  font-weight: 700;
+  font-size: 14.5px;
+  cursor: pointer;
+  transition: transform .3s var(--spring), background .2s, border-color .2s;
+}
+.pl-nowpomo:hover, .pl-pomo-go:hover { border-color: var(--pg); background: rgba(212, 175, 90, .26); }
+.pl-nowpomo:active, .pl-pomo-go:active { transform: scale(.985); }
+.pl-nowpomo svg, .pl-pomo-go svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.pl-pomo-go { margin: 2px 0 4px; }
+.pl-rem-on { margin-top: 6px; font-weight: 600; }
+.pl-rem-opts { transition: opacity .2s; }
+.pl-rem-opts.off { opacity: .4; }
+.pl-rem-note { margin-top: 12px; color: var(--mut); font-size: 12.5px; line-height: 1.5; }
+.pl-rem-note[data-perm="denied"], .pl-rem-note[data-perm="none"] { color: #f0c27a; }
+.pl-rem-test { margin-top: 10px; color: #b9f0d6; font-size: 12.5px; line-height: 1.5; }
+.pl-rem-test:empty { display: none; }
+.pl-toast.pl-toast-rem { border-color: rgba(79, 209, 161, .45); }
+
 /* fin de planning.css */

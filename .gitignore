@@ -1,0 +1,3 @@
+# Tests : captures d'ecran et fichiers de Python
+tests/captures/
+__pycache__/

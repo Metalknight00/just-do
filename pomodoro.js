@@ -1248,6 +1248,25 @@
 
   window.pomoShow = function () { render(); };
 
+  // Bouton « Lancer un Pomodoro » du planning : passe en Focus, lance le
+  // minuteur et ouvre la page Pomodoro. Un Focus deja lance continue tel
+  // quel ; un Focus en pause repart d'ou il en etait.
+  window.pomoStartFocus = function () {
+    syncClock();
+    if (!(st.run && st.mode === 'focus')) {
+      if (st.mode !== 'focus') {
+        stopLoop();
+        st.mode = 'focus';
+        st.run = false;
+        st.endAt = null;
+        st.rem = durSec('focus');
+      }
+      toggleRun();
+    }
+    if (typeof window.setView === 'function') window.setView('pomo');
+  };
+  window.pomoFocusOn = function () { return !!(st.run && st.mode === 'focus'); };
+
   // Session lancee avant un rechargement de la page : le minuteur repart
   // tout de suite, meme si l'on n'ouvre pas la page Pomodoro (avant, la
   // fin de session n'etait detectee qu'en revenant sur cette page).

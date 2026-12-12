@@ -93,8 +93,39 @@
         'compte ici. Tes données de cet appareil sont gardées et seront ' +
         'envoyées sur ton nouveau compte.',
       okConfirmed: 'Adresse e-mail confirmée : tu es connecté !',
-      errLink: 'Ce lien de confirmation est invalide ou a expiré. ' +
-        'Connecte-toi, ou recrée ton compte.'
+      errLink: 'Ce lien est invalide ou a expiré. Redemande un e-mail ' +
+        'avec « Mot de passe oublié ? », ou connecte-toi.',
+      forgotLink: 'Mot de passe oublié ?',
+      resetSub: "Indique l'adresse e-mail de ton compte : tu recevras un " +
+        'lien pour choisir un nouveau mot de passe.',
+      resetBtn: 'Recevoir le lien',
+      backLogin: '← Retour à la connexion',
+      okReset: 'Si un compte existe avec cette adresse, un e-mail vient ' +
+        "de partir. Ouvre le lien qu'il contient (regarde aussi dans " +
+        'les indésirables).',
+      errResetLimit: "Trop de demandes d'e-mail pour le moment. " +
+        'Réessaie dans une heure.',
+      errResetSend: "L'e-mail n'a pas pu être envoyé pour le moment. " +
+        'Réessaie plus tard.',
+      errEmail: 'Indique une adresse e-mail valide.',
+      newPassSub: 'Choisis ton nouveau mot de passe (6 caractères ' +
+        'minimum).',
+      newPassLab: 'Nouveau mot de passe',
+      newPass2Lab: 'Confirme le mot de passe',
+      newPassBtn: 'Enregistrer le mot de passe',
+      errPassShort: 'Le mot de passe doit faire au moins 6 caractères.',
+      errPassMatch: 'Les deux mots de passe ne sont pas identiques.',
+      errPassSame: "C'est déjà ton mot de passe : choisis-en un autre.",
+      okNewPass: 'Mot de passe changé : tu es connecté !',
+      delBtn: 'Supprimer mon compte',
+      delWarn: 'Ton compte et sa copie dans le cloud seront supprimés ' +
+        'définitivement. Les données enregistrées sur cet appareil ' +
+        'restent ici. Pour confirmer, tape SUPPRIMER.',
+      delWord: 'SUPPRIMER',
+      delYes: 'Supprimer définitivement',
+      delNo: 'Annuler',
+      okDeleted: 'Ton compte a été supprimé. Tes données restent sur ' +
+        'cet appareil.'
     },
     en: {
       btnAcc: 'Account',
@@ -149,8 +180,37 @@
         'account here. Your data on this device is kept and will be ' +
         'sent to your new account.',
       okConfirmed: 'Email confirmed: you are logged in!',
-      errLink: 'This confirmation link is invalid or has expired. ' +
-        'Log in, or create your account again.'
+      errLink: 'This link is invalid or has expired. Request a new ' +
+        'email with “Forgot your password?”, or log in.',
+      forgotLink: 'Forgot your password?',
+      resetSub: "Enter your account's email address: you will receive " +
+        'a link to choose a new password.',
+      resetBtn: 'Send me the link',
+      backLogin: '← Back to log in',
+      okReset: 'If an account exists for this address, an email is on ' +
+        'its way. Open the link inside (check your spam folder too).',
+      errResetLimit: 'Too many email requests right now. Try again in ' +
+        'an hour.',
+      errResetSend: 'The email could not be sent right now. Try again ' +
+        'later.',
+      errEmail: 'Enter a valid email address.',
+      newPassSub: 'Choose your new password (at least 6 characters).',
+      newPassLab: 'New password',
+      newPass2Lab: 'Confirm the password',
+      newPassBtn: 'Save password',
+      errPassShort: 'The password must be at least 6 characters.',
+      errPassMatch: 'The two passwords do not match.',
+      errPassSame: 'That is already your password: pick another one.',
+      okNewPass: 'Password changed: you are logged in!',
+      delBtn: 'Delete my account',
+      delWarn: 'Your account and its cloud copy will be permanently ' +
+        'deleted. The data saved on this device stays here. To ' +
+        'confirm, type DELETE.',
+      delWord: 'DELETE',
+      delYes: 'Delete permanently',
+      delNo: 'Cancel',
+      okDeleted: 'Your account was deleted. Your data stays on this ' +
+        'device.'
     }
   };
 
@@ -195,6 +255,21 @@
   var syncedOnce = false;
   var lostNotice = false;
   var refreshing = null;
+  // Retour du lien « mot de passe oublie » : la personne est connectee et
+  // doit choisir un nouveau mot de passe. Garde dans sessionStorage pour
+  // survivre a un rechargement de la page.
+  var K_PWRESET = 'justdo-pw-reset';
+  var pwReset = false;
+  var delAsk = false;     // confirmation de suppression du compte affichee
+  var resetEmail = '';    // adresse reprise du formulaire de connexion
+
+  function setPwReset(on) {
+    pwReset = !!on;
+    try {
+      if (on) sessionStorage.setItem(K_PWRESET, '1');
+      else sessionStorage.removeItem(K_PWRESET);
+    } catch (e) {}
+  }
 
   function mkErr(code, status) {
     var e = new Error(code);
@@ -555,6 +630,67 @@
     paintChip();
   }
 
+  /* Mot de passe oublie : Supabase envoie un e-mail avec un lien qui
+     ramene sur le site (#access_token=...&type=recovery). Reponse 200
+     meme si l'adresse n'a pas de compte (on ne revele rien). */
+  function sbRecover(email) {
+    var back = window.location.origin + window.location.pathname;
+    return fetch(SB_URL + '/auth/v1/recover?redirect_to=' +
+      encodeURIComponent(back), {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ email: email })
+    }).then(function (r) {
+      if (r.ok) return true;
+      throw mkErr(r.status === 429 ? 'limit' : 'send', r.status);
+    }, function () { throw mkErr('net'); });
+  }
+
+  function updatePassword(pass) {
+    return authFetch(SB_URL + '/auth/v1/user', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pass })
+    }).then(function (r) {
+      if (r.ok) return r.json().catch(function () { return {}; });
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        var code = String(d.error_code || d.code || '');
+        var txt = String(d.msg || d.message || d.error_description || '');
+        if (code === 'same_password' || /different from the old/i.test(txt)) {
+          throw mkErr('same', r.status);
+        }
+        if (code === 'weak_password' || /password should/i.test(txt)) {
+          throw mkErr('weak', r.status);
+        }
+        throw mkErr(r.status === 401 ? 'expired' : 'srv', r.status);
+      });
+    }).then(function (user) {
+      if (user && user.id && session) {
+        session.user = user;
+        writeJSON(K_AUTH, session);
+      }
+      return user;
+    });
+  }
+
+  /* Supprime le compte connecte et sa copie dans le cloud (fonction
+     delete_my_account de supabase/schema.sql). Aucun envoi ne doit
+     partir avant : il recreerait la copie. */
+  function deleteAccount() {
+    clearTimeout(pushTimer);
+    pushTimer = null;
+    return authFetch(SB_URL + '/rest/v1/rpc/delete_my_account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    }).then(function (r) {
+      if (!r.ok) throw mkErr(r.status === 401 ? 'expired' : 'srv', r.status);
+    });
+  }
+
   function fetchProfile() {
     if (!session || !session.access_token || !session.user) {
       return Promise.resolve(null);
@@ -727,6 +863,17 @@
     dlg = document.createElement('dialog');
     dlg.id = 'acc-dlg';
     dlg.onclick = function (e) { if (e.target === dlg) dlg.close(); };
+    dlg.addEventListener('close', function () {
+      delAsk = false;
+      // Fenetre du nouveau mot de passe fermee sans le changer : la
+      // personne reste connectee (le lien l'a identifiee), on synchronise.
+      if (pwReset && session && session.access_token) {
+        setPwReset(false);
+        syncWithCloud().then(function (changed) {
+          if (changed) reloadOnce();
+        }).catch(function () {});
+      }
+    });
     document.body.appendChild(dlg);
     return dlg;
   }
@@ -736,6 +883,8 @@
       ? { type: 'err', text: t('errExpired') }
       : null;
     lostNotice = false;
+    delAsk = false;
+    if (pwReset) uiTab = 'cloud';
     var dlg = ensureDialog();
     renderDialog();
     if (!dlg.open) dlg.showModal();
@@ -754,7 +903,27 @@
       : '';
 
     var cloudHtml = '';
-    if (isLogged) {
+    if (isLogged && pwReset) {
+      cloudHtml =
+        '<div class="acc-box">' +
+        '<p class="acc-sub">' + t('newPassSub') + '</p>' +
+        '<div class="acc-field">' +
+        '<label>' + t('newPassLab') + '</label>' +
+        '<input type="password" class="acc-in" id="acc-np1" ' +
+        'autocomplete="new-password" placeholder="' + t('passPh') + '">' +
+        '</div>' +
+        '<div class="acc-field">' +
+        '<label>' + t('newPass2Lab') + '</label>' +
+        '<input type="password" class="acc-in" id="acc-np2" ' +
+        'autocomplete="new-password" placeholder="' + t('passPh') + '">' +
+        '</div>' +
+        msgHtml +
+        '<div class="acc-btn-row">' +
+        '<button type="button" class="primary" id="acc-np-save">' +
+        t('newPassBtn') + '</button>' +
+        '</div>' +
+        '</div>';
+    } else if (isLogged) {
       cloudHtml =
         '<div class="acc-box">' +
         '<div class="acc-prof-head">' +
@@ -775,7 +944,7 @@
         '<input type="text" class="acc-in" id="acc-up-pseudo" ' +
         'maxlength="40" value="' + esc(session.pseudo || '') + '">' +
         '</div>' +
-        msgHtml +
+        (delAsk ? '' : msgHtml) +
         '<div class="acc-btn-row">' +
         '<button type="button" class="ghost" id="acc-save-p">' +
         t('savePseudo') + '</button>' +
@@ -786,6 +955,44 @@
         '<button type="button" class="ghost danger" id="acc-out">' +
         t('logout') + '</button>' +
         '</div>' +
+        '</div>' +
+        (delAsk
+          ? '<div class="acc-box acc-del-box">' +
+            '<p class="acc-sub">' + t('delWarn') + '</p>' +
+            '<div class="acc-field">' +
+            '<input type="text" class="acc-in" id="acc-del-in" ' +
+            'autocomplete="off" spellcheck="false" ' +
+            'placeholder="' + t('delWord') + '">' +
+            '</div>' +
+            msgHtml +
+            '<div class="acc-btn-row">' +
+            '<button type="button" class="ghost" id="acc-del-no">' +
+            t('delNo') + '</button>' +
+            '<button type="button" class="ghost danger" id="acc-del-yes" ' +
+            'disabled>' + t('delYes') + '</button>' +
+            '</div>' +
+            '</div>'
+          : '<div class="acc-del-row">' +
+            '<button type="button" class="acc-link danger" id="acc-del">' +
+            t('delBtn') + '</button>' +
+            '</div>');
+    } else if (authMode === 'reset') {
+      cloudHtml =
+        '<div class="acc-box">' +
+        '<p class="acc-sub">' + t('resetSub') + '</p>' +
+        '<div class="acc-field">' +
+        '<label>' + t('emailLab') + '</label>' +
+        '<input type="email" class="acc-in" id="acc-reset-email" ' +
+        'autocomplete="email" placeholder="' + t('emailPh') + '" ' +
+        'value="' + esc(resetEmail) + '">' +
+        '</div>' +
+        msgHtml +
+        '<div class="acc-btn-row">' +
+        '<button type="button" class="primary" id="acc-reset-send">' +
+        t('resetBtn') + '</button>' +
+        '</div>' +
+        '<button type="button" class="acc-link" id="acc-reset-back">' +
+        t('backLogin') + '</button>' +
         '</div>';
     } else {
       cloudHtml =
@@ -810,11 +1017,13 @@
         '<div class="acc-field">' +
         '<label>' + t('emailLab') + '</label>' +
         '<input type="email" class="acc-in" id="acc-email" ' +
-        'placeholder="' + t('emailPh') + '">' +
+        'autocomplete="email" placeholder="' + t('emailPh') + '">' +
         '</div>' +
         '<div class="acc-field">' +
         '<label>' + t('passLab') + '</label>' +
         '<input type="password" class="acc-in" id="acc-pass" ' +
+        'autocomplete="' + (authMode === 'signup'
+          ? 'new-password' : 'current-password') + '" ' +
         'placeholder="' + t('passPh') + '">' +
         '</div>' +
         msgHtml +
@@ -823,6 +1032,10 @@
         (authMode === 'signup' ? t('signupBtn') : t('loginBtn')) +
         '</button>' +
         '</div>' +
+        (authMode === 'login'
+          ? '<button type="button" class="acc-link" id="acc-forgot">' +
+            t('forgotLink') + '</button>'
+          : '') +
         '</div>';
     }
 
@@ -954,6 +1167,154 @@
               text: e && e.code ? errText(e) : t('errAuth')
             };
           }
+          renderDialog();
+        });
+      };
+    }
+
+    var forgot = dlg.querySelector('#acc-forgot');
+    if (forgot) {
+      forgot.onclick = function () {
+        var em = dlg.querySelector('#acc-email');
+        if (em && em.value.trim()) resetEmail = em.value.trim();
+        authMode = 'reset';
+        msgState = null;
+        renderDialog();
+      };
+    }
+
+    var rBack = dlg.querySelector('#acc-reset-back');
+    if (rBack) {
+      rBack.onclick = function () {
+        authMode = 'login';
+        msgState = null;
+        renderDialog();
+      };
+    }
+
+    var rSend = dlg.querySelector('#acc-reset-send');
+    if (rSend) {
+      rSend.onclick = function () {
+        if (busy) return;
+        var email = (dlg.querySelector('#acc-reset-email').value || '')
+          .trim();
+        resetEmail = email;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          msgState = { type: 'err', text: t('errEmail') };
+          renderDialog();
+          return;
+        }
+        busy = true;
+        rSend.disabled = true;
+        sbRecover(email).then(function () {
+          busy = false;
+          msgState = { type: 'ok', text: t('okReset') };
+          renderDialog();
+        }, function (e) {
+          busy = false;
+          var c = e && e.code;
+          msgState = {
+            type: 'err',
+            text: c === 'limit' ? t('errResetLimit')
+              : c === 'net' ? t('errNet') : t('errResetSend')
+          };
+          renderDialog();
+        });
+      };
+    }
+
+    var npSave = dlg.querySelector('#acc-np-save');
+    if (npSave) {
+      npSave.onclick = function () {
+        if (busy) return;
+        var p1 = dlg.querySelector('#acc-np1').value || '';
+        var p2 = dlg.querySelector('#acc-np2').value || '';
+        if (p1.length < 6) {
+          msgState = { type: 'err', text: t('errPassShort') };
+          renderDialog();
+          return;
+        }
+        if (p1 !== p2) {
+          msgState = { type: 'err', text: t('errPassMatch') };
+          renderDialog();
+          return;
+        }
+        busy = true;
+        npSave.disabled = true;
+        updatePassword(p1).then(function () {
+          busy = false;
+          setPwReset(false);
+          msgState = { type: 'ok', text: t('okNewPass') };
+          renderDialog();
+          syncWithCloud().then(function (changed) {
+            if (changed) setTimeout(reloadOnce, 1200);
+          }).catch(function () {});
+        }, function (e) {
+          busy = false;
+          var c = e && e.code;
+          if (c === 'expired') {
+            // lien trop ancien : on repart sur une nouvelle demande
+            setPwReset(false);
+            dropSession();
+            lostNotice = false;
+            authMode = 'reset';
+            msgState = { type: 'err', text: t('errLink') };
+          } else {
+            msgState = {
+              type: 'err',
+              text: c === 'same' ? t('errPassSame')
+                : c === 'weak' ? t('errPassShort') : errText(e)
+            };
+          }
+          renderDialog();
+        });
+      };
+    }
+
+    var delBtn = dlg.querySelector('#acc-del');
+    if (delBtn) {
+      delBtn.onclick = function () {
+        delAsk = true;
+        msgState = null;
+        renderDialog();
+        var i = dlg.querySelector('#acc-del-in');
+        if (i) i.focus();
+      };
+    }
+
+    var delNo = dlg.querySelector('#acc-del-no');
+    if (delNo) {
+      delNo.onclick = function () {
+        delAsk = false;
+        msgState = null;
+        renderDialog();
+      };
+    }
+
+    var delIn = dlg.querySelector('#acc-del-in');
+    var delYes = dlg.querySelector('#acc-del-yes');
+    if (delIn && delYes) {
+      var wordOk = function () {
+        return (delIn.value || '').trim().toUpperCase() === t('delWord');
+      };
+      delIn.oninput = function () { delYes.disabled = !wordOk(); };
+      delYes.onclick = function () {
+        if (busy || !wordOk()) return;
+        busy = true;
+        delYes.disabled = true;
+        deleteAccount().then(function () {
+          busy = false;
+          delAsk = false;
+          session = null;
+          syncedOnce = false;
+          authMode = 'signup';
+          localStorage.removeItem(K_AUTH);
+          msgState = { type: 'ok', text: t('okDeleted') };
+          paintChip();
+          renderDialog();
+        }, function (e) {
+          busy = false;
+          msgState = { type: 'err', text: errText(e) };
           renderDialog();
         });
       };
@@ -1112,6 +1473,13 @@
       ? sessionFromLink(link)
       : Promise.resolve(false);
     linkStep.then(function (fromLink) {
+      if (fromLink && link.type === 'recovery') {
+        setPwReset(true);
+      } else if (!link) {
+        try {
+          pwReset = sessionStorage.getItem(K_PWRESET) === '1';
+        } catch (e) {}
+      }
       if (link && !fromLink) {
         authMode = 'login';
         notice('err', 'errLink');
@@ -1119,8 +1487,17 @@
         authMode = 'signup';
         notice('ok', 'newServer');
       }
-      if (!session || !session.access_token) return;
+      if (!session || !session.access_token) {
+        setPwReset(false);
+        return;
+      }
       paintChip();
+      // Lien « mot de passe oublie » : d'abord le nouveau mot de passe, la
+      // synchro suit (elle peut recharger la page).
+      if (pwReset) {
+        openDialog();
+        return;
+      }
       syncWithCloud().then(function (changed) {
         if (changed && !already) reloadOnce();
         else if (fromLink) notice('ok', 'okConfirmed');

@@ -61,7 +61,9 @@
       '<circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
     trash: svg('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
     clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
-    back: svg('<path d="M10 6l-6 6 6 6M4 12h16"/>')
+    back: svg('<path d="M10 6l-6 6 6 6M4 12h16"/>'),
+    bell: svg('<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/>' +
+      '<path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>')
   };
 
   /* ---------- Outils ---------- */
@@ -994,7 +996,7 @@
       '"></i><span><b>' + pr.done + '/' + pr.total + '</b> ' +
       t("aujourd'hui", 'today') + '</span></div>';
     return headHtml(t('Planifier la discipline', 'Plan your discipline'), '',
-      pill + tutoBtn()) +
+      pill + remindBtn() + tutoBtn()) +
       '<div class="pl-bar">' +
       '<div class="pl-seg3" style="--i:' + vi + '" role="tablist">' +
       '<i class="pl-seg3-ind" aria-hidden="true"></i>' +
@@ -1174,6 +1176,13 @@
       '</span></span>' + ICO.right + '</button>';
   }
 
+  /* creneau de travail en cours : bouton « Lancer un Pomodoro » dessous */
+  function nowBlockHtml(m, nm) {
+    if (m.kind !== 'slot' || !isFocus(m.s)) return nowBarHtml(m, nm);
+    return '<div class="pl-nowgrp">' + nowBarHtml(m, nm) + pomoBtnHtml('pl-nowpomo') +
+      '</div>';
+  }
+
   const nowLine = (nm) => '<li class="pl-nowline" aria-hidden="true">' +
     '<span class="pl-nowline-t">' + toHHMM(nm) + '</span><i></i></li>';
 
@@ -1226,7 +1235,7 @@
       ' ' + (all.length > 1 ? t('tâches', 'tasks') : t('tâche', 'task')) +
       '</p></div><div class="pl-ring" style="--p:' + pct + '"><b>' + pct +
       '%</b></div></div>' +
-      (mom ? nowBarHtml(mom, nm) : '') +
+      (mom ? nowBlockHtml(mom, nm) : '') +
       '<section class="pl-todo"><div class="pl-todo-head"><h4>' +
       t('À faire ce jour', 'To do this day') + '</h4>' +
       '<button type="button" class="pl-mini" data-act="addTask" data-k="' + k +
@@ -1587,6 +1596,7 @@
       ['task', t('Tâche', 'Task')], ['school', t('Cours', 'Class')]];
     openDlg('<div class="dlg-head"><h3>' + esc(s.title || typeLabel(s.type)) +
       '</h3><span>' + esc(dateLab) + '</span></div>' +
+      (isFocus(s) && k === todayKey() ? pomoBtnHtml('pl-pomo-go', 'data-x="pomo"') : '') +
       '<label class="pl-flab">' + (isClass ? t('Matière', 'Subject') :
         t('Titre', 'Title')) + '</label>' +
       '<input class="pl-input pl-wide" name="title" maxlength="80" value="' +
@@ -1621,6 +1631,8 @@
       '</button></div>', (dlg) => {
       const f = dlg.querySelector('form');
       dlg.querySelector('[data-x="cancel"]').onclick = () => dlg.close();
+      const pg = dlg.querySelector('[data-x="pomo"]');
+      if (pg) pg.onclick = () => { dlg.close(); startPomo(); };
       dlg.querySelector('[data-x="del"]').onclick = () => {
         const scope = (f.querySelector('input[name="scope"]:checked') || {}).value;
         dlg.close();
@@ -1806,7 +1818,7 @@
     if (edtLoading) return edtLoading;
     edtLoading = new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'edt.js?v=1.4.0';
+      s.src = 'edt.js?v=1.5.0';
       s.onload = () => (window.JustDoEDT ? res(window.JustDoEDT) : rej(new Error('edt')));
       s.onerror = () => { edtLoading = null; rej(new Error('edt')); };
       document.head.appendChild(s);
@@ -2005,6 +2017,8 @@
         break;
       }
       case 'slot': openSlot(k, id); break;
+      case 'remind': openRemind(); break;
+      case 'pomo': startPomo(); break;
       case 'editTT':
         ui.draft = {
           source: D.timetable ? D.timetable.source : 'manual',
@@ -2192,7 +2206,7 @@
      ===================================================================== */
   let toastEl = null;
   let toastTimer = 0;
-  function toast(msg, label, fn) {
+  function toast(msg, label, fn, ms) {
     if (toastEl && toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
     clearTimeout(toastTimer);
     const el = document.createElement('div');
@@ -2215,7 +2229,352 @@
     }
     document.body.appendChild(el);
     toastEl = el;
-    toastTimer = setTimeout(drop, 5200);
+    toastTimer = setTimeout(drop, ms || 5200);
+  }
+
+
+
+  /* =====================================================================
+     8b. RAPPELS ET POMODORO
+     Un rappel quand un creneau (ou une tache a heure fixe) commence.
+     Reglage propre a cet appareil, non synchronise : la permission des
+     notifications depend du navigateur. Les rappels partent tant que
+     l'appli est ouverte, meme en arriere-plan ; appli fermee, il
+     faudrait un serveur d'envoi.
+     ===================================================================== */
+  const K_REM = 'justdo-plan-remind';
+  const K_REM_LOG = 'justdo-plan-remind-log';
+  const REM_KINDS = ['prod', 'sport', 'task', 'school', 'other'];
+  const REM_LEADS = [0, 5, 10, 15];
+  /* rappel manque (appli endormie) : on le donne encore 10 min apres */
+  const REM_LATE = 10 * 60000;
+  let remTimer = null;
+  /* rappels arrives onglet cache, sans notification : montres au retour */
+  let remPending = null;
+
+  const isFocus = (s) => !!s && s.type === 'prod';
+  const remKind = (type) =>
+    (['prod', 'sport', 'task', 'school'].indexOf(type) >= 0 ? type : 'other');
+
+  function remindCfg() {
+    const c = { on: false, lead: 0,
+      kinds: { prod: true, sport: true, task: true, school: false, other: false } };
+    let r = null;
+    try { r = JSON.parse(localStorage.getItem(K_REM) || 'null'); } catch (e) { r = null; }
+    if (r && typeof r === 'object') {
+      c.on = r.on === true;
+      if (REM_LEADS.indexOf(r.lead) >= 0) c.lead = r.lead;
+      if (r.kinds && typeof r.kinds === 'object') {
+        REM_KINDS.forEach((x) => {
+          if (typeof r.kinds[x] === 'boolean') c.kinds[x] = r.kinds[x];
+        });
+      }
+    }
+    return c;
+  }
+
+  function remLog() {
+    try {
+      const o = JSON.parse(localStorage.getItem(K_REM_LOG) || '{}');
+      return o && typeof o === 'object' ? o : {};
+    } catch (e) { return {}; }
+  }
+  function saveRemLog(o) {
+    const lim = Date.now() - 2 * 86400000;
+    Object.keys(o).forEach((x) => { if (!(o[x] > lim)) delete o[x]; });
+    try { localStorage.setItem(K_REM_LOG, JSON.stringify(o)); } catch (e) { /* */ }
+  }
+
+  /* creneaux et taches a heure fixe d'une date */
+  function remEvents(date) {
+    const k = dkey(date);
+    const out = [];
+    slotsOn(date).forEach((s) => {
+      out.push({
+        key: k + '|' + s.id + '|' + s.start, start: s.start, end: s.end,
+        title: s.title || typeLabel(s.type), room: s.room || '',
+        kind: remKind(s.type), focus: isFocus(s)
+      });
+    });
+    tasksOn(date).forEach((x) => {
+      if (x.start == null || x.done || x.struck) return;
+      out.push({
+        key: k + '|' + x.id + '|' + x.start, start: x.start, end: x.end,
+        title: x.title, room: '', kind: x.cat === 'hobby' ? 'other' : remKind(x.cat),
+        focus: x.cat === 'prod'
+      });
+    });
+    return out;
+  }
+
+  /* extra : rappels gardes pendant que l'onglet etait cache */
+  function remCheck(extra) {
+    const c = remindCfg();
+    if (!c.on) return;
+    const now = Date.now();
+    const log = remLog();
+    const today = day0();
+    const due = Array.isArray(extra) ? extra.slice() : [];
+    [today, addD(today, 1)].forEach((d) => {
+      remEvents(d).forEach((ev) => {
+        if (!c.kinds[ev.kind] || log[ev.key]) return;
+        const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, ev.start)
+          .getTime();
+        const ring = at - c.lead * 60000;
+        const endAt = ev.end != null && ev.end > ev.start
+          ? at + (ev.end - ev.start) * 60000 : Infinity;
+        if (now < ring || now > at + REM_LATE || now >= endAt) return;
+        log[ev.key] = now;
+        due.push({ ev: ev, at: at });
+      });
+    });
+    if (!due.length) return;
+    saveRemLog(log);
+    remFire(due);
+  }
+
+  function remBody(ev, at) {
+    const now = Date.now();
+    const mins = Math.round((at - now) / 60000);
+    const when = mins >= 1 ? t('Dans ' + mins + ' min', 'In ' + mins + ' min')
+      : (now - at < 90000 ? t("C'est l'heure", "It's time")
+        : t('Depuis ' + toHHMM(ev.start), 'Since ' + toHHMM(ev.start)));
+    const span = toHHMM(ev.start) + (ev.end != null && ev.end !== ev.start
+      ? ' → ' + toHHMM(ev.end % 1440) : '');
+    return when + ' · ' + span + (ev.room ? ' · ' + ev.room : '');
+  }
+
+  const notifOk = () => 'Notification' in window &&
+    Notification.permission === 'granted';
+
+  /* plusieurs rappels au meme moment : une notification chacun, mais un
+     seul message dans l'appli (un nouveau message remplace le precedent) */
+  function remFire(due) {
+    due.sort((a, b) => a.at - b.at);
+    const seen = document.visibilityState === 'visible' && document.hasFocus();
+    if (!seen && notifOk()) {
+      due.forEach((x) => remNotify(x.ev, remBody(x.ev, x.at)));
+    } else if (document.visibilityState !== 'visible') {
+      remPending = (remPending || []).concat(due);
+    } else {
+      remToast(due);
+    }
+    vib([120, 60, 120]);
+  }
+
+  function remToast(due) {
+    const first = due.find((x) => x.ev.focus) || due[0];
+    const more = due.length - 1;
+    toast(first.ev.title + ' · ' + remBody(first.ev, first.at) + (more
+      ? t(' (+' + more + (more > 1 ? ' autres rappels)' : ' autre rappel)'),
+        ' (+' + more + (more > 1 ? ' more reminders)' : ' more reminder)'))
+      : ''), first.ev.focus ? t('Lancer un Pomodoro', 'Start a Pomodoro')
+      : t('Voir', 'View'), first.ev.focus ? startPomo : openPlanView, 12000);
+    const el = document.querySelector('.pl-toast');
+    if (el) el.classList.add('pl-toast-rem');
+  }
+
+  function remNotify(ev, body) {
+    const opt = {
+      body: body, icon: 'logo-square.png', tag: 'justdo-plan-' + ev.key,
+      vibrate: [120, 60, 120], data: { justdo: 'plan', focus: !!ev.focus }
+    };
+    const withAct = ev.focus ? Object.assign({ actions: [{ action: 'pomo',
+      title: t('Lancer un Pomodoro', 'Start a Pomodoro') }] }, opt) : opt;
+    const direct = () => {
+      try {
+        const n = new Notification(ev.title, opt);
+        n.onclick = () => { window.focus(); n.close(); openPlanView(); };
+      } catch (e) { /* */ }
+    };
+    /* Sur Android, seules les notifications du service worker passent ;
+       les boutons d'action n'existent que la */
+    const sw = navigator.serviceWorker;
+    if (sw && sw.getRegistration) {
+      sw.getRegistration().then((reg) => {
+        if (reg && reg.showNotification) return reg.showNotification(ev.title, withAct);
+        direct();
+      }).catch(direct);
+    } else {
+      direct();
+    }
+  }
+
+  function askNotifPerm(cb) {
+    if (!('Notification' in window) || Notification.permission !== 'default') {
+      cb();
+      return;
+    }
+    let answered = false;
+    const fin = () => { if (!answered) { answered = true; cb(); } };
+    try {
+      /* ancien Safari : rappel au lieu d'une promesse */
+      const pr = Notification.requestPermission(fin);
+      if (pr && pr.then) pr.then(fin, fin);
+    } catch (e) { fin(); }
+  }
+
+  function startPomo() {
+    if (typeof window.pomoStartFocus === 'function') window.pomoStartFocus();
+    else if (window.setView) window.setView('pomo');
+  }
+
+  function pomoBtnHtml(cls, extra) {
+    const on = typeof window.pomoFocusOn === 'function' && window.pomoFocusOn();
+    return '<button type="button" class="' + cls + '" ' + (extra || 'data-act="pomo"') +
+      '>' + ICO.play + '<span>' + (on ? t('Pomodoro en cours : voir le minuteur',
+      'Pomodoro running: see the timer') : t('Lancer un Pomodoro', 'Start a Pomodoro')) +
+      '</span></button>';
+  }
+
+  function remindBtn() {
+    const on = remindCfg().on;
+    return '<button type="button" class="pl-btn pl-remind-btn' + (on ? ' on' : '') +
+      '" data-act="remind" aria-pressed="' + on + '">' + ICO.bell + '<span>' +
+      t('Rappels', 'Reminders') + '</span></button>';
+  }
+
+  function permText(perm) {
+    if (perm === 'granted') {
+      return t('Notifications autorisées : le rappel s\'affiche même si Just do ' +
+        'est caché derrière une autre fenêtre.', 'Notifications are allowed: ' +
+        'reminders show up even when Just do is behind another window.');
+    }
+    if (perm === 'denied') {
+      return t('Les notifications sont bloquées pour ce site : les rappels ' +
+        's\'afficheront seulement dans l\'appli. Tu peux les autoriser dans les ' +
+        'réglages du navigateur.', 'Notifications are blocked for this site: ' +
+        'reminders will only show inside the app. You can allow them in your ' +
+        'browser settings.');
+    }
+    if (perm === 'default') {
+      return t('En enregistrant, ton navigateur te demandera d\'autoriser les ' +
+        'notifications.', 'When you save, your browser will ask you to allow ' +
+        'notifications.');
+    }
+    return t('Ce navigateur n\'affiche pas de notifications : les rappels ' +
+      'apparaîtront seulement dans l\'appli. Sur iPhone, ajoute d\'abord Just do ' +
+      'à l\'écran d\'accueil.', 'This browser cannot show notifications: ' +
+      'reminders will only appear inside the app. On iPhone, add Just do to ' +
+      'your home screen first.');
+  }
+
+  function openRemind() {
+    const c = remindCfg();
+    const perm = 'Notification' in window ? Notification.permission : 'none';
+    const kinds = [['prod', t('Travail perso', 'Study'), TYPE_COL.prod],
+      ['sport', t('Sport', 'Workout'), TYPE_COL.sport],
+      ['task', t('Tâches', 'Tasks'), TYPE_COL.task],
+      ['school', t('Cours', 'Classes'), TYPE_COL.school],
+      ['other', t('Le reste (repas, trajets, loisirs…)',
+        'Everything else (meals, commutes, free time…)'), TYPE_COL.travel]];
+    const leads = [[0, t('Au début du créneau', 'When it starts')],
+      [5, t('5 min avant', '5 min before')], [10, t('10 min avant', '10 min before')],
+      [15, t('15 min avant', '15 min before')]];
+    openDlg('<div class="dlg-head"><h3>' + t('Rappels', 'Reminders') + '</h3><span>' +
+      t('Réglage de cet appareil', 'Setting for this device') + '</span></div>' +
+      '<label class="pl-check pl-rem-on"><input type="checkbox" name="on"' +
+      (c.on ? ' checked' : '') + '><span>' + t('Me prévenir quand un créneau ' +
+        'commence', 'Remind me when a time slot starts') + '</span></label>' +
+      '<div class="pl-rem-opts">' +
+      '<label class="pl-flab">' + t('Quand', 'When') + '</label>' +
+      '<select class="pl-input pl-wide" name="lead">' + leads.map((x) =>
+        opt(String(x[0]), x[1], x[0] === c.lead)).join('') + '</select>' +
+      '<label class="pl-flab">' + t('Pour quels créneaux', 'For which slots') +
+      '</label><div class="pl-cats">' + kinds.map((x) => '<label class="pl-cat" ' +
+        'style="--c:' + x[2] + '"><input type="checkbox" name="k-' + x[0] + '"' +
+        (c.kinds[x[0]] ? ' checked' : '') + '><span>' + esc(x[1]) + '</span></label>')
+        .join('') + '</div></div>' +
+      '<p class="pl-rem-note" data-perm="' + perm + '">' + permText(perm) + '</p>' +
+      '<p class="pl-rem-note">' + t('Les rappels partent tant que Just do est ' +
+        'ouvert, même en arrière-plan. Si tu fermes l\'appli, ils ne peuvent pas ' +
+        'partir.', 'Reminders work while Just do is open, even in the background. ' +
+        'If you close the app, they cannot be sent.') + '</p>' +
+      '<p class="pl-rem-test" role="status"></p>' +
+      '<div class="dlg-actions pl-dlg-acts">' +
+      '<button type="button" class="ghost" data-x="test">' + t('Essayer', 'Try it') +
+      '</button><span class="sp"></span><button type="button" class="ghost" ' +
+      'data-x="cancel">' + t('Annuler', 'Cancel') + '</button>' +
+      '<button type="submit" class="primary">' + t('Enregistrer', 'Save') +
+      '</button></div>', (dlg) => {
+      const f = dlg.querySelector('form');
+      const opts = dlg.querySelector('.pl-rem-opts');
+      const syncOn = () => {
+        const on = f.elements.on.checked;
+        opts.classList.toggle('off', !on);
+        opts.querySelectorAll('input, select').forEach((i) => { i.disabled = !on; });
+      };
+      f.elements.on.onchange = syncOn;
+      syncOn();
+      dlg.querySelector('[data-x="cancel"]').onclick = () => dlg.close();
+      dlg.querySelector('[data-x="test"]').onclick = () => {
+        askNotifPerm(() => {
+          const out = dlg.querySelector('.pl-rem-test');
+          const nm = nowMin();
+          const ev = { key: 'test-' + Date.now(), start: nm, end: nm + 60,
+            title: t('Exemple de rappel', 'Sample reminder'), room: '', kind: 'prod',
+            focus: true };
+          const note = dlg.querySelector('.pl-rem-note[data-perm]');
+          const p2 = 'Notification' in window ? Notification.permission : 'none';
+          if (note) {
+            note.setAttribute('data-perm', p2);
+            note.textContent = permText(p2);
+          }
+          if (notifOk()) {
+            remNotify(ev, remBody(ev, Date.now()));
+            out.textContent = t('Notification envoyée : regarde en haut ou dans le ' +
+              'coin de ton écran.', 'Notification sent: look at the top or in the ' +
+              'corner of your screen.');
+          } else {
+            out.textContent = t('Pas de notification possible ici : le rappel ' +
+              's\'affichera en bas de l\'appli, comme ce message.', 'No notification ' +
+              'possible here: the reminder will show at the bottom of the app, like ' +
+              'this message.');
+          }
+          vib([120, 60, 120]);
+        });
+      };
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        const n = { on: f.elements.on.checked, lead: +f.elements.lead.value || 0,
+          kinds: {} };
+        REM_KINDS.forEach((x) => { n.kinds[x] = !!f.elements['k-' + x].checked; });
+        try { localStorage.setItem(K_REM, JSON.stringify(n)); } catch (er) { /* */ }
+        const done = () => {
+          dlg.close();
+          render();
+          toast(n.on ? t('Rappels activés sur cet appareil.',
+            'Reminders are on for this device.')
+            : t('Rappels désactivés.', 'Reminders are off.'));
+          /* le message « actives » d'abord, puis les rappels deja dus */
+          setTimeout(remCheck, 2600);
+        };
+        if (n.on) askNotifPerm(done);
+        else done();
+      };
+    });
+  }
+
+  function remStart() {
+    clearInterval(remTimer);
+    remTimer = setInterval(remCheck, 20000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      const late = (remPending || []).filter((x) => Date.now() < x.at + REM_LATE);
+      remPending = null;
+      remCheck(late);
+    });
+    setTimeout(remCheck, 1500);
+    /* clic sur une notification de rappel (voir sw.js) */
+    const sw = navigator.serviceWorker;
+    if (sw && sw.addEventListener) {
+      sw.addEventListener('message', (e) => {
+        const m = e.data;
+        if (!m || m.type !== 'justdo-notif' || m.kind !== 'plan') return;
+        if (m.action === 'pomo') startPomo();
+        else openPlanView();
+      });
+    }
   }
 
 
@@ -2293,6 +2652,7 @@
     if (!r) return;
     window.planShow = show;
     ensureNav();
+    remStart();
     r.addEventListener('click', onClick);
     r.addEventListener('change', onChange);
     r.addEventListener('touchstart', onTouchStart, { passive: true });

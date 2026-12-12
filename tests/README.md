@@ -1,0 +1,73 @@
+# Tests de Just do
+
+Ces tests ouvrent le site dans un Chrome sans fenêtre et vérifient qu'il
+marche comme prévu, sur ordinateur et sur téléphone. Ils n'utilisent que
+Python : rien à installer en plus.
+
+À lancer **avant chaque publication** sur GitHub.
+
+## Ce qu'il faut
+
+- Python 3.8 ou plus récent.
+- Google Chrome ou Microsoft Edge. Le chemin est trouvé tout seul ; sinon,
+  indique-le dans la variable `CHROME`.
+- Git, pour le test de reprise d'un ancien planning (il récupère la
+  version 1.3.0 dans l'historique du projet).
+
+## Lancer les tests
+
+Depuis le dossier du projet :
+
+```
+python tests/run.py
+```
+
+Le lanceur sert le site lui-même sur un port libre et lance tous les tests
+locaux, l'un après l'autre. Il affiche `OK` ou `ECHEC` pour chacun, puis
+`Tout est bon.` quand tout passe.
+
+D'autres façons de le lancer :
+
+| Commande | Effet |
+| --- | --- |
+| `python tests/run.py compte rappels` | seulement ces tests |
+| `python tests/run.py --reseau` | ajoute la lecture d'une photo (télécharge le lecteur depuis jsDelivr) |
+| `python tests/run.py --en-ligne` | vérifie le site publié, **après** un push (compte environ une minute de mise en ligne) |
+| `python tests/run.py -v` | affiche le détail de chaque vérification |
+
+Les captures d'écran sont enregistrées dans `tests/captures/` (dossier
+ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
+
+## Les tests
+
+| Fichier | Ce qu'il vérifie |
+| --- | --- |
+| `t_ordinateur.py` | parcours complet sur ordinateur : pop-up des nouveautés, accueil, paramètres, planning depuis un fichier `.ics`, vues, tâches, Pomodoro, rangs, méthodes, Mode Performance, anglais, tuto, confidentialité |
+| `t_telephone.py` | téléphone : barre du haut sur une ligne, glisser entre les onglets, retour Android, planning, fenêtres en feuille du bas, petit écran |
+| `t_barre_haut.py` | la barre du haut touche les bords de l'écran à toutes les largeurs |
+| `t_nouveau.py` | nouvel utilisateur (choix de la langue), pop-up des nouveautés en français et en anglais |
+| `t_ancien_planning.py` | un planning fait avec la 1.3.0 est repris sans rien perdre |
+| `t_synchro.py` | fusion des copies du planning entre deux appareils |
+| `t_compte.py` | « Mot de passe oublié ? », lien reçu par e-mail, lien expiré, suppression du compte |
+| `t_rappels.py` | rappels au début des créneaux, notifications, bouton « Lancer un Pomodoro » |
+| `t_methodes.py` | méthodes de révision et ressources de chaque matière |
+| `t_photo.py` | emploi du temps lu depuis une photo (Internet : `--reseau`) |
+| `t_en_ligne.py` | le site publié sur GitHub Pages (Internet : `--en-ligne`) |
+
+## Données et comptes
+
+Les tests ne touchent jamais au vrai Cloud : les appels à Supabase sont
+bloqués, et `t_compte.py` les remplace par un faux serveur dans la page.
+Aucun vrai compte n'est créé et aucun e-mail n'est envoyé. Chaque test
+utilise un profil Chrome neuf, supprimé à la fin.
+
+`t_rappels.py` fixe l'heure de la page à 15 h et simule les
+notifications : rien ne s'affiche à l'écran.
+
+## Écrire un nouveau test
+
+Copie un fichier `t_*.py` existant. Les outils communs sont dans
+`outils.py` (adresse du site, version, faux Supabase…) et le pilote de
+Chrome dans `cdp.py`. Un test se termine par `sys.exit(1)` s'il a vu une
+erreur. Sur la première ligne, `# @reseau` marque un test qui utilise
+Internet, et `# @ancienne-version` un test qui a besoin de la 1.3.0.

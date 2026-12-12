@@ -61,6 +61,10 @@
 .m-chips::-webkit-scrollbar {
   display: none;
 }
+/* ordinateur : toutes les matieres visibles, sur deux lignes si besoin */
+@media (min-width: 900px) {
+  .m-chips { flex-wrap: wrap; overflow-x: visible; }
+}
 
 
 /* --- Corps & Animations de cascade --- */

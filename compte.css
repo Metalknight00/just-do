@@ -261,3 +261,44 @@
     white-space: nowrap;
   }
 }
+/* Liens discrets de la fenetre du compte (mot de passe oublie, retour,
+   suppression du compte) */
+.acc-link {
+  display: block;
+  margin: 12px auto 0;
+  padding: 4px 6px;
+  background: none;
+  border: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mut);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.acc-link:hover,
+.acc-link:focus-visible {
+  color: var(--txt);
+}
+.acc-link.danger {
+  color: #ff9498;
+  opacity: .85;
+}
+.acc-link.danger:hover,
+.acc-link.danger:focus-visible {
+  opacity: 1;
+  color: #ff9498;
+}
+.acc-del-row {
+  margin: -4px 0 6px;
+  text-align: center;
+}
+.acc-del-box {
+  border-color: rgba(239, 75, 80, .35);
+}
+#acc-del-yes:disabled,
+#acc-reset-send:disabled,
+#acc-np-save:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}

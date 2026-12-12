@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Just do - Fenetre des nouveautes (v1.4.0)
+   Just do - Fenetre des nouveautes (v1.5.0)
    Reprise de la version d'origine de Just do (Road-to-x), avec les
    nouveautes de ta version.
    S'affiche une seule fois par version publiee, sur chaque appareil.
@@ -19,6 +19,37 @@
   var BEFORE_POPUP = '1.0.3';
 
   var NOTES = [
+    {
+      v: '1.5.0',
+      fr: {
+        title: 'Rappels, Pomodoro et nouvelles matières',
+        items: [
+          'Rappels : Just do te prévient quand un créneau de ton ' +
+          'planning commence (bouton « Rappels » dans Planifier). Ça ' +
+          'marche tant que l\'appli est ouverte, même en arrière-plan.',
+          'Lancer un Pomodoro : un bouton sous « En ce moment » et dans ' +
+          'chaque créneau de travail démarre une session de concentration.',
+          'Méthodes de révision pour la Physique-chimie, les SVT, le ' +
+          'Français et la Philosophie, et de nouvelles ressources.',
+          'Compte : « Mot de passe oublié ? » pour recevoir un lien par ' +
+          'e-mail, et « Supprimer mon compte » quand tu veux.'
+        ]
+      },
+      en: {
+        title: 'Reminders, Pomodoro and new subjects',
+        items: [
+          'Reminders: Just do lets you know when a slot of your plan ' +
+          'starts ("Reminders" button in Plan). It works while the app ' +
+          'is open, even in the background.',
+          'Start a Pomodoro: a button under "Right now" and in every ' +
+          'study slot starts a focus session.',
+          'Study methods for Physics-chemistry, Biology, French and ' +
+          'Philosophy, plus new resources.',
+          'Account: "Forgot your password?" to get a link by email, and ' +
+          '"Delete my account" whenever you want.'
+        ]
+      }
+    },
     {
       v: '1.4.0',
       fr: {

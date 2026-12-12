@@ -71,3 +71,27 @@ grant usage on schema public to authenticated;
 grant select on public.profiles to authenticated;
 grant insert (id, email, pseudo, app_data) on public.profiles to authenticated;
 grant update (id, email, pseudo, app_data) on public.profiles to authenticated;
+
+-- 5. Supprimer son compte depuis l'appli (Compte > Supprimer mon compte).
+--    Aucun parametre : la fonction ne peut supprimer QUE le compte
+--    connecte (auth.uid()). La copie dans le cloud part avec lui ; les
+--    donnees enregistrees sur l'appareil ne sont pas touchees.
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := (select auth.uid());
+begin
+  if uid is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+  delete from public.profiles where id = uid;
+  delete from auth.users where id = uid;
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

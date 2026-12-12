@@ -118,6 +118,367 @@
       ]
     },
     {
+      id: 'phys',
+      name: { fr: 'Physique-chimie', en: 'Physics-chem' },
+      p: {
+        fr: 'Comprendre les lois, puis savoir les appliquer à des ' +
+          'situations nouvelles, avec les bonnes unités.',
+        en: 'Understand the laws, then apply them to new ' +
+          'situations, with the right units.'
+      },
+      items: [
+        mk('Formulaire à la feuille blanche',
+          'Réécris de mémoire les formules du chapitre avec le ' +
+          'nom et l\'unité de chaque grandeur (ex. : P = U × I, ' +
+          'en W, V et A). Une formule sans ses unités ne sert à ' +
+          'rien le jour de l\'épreuve.',
+          'Formula sheet from memory',
+          'Rewrite the chapter\'s formulas from memory, with the ' +
+          'name and unit of every quantity (e.g. P = U × I, in ' +
+          'W, V and A). A formula without its units is useless ' +
+          'on exam day.'),
+        mk('Rédaction type',
+          [
+            'Écris la relation avec les lettres avant de ' +
+            'remplacer par les valeurs.',
+            'Isole la grandeur cherchée, puis fais le calcul.',
+            'Donne le résultat avec son unité et un nombre de ' +
+            'chiffres significatifs cohérent avec les données.'
+          ],
+          'Standard write-up',
+          [
+            'Write the relation with letters before plugging in ' +
+            'the values.',
+            'Isolate the quantity you are looking for, then ' +
+            'calculate.',
+            'Give the result with its unit and a number of ' +
+            'significant figures that matches the data.'
+          ]),
+        mk('Vérifier unités et ordres de grandeur',
+          'Contrôle chaque résultat : une vitesse en kilogrammes ' +
+          'ou une voiture à 3 000 m/s signalent une erreur. C\'est ' +
+          'le réflexe qui évite les fautes bêtes.',
+          'Check units and orders of magnitude',
+          'Check every result: a speed in kilograms or a car at ' +
+          '3,000 m/s means there is a mistake. This habit avoids ' +
+          'silly errors.'),
+        mk('Exercices sans la correction',
+          'Refais d\'abord les exercices corrigés en classe sans ' +
+          'regarder la correction, puis passe à des exercices ' +
+          'nouveaux. Quand tu bloques, cherche ce qui manque : la ' +
+          'loi, le schéma ou le calcul.',
+          'Exercises without the answers',
+          'First redo the exercises corrected in class without ' +
+          'looking at the answers, then move on to new ones. When ' +
+          'you get stuck, find what is missing: the law, the ' +
+          'diagram or the calculation.'),
+        mk('Schémas et tableaux',
+          'Fais toujours un schéma (forces, circuit, montage) et, ' +
+          'en chimie, un tableau d\'avancement. Beaucoup de points ' +
+          'se gagnent là.',
+          'Diagrams and tables',
+          'Always draw a diagram (forces, circuit, set-up) and, ' +
+          'in chemistry, a reaction progress table. Many points ' +
+          'are won there.'),
+        mk('Préparer l\'épreuve pratique',
+          'Revois les montages, le matériel et les protocoles des ' +
+          'TP : à quoi sert chaque étape, quelles mesures noter, ' +
+          'comment estimer une incertitude.',
+          'Prepare the practical exam',
+          'Review the set-ups, equipment and lab protocols: what ' +
+          'each step is for, which measurements to record, how to ' +
+          'estimate an uncertainty.'),
+        mk('Sujets de bac chronométrés',
+          'Entraîne-toi sur des annales en temps limité, en ' +
+          'commençant par les exercices que tu maîtrises le mieux.',
+          'Timed exam papers',
+          'Practise on past papers against the clock, starting ' +
+          'with the exercises you master best.'),
+        mk('Expliquer un phénomène',
+          'Explique à voix haute, sans formule, pourquoi le ' +
+          'phénomène se produit (pourquoi la tension baisse, ' +
+          'pourquoi la réaction s\'arrête). Si tu n\'y arrives pas, ' +
+          'retourne au cours.',
+          'Explain a phenomenon',
+          'Explain out loud, without formulas, why the phenomenon ' +
+          'happens (why the voltage drops, why the reaction ' +
+          'stops). If you cannot, go back to the lesson.')
+      ]
+    },
+    {
+      id: 'svt',
+      name: { fr: 'SVT', en: 'Biology' },
+      p: {
+        fr: 'Connaître le cours avec précision, et savoir raisonner ' +
+          'à partir de documents.',
+        en: 'Know the lesson precisely, and reason from ' +
+          'documents (life and earth sciences).'
+      },
+      items: [
+        mk('Schémas-bilans de mémoire',
+          'Redessine sans aide les schémas clés du chapitre (la ' +
+          'méiose, le cycle du carbone, le réflexe myotatique…) ' +
+          'avec toutes les légendes, puis compare avec le cours.',
+          'Summary diagrams from memory',
+          'Redraw the key diagrams of the chapter without help ' +
+          '(meiosis, the carbon cycle, the stretch reflex…) with ' +
+          'all the labels, then compare with the lesson.'),
+        mk('Vocabulaire exact',
+          'Fais des flashcards pour les mots précis (allèle, gène, ' +
+          'mutation, phénotype…). En SVT, un mot approximatif ' +
+          'coûte des points.',
+          'Exact vocabulary',
+          'Make flashcards for the precise terms (allele, gene, ' +
+          'mutation, phenotype…). In biology, a vague word costs ' +
+          'points.'),
+        mk('Exploiter un document',
+          [
+            'Je vois : décris ce que montre le document, avec des ' +
+            'valeurs chiffrées.',
+            'Je sais : rappelle la connaissance du cours qui ' +
+            'l\'explique.',
+            'J\'en déduis : conclus en répondant au problème posé.'
+          ],
+          'Working with a document',
+          [
+            'I see: describe what the document shows, with ' +
+            'figures.',
+            'I know: recall the lesson knowledge that explains it.',
+            'So: conclude by answering the question asked.'
+          ]),
+        mk('Question de synthèse',
+          'Entraîne-toi à faire des plans : une introduction, des ' +
+          'parties qui s\'enchaînent logiquement et un schéma-bilan ' +
+          'à la fin. Fais des plans rapides sur beaucoup de sujets.',
+          'Synthesis question',
+          'Practise outlines: an introduction, parts that follow ' +
+          'logically and a summary diagram at the end. Make quick ' +
+          'outlines on many topics.'),
+        mk('Relier les échelles',
+          'Pour chaque notion, relie les niveaux : molécule → ' +
+          'cellule → organe → organisme. Une carte mentale par ' +
+          'chapitre aide à faire ces liens.',
+          'Link the scales',
+          'For each notion, connect the levels: molecule → cell → ' +
+          'organ → organism. One mind map per chapter helps you ' +
+          'make these links.'),
+        mk('Préparer l\'épreuve pratique',
+          'Revois les gestes de TP (microscope, préparations, ' +
+          'logiciels) et entraîne-toi à proposer une démarche : ce ' +
+          'que je teste, comment, et ce que j\'attends comme ' +
+          'résultat.',
+          'Prepare the practical exam',
+          'Review lab skills (microscope, slides, software) and ' +
+          'practise proposing a method: what I test, how, and ' +
+          'what result I expect.'),
+        mk('Révisions espacées',
+          'Reviens sur chaque chapitre à J+1, J+7 puis J+30 avec ' +
+          'des questions (Anki ou fiches question-réponse) plutôt ' +
+          'que de relire.',
+          'Spaced reviews',
+          'Go back over each chapter at D+1, D+7 then D+30 with ' +
+          'questions (Anki or question-answer cards) instead of ' +
+          're-reading.'),
+        mk('Raconter un mécanisme',
+          'Explique à voix haute un mécanisme (la fécondation, la ' +
+          'réponse immunitaire…) comme une histoire, étape par ' +
+          'étape, sans regarder tes notes.',
+          'Tell a mechanism',
+          'Explain a mechanism out loud (fertilisation, the immune ' +
+          'response…) like a story, step by step, without looking ' +
+          'at your notes.')
+      ]
+    },
+    {
+      id: 'fran',
+      name: { fr: 'Français', en: 'French' },
+      p: {
+        fr: 'Connaître tes œuvres et maîtriser les méthodes : ' +
+          'commentaire, dissertation et oral.',
+        en: 'Know your set works and master the methods: ' +
+          'commentary, essay and oral exam.'
+      },
+      items: [
+        mk('Fiches par œuvre',
+          [
+            'Auteur, contexte et mouvement littéraire.',
+            'Résumé par parties ou par chapitres.',
+            'Personnages, thèmes et enjeux principaux.',
+            '3 à 5 citations courtes à connaître par cœur.'
+          ],
+          'Sheets for each work',
+          [
+            'Author, context and literary movement.',
+            'Summary by part or by chapter.',
+            'Main characters, themes and stakes.',
+            '3 to 5 short quotes to know by heart.'
+          ]),
+        mk('Procédés et effets',
+          'Apprends les figures de style en flashcards, avec ' +
+          'l\'effet produit : « une métaphore » ne rapporte rien, ' +
+          '« une métaphore qui montre… » si.',
+          'Devices and their effects',
+          'Learn figures of speech with flashcards, together with ' +
+          'their effect: "a metaphor" earns nothing, "a metaphor ' +
+          'that shows…" does.'),
+        mk('Explication linéaire',
+          [
+            'Lis le texte à voix haute en soignant le ton et le ' +
+            'rythme : la lecture compte dans la note.',
+            'Suis le texte dans l\'ordre, mouvement par mouvement.',
+            'Pour chaque procédé : citation, analyse, puis ' +
+            'interprétation.',
+            'Prépare la question de grammaire sur chaque texte de ' +
+            'ta liste.'
+          ],
+          'Close reading (oral)',
+          [
+            'Read the text out loud with care for tone and rhythm: ' +
+            'the reading counts in the mark.',
+            'Follow the text in order, section by section.',
+            'For each device: quote, analysis, then ' +
+            'interpretation.',
+            'Prepare the grammar question for every text on your ' +
+            'list.'
+          ]),
+        mk('Commentaire',
+          'Sur des textes inconnus, entraîne-toi à trouver deux ou ' +
+          'trois axes de lecture, puis fais des plans détaillés ' +
+          'avec citations. Rédige l\'introduction en entier.',
+          'Commentary',
+          'On unseen texts, practise finding two or three lines of ' +
+          'interpretation, then make detailed outlines with ' +
+          'quotes. Write the introduction in full.'),
+        mk('Dissertation sur œuvre',
+          'Prépare des arguments et des exemples précis tirés de ' +
+          'l\'œuvre et de son parcours, rangés par grandes ' +
+          'questions.',
+          'Essay on a set work',
+          'Prepare arguments and precise examples from the work ' +
+          'and its study theme, sorted by big questions.'),
+        mk('Lire crayon en main',
+          'Note les passages forts, les pages et les citations ' +
+          'pendant ta lecture. Avant l\'épreuve, relis ces passages ' +
+          'clés plutôt que tout le livre.',
+          'Read with a pen in hand',
+          'Mark the strong passages, the pages and the quotes as ' +
+          'you read. Before the exam, re-read those key passages ' +
+          'rather than the whole book.'),
+        mk('Langue et orthographe',
+          '10 min par jour : accords, conjugaison, ponctuation. Le ' +
+          'jour de l\'épreuve, garde 10 min à la fin pour relire ta ' +
+          'copie.',
+          'Language and spelling',
+          '10 min a day: agreement, conjugation, punctuation. On ' +
+          'exam day, keep 10 min at the end to proofread your ' +
+          'paper.'),
+        mk('S\'entraîner à l\'oral',
+          'Présente une œuvre en 5 min sans notes, enregistre-toi ' +
+          'et réécoute-toi : c\'est la meilleure préparation à ' +
+          'l\'entretien.',
+          'Practise the oral',
+          'Present a work in 5 minutes without notes, record ' +
+          'yourself and listen back: it is the best preparation ' +
+          'for the interview.')
+      ]
+    },
+    {
+      id: 'philo',
+      name: { fr: 'Philosophie', en: 'Philosophy' },
+      p: {
+        fr: 'On ne récite pas un cours : on construit une réflexion ' +
+          'personnelle, appuyée sur des références.',
+        en: 'You do not recite a lesson: you build your own ' +
+          'reasoning, supported by references.'
+      },
+      items: [
+        mk('Fiches par notion',
+          [
+            'La définition de la notion, et ce qu\'elle n\'est pas.',
+            'Les grands problèmes qu\'elle pose, sous forme de ' +
+            'questions.',
+            '2 ou 3 auteurs, avec une idée et un exemple chacun.',
+            'Les repères utiles (ex. : en fait / en droit, ' +
+            'nécessaire / contingent).'
+          ],
+          'Sheets for each notion',
+          [
+            'The definition of the notion, and what it is not.',
+            'The main problems it raises, written as questions.',
+            '2 or 3 authors, with one idea and one example each.',
+            'Useful distinctions (e.g. in fact / by right, ' +
+            'necessary / contingent).'
+          ]),
+        mk('Analyser le sujet',
+          'Définis chaque mot du sujet, cherche ce qu\'il ' +
+          'présuppose et transforme-le en problème : pourquoi la ' +
+          'question se pose-t-elle vraiment ?',
+          'Analyse the topic',
+          'Define each word of the topic, find what it takes for ' +
+          'granted and turn it into a problem: why does the ' +
+          'question really arise?'),
+        mk('Plans de dissertation',
+          'Sur beaucoup de sujets, écris la problématique et un ' +
+          'plan détaillé (parties, arguments, exemples) sans tout ' +
+          'rédiger. Rédige en entier l\'introduction et la ' +
+          'conclusion.',
+          'Essay outlines',
+          'On many topics, write the central question and a ' +
+          'detailed outline (parts, arguments, examples) without ' +
+          'writing everything. Write the introduction and ' +
+          'conclusion in full.'),
+        mk('Explication de texte',
+          [
+            'Trouve la thèse du texte et le problème auquel il ' +
+            'répond.',
+            'Repère les étapes de l\'argumentation (connecteurs, ' +
+            'changements de ton).',
+            'Explique chaque phrase importante avec tes mots et un ' +
+            'exemple, au lieu de la paraphraser.'
+          ],
+          'Text analysis',
+          [
+            'Find the thesis of the text and the problem it ' +
+            'answers.',
+            'Identify the steps of the argument (connectives, ' +
+            'changes of tone).',
+            'Explain each important sentence in your own words ' +
+            'with an example, instead of paraphrasing it.'
+          ]),
+        mk('Banque d\'exemples',
+          'Garde des exemples précis et variés (un fait ' +
+          'd\'actualité, un film, une œuvre, une situation de tous ' +
+          'les jours) et note à quelles notions ils servent.',
+          'Bank of examples',
+          'Keep precise and varied examples (a news story, a film, ' +
+          'a work of art, an everyday situation) and note which ' +
+          'notions they serve.'),
+        mk('Citations utiles',
+          'Apprends quelques citations courtes, mais surtout ce ' +
+          'qu\'elles veulent dire et comment t\'en servir dans un ' +
+          'argument. Une citation seule ne prouve rien.',
+          'Useful quotes',
+          'Learn a few short quotes, but above all what they mean ' +
+          'and how to use them in an argument. A quote alone ' +
+          'proves nothing.'),
+        mk('Entraînement chronométré',
+          'Fais souvent des plans en 1 h, et de temps en temps un ' +
+          'devoir complet en 4 h. Le jour J, prends environ 1 h de ' +
+          'brouillon avant de rédiger.',
+          'Timed practice',
+          'Often do 1-hour outlines, and from time to time a full ' +
+          '4-hour paper. On exam day, spend about 1 hour on your ' +
+          'draft before writing.'),
+        mk('Débattre à l\'oral',
+          'Discute un sujet avec quelqu\'un : défends une position, ' +
+          'puis la position inverse. C\'est le meilleur ' +
+          'entraînement à la nuance.',
+          'Debate out loud',
+          'Discuss a topic with someone: defend one position, then ' +
+          'the opposite one. It is the best training for nuance.')
+      ]
+    },
+    {
       id: 'lang',
       name: { fr: 'Langues', en: 'Languages' },
       p: {
@@ -450,6 +811,27 @@
       }
     },
     {
+      id: 'svt',
+      name: { fr: 'SVT', en: 'Biology' },
+      links: {
+        fr: [
+          ['Planet-Vie', 'https://planet-vie.ens.fr',
+            'Ressources de biologie de l\'ENS.'],
+          ['Planet-Terre', 'https://planet-terre.ens-lyon.fr',
+            'Ressources de géologie de l\'ENS de Lyon.'],
+          ['Lumni', 'https://www.lumni.fr',
+            'Vidéos et cours gratuits, toutes matières.']
+        ],
+        en: [
+          ['Khan Academy', 'https://www.khanacademy.org/science/biology',
+            'Free biology lessons and exercises.'],
+          ['OpenStax Biology',
+            'https://openstax.org/details/books/biology-2e',
+            'A free, complete biology textbook.']
+        ]
+      }
+    },
+    {
       id: 'code',
       name: { fr: 'Code et cyber', en: 'Code and cyber' },
       links: {
@@ -529,6 +911,32 @@
             'Poems and articles about poetry.'],
           ['SparkNotes', 'https://www.sparknotes.com',
             'Study guides and summaries.']
+        ]
+      }
+    },
+    {
+      id: 'philo',
+      name: { fr: 'Philosophie', en: 'Philosophy' },
+      links: {
+        fr: [
+          ['Les Chemins de la philosophie',
+            'https://www.radiofrance.fr/franceculture/podcasts/' +
+            'les-chemins-de-la-philosophie',
+            'Émission de France Culture, en podcast.'],
+          ['Wikisource', 'https://fr.wikisource.org',
+            'Textes des philosophes du domaine public.'],
+          ['Lumni', 'https://www.lumni.fr',
+            'Vidéos et cours gratuits, toutes matières.']
+        ],
+        en: [
+          ['Stanford Encyclopedia of Philosophy',
+            'https://plato.stanford.edu',
+            'Reliable articles on authors and ideas.'],
+          ['Internet Encyclopedia of Philosophy',
+            'https://iep.utm.edu',
+            'Clear introductions to philosophers and topics.'],
+          ['Project Gutenberg', 'https://www.gutenberg.org',
+            'Free ebooks from the public domain.']
         ]
       }
     },
@@ -666,6 +1074,13 @@
       `<div class="seg-group m-tabs">${tabs}</div>` +
       `<div class="chips m-chips">${chips}</div>` +
       `<div class="m-body">${body}</div></div>`;
+    const row = v.querySelector('.m-chips');
+    const on = row && row.querySelector('.chip.on');
+    if (on && row.scrollWidth > row.clientWidth) {
+      row.scrollLeft += on.getBoundingClientRect().left -
+        row.getBoundingClientRect().left -
+        (row.clientWidth - on.offsetWidth) / 2;
+    }
   }
 
   /* ===== Événements ===== */

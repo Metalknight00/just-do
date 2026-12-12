@@ -1,9 +1,9 @@
 /* ====================================================================
-   Just do - Service Worker (v1.4.0)
+   Just do - Service Worker (v1.5.0)
    Réseau d'abord : on demande toujours le fichier au serveur,
    la copie du cache ne sert que hors ligne.
    ==================================================================== */
-const CACHE_NAME = 'justdo-cache-v1.4.0-r1';
+const CACHE_NAME = 'justdo-cache-v1.5.0-r1';
 const ASSETS = [
   './',
   './index.html',
@@ -72,11 +72,19 @@ self.addEventListener('fetch', e => {
 // Clic sur une notification de fin de session : retour sur l'appli
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  /* rappel du planning : la page ouvre le planning, ou lance un Pomodoro
+     (bouton d'action de la notification) */
+  const d = e.notification.data;
+  const msg = d && d.justdo ? { type: 'justdo-notif', kind: d.justdo,
+    action: e.action || '' } : null;
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       .then(list => {
         for (const c of list) {
-          if ('focus' in c) return c.focus();
+          if ('focus' in c) {
+            if (msg) c.postMessage(msg);
+            return c.focus();
+          }
         }
         return self.clients.openWindow ? self.clients.openWindow('./') : null;
       })
