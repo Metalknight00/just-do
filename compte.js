@@ -312,6 +312,14 @@
     return out;
   }
 
+  /* activites de sport changees par l'utilisateur (pas celles par defaut) */
+  function customSess(c) {
+    var s = isObj(c) && Array.isArray(c.sessions) ? c.sessions : null;
+    if (!s) return false;
+    return s.map(function (x) { return x && x.id; }).join() !==
+      'push,pull,legs,cardio,other';
+  }
+
   function isObj(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v);
   }
@@ -409,7 +417,16 @@
         if (k === 'justdo-discipline-plan' &&
             ((isObj(lv) && lv.version === 2) ||
              (isObj(cv) && cv.version === 2))) return;
-        if (isObj(cv) && (!isObj(lv) || tsOf(cv) > tsOf(lv))) writeJSON(k, cv);
+        if (isObj(cv) && (!isObj(lv) || tsOf(cv) > tsOf(lv))) {
+          writeJSON(k, cv);
+        } else if (k === 'justdo-cfg' && isObj(cv) && isObj(lv) &&
+            !tsOf(cv) && !tsOf(lv) && customSess(cv) && !customSess(lv)) {
+          // Reglages d'avant la date de changement (aucune date des deux
+          // cotes) : des activites de sport personnalisees l'emportent
+          // sur celles par defaut, sinon chaque appareil gardait les siennes.
+          writeJSON(k, Object.assign({}, lv, { sessions: cv.sessions,
+            ts: Date.now() }));
+        }
       });
 
     // 3. Debut du suivi : la date la plus ancienne (local, Cloud ou

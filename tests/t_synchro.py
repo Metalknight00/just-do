@@ -126,6 +126,21 @@ try:
     r.check('creneau decoche plus recemment sur le telephone : decoche',
             p['done'].get(D) == {'s1': True}, p['done'])
 
+    print('[Activites de sport reglees avant la date de changement]')
+    defs = [{'id': i, 'name': i, 'color': '#ffffff'} for i in
+            ['push', 'pull', 'legs', 'cardio', 'other']]
+    mine = [{'id': 'u1', 'name': 'Upper', 'color': '#ff6b6b'},
+            {'id': 'l1', 'name': 'Lower', 'color': '#6c8cff'}]
+    out = run(loc, None, {'justdo-cfg': {'sessions': defs}},
+              {'justdo-cfg': {'sessions': mine}})
+    r.check('telephone : activites du PC (Upper/Lower) recues',
+            [x['name'] for x in (out['cfg'] or {}).get('sessions', [])] ==
+            ['Upper', 'Lower'], out['cfg'])
+    out = run(loc, None, {'justdo-cfg': {'sessions': mine}},
+              {'justdo-cfg': {'sessions': defs}})
+    r.check('PC : ses activites gardees face aux activites par defaut',
+            [x['name'] for x in out['cfg']['sessions']] == ['Upper', 'Lower'])
+
     print('[Taches Pomodoro modifiees sur les deux appareils]')
     def task(i, ts, **k):
         d = {'id': i, 'txt': 'Tache ' + i, 'note': '', 'est': 2, 'done': 0,
