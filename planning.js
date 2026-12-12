@@ -294,6 +294,19 @@
     return out;
   }
 
+  /* { cle: date } : garde les dates valides de moins de 400 jours */
+  function keepRecent(m) {
+    const out = {};
+    const old = Date.now() - 400 * 86400000;
+    if (m && typeof m === 'object') {
+      Object.keys(m).forEach((k) => {
+        const v = Number(m[k]) || 0;
+        if (v > old) out[k] = v;
+      });
+    }
+    return out;
+  }
+
   function normalize(p) {
     const o = blankData();
     o.updated = Number(p.updated) || Date.now();
@@ -324,7 +337,8 @@
         id: x.id || uid('tk'), title: String(x.title),
         start: x.start == null ? null : Number(x.start),
         end: x.end == null ? null : Number(x.end),
-        cat: x.cat || 'prod', done: !!x.done, struck: !!x.struck
+        cat: x.cat || 'prod', done: !!x.done, struck: !!x.struck,
+        ts: Number(x.ts) || 0
       }));
       if (!ag[k].length) delete ag[k];
     });
@@ -338,6 +352,9 @@
       };
     });
     o.done = prune(p.done);
+    /* synchro : taches supprimees et coches changees, avec leur date */
+    o.removed = keepRecent(p.removed);
+    o.doneTs = keepRecent(p.doneTs);
     o.view = ['day', 'week', 'month'].indexOf(p.view) >= 0 ? p.view : 'day';
     return o;
   }
@@ -369,7 +386,45 @@
 
   let D = loadData();
 
+  /* Date chaque changement pour la synchro entre appareils (compte.js) :
+     tache ajoutee ou modifiee (ts), tache supprimee (removed), creneau
+     coche ou decoche (doneTs). La modification la plus recente gagne. */
+  function stampChanges() {
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); }
+    catch (e) { old = null; }
+    if (!old || old.version !== 2) old = {};
+    const now = Date.now();
+    const sig = (x, k) => JSON.stringify([k, x.title, x.start, x.end, x.cat,
+      !!x.done, !!x.struck]);
+    const prev = {};
+    Object.keys(old.agenda || {}).forEach((k) => {
+      (old.agenda[k] || []).forEach((x) => {
+        if (x && x.id) prev[x.id] = sig(x, k);
+      });
+    });
+    const seen = {};
+    Object.keys(D.agenda).forEach((k) => {
+      D.agenda[k].forEach((x) => {
+        seen[x.id] = true;
+        if (!x.ts || prev[x.id] !== sig(x, k)) x.ts = now;
+      });
+    });
+    D.removed = D.removed || {};
+    Object.keys(prev).forEach((id) => { if (!seen[id]) D.removed[id] = now; });
+    D.doneTs = D.doneTs || {};
+    const od = old.done || {};
+    const keys = {};
+    [od, D.done].forEach((m) => Object.keys(m || {}).forEach((k) =>
+      Object.keys(m[k] || {}).forEach((u) => { keys[k + '|' + u] = [k, u]; })));
+    Object.keys(keys).forEach((kk) => {
+      const k = keys[kk][0], u = keys[kk][1];
+      if (!!(od[k] && od[k][u]) !== !!(D.done[k] && D.done[k][u])) D.doneTs[kk] = now;
+    });
+  }
+
   function save() {
+    stampChanges();
     D.updated = Date.now();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(D));

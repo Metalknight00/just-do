@@ -532,19 +532,69 @@
         var base = (cP.updated || 0) > (lP.updated || 0) ? cP : lP;
         var other = base === cP ? lP : cP;
         var plan = JSON.parse(JSON.stringify(base));
-        plan.agenda = plan.agenda || {};
-        Object.keys(other.agenda || {}).forEach(function (k) {
-          var list = plan.agenda[k] || (plan.agenda[k] = []);
-          (other.agenda[k] || []).forEach(function (x) {
-            if (x && !list.some(function (y) { return y.id === x.id; })) {
-              list.push(x);
-            }
+        var maxMap = function (a, b) {
+          var out = {};
+          [a, b].forEach(function (m) {
+            if (!isObj(m)) return;
+            Object.keys(m).forEach(function (k) {
+              var v = Number(m[k]) || 0;
+              if (v > (out[k] || 0)) out[k] = v;
+            });
+          });
+          return out;
+        };
+        // Taches : pour chaque tache, la version modifiee le plus
+        // recemment gagne (cochee, barree, titre, jour) ; une tache
+        // supprimee apres sa derniere modification ne revient pas.
+        var rem = maxMap(lP.removed, cP.removed);
+        var best = {};
+        var eachTask = function (fn) {
+          [plan, other].forEach(function (p) {
+            Object.keys(p.agenda || {}).forEach(function (k) {
+              (p.agenda[k] || []).forEach(function (x) {
+                if (x && x.id) fn(x, k);
+              });
+            });
+          });
+        };
+        eachTask(function (x, k) {
+          var o = best[x.id];
+          if (!o || tsOf(x) > tsOf(o.x)) best[x.id] = { x: x, k: k };
+        });
+        var ag = {};
+        eachTask(function (x) {
+          var b = best[x.id];
+          if (!b || b.used) return;
+          b.used = true;
+          if ((rem[x.id] || 0) >= tsOf(b.x) && rem[x.id]) return;
+          (ag[b.k] || (ag[b.k] = [])).push(b.x);
+        });
+        plan.agenda = ag;
+        plan.removed = rem;
+        // Coches des creneaux : le changement le plus recent gagne (un
+        // creneau decoche sur un appareil ne se recoche plus tout seul).
+        var lTs = isObj(lP.doneTs) ? lP.doneTs : {};
+        var cTs = isObj(cP.doneTs) ? cP.doneTs : {};
+        var lD = isObj(lP.done) ? lP.done : {};
+        var cD = isObj(cP.done) ? cP.done : {};
+        var keys = {};
+        [lD, cD].forEach(function (m) {
+          Object.keys(m).forEach(function (k) {
+            Object.keys(isObj(m[k]) ? m[k] : {}).forEach(function (u) {
+              keys[k + '|' + u] = [k, u];
+            });
           });
         });
-        plan.done = plan.done || {};
-        Object.keys(other.done || {}).forEach(function (k) {
-          plan.done[k] = Object.assign({}, other.done[k], plan.done[k]);
+        var done = {};
+        Object.keys(keys).forEach(function (kk) {
+          var k = keys[kk][0], u = keys[kk][1];
+          var lv = !!(lD[k] && lD[k][u]), cv = !!(cD[k] && cD[k][u]);
+          var lt = Number(lTs[kk]) || 0, ct = Number(cTs[kk]) || 0;
+          var v = lt === ct ? (lv || cv) : (lt > ct ? lv : cv);
+          if (v) (done[k] || (done[k] = {}))[u] = true;
         });
+        plan.done = done;
+        plan.doneTs = maxMap(lTs, cTs);
         writeJSON('justdo-discipline-plan', plan);
       }
     }

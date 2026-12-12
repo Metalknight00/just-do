@@ -96,6 +96,36 @@ try:
     r.check('les rappels ne viennent pas du Cloud', b.ev(
         "JSON.parse(localStorage.getItem('justdo-plan-remind')).on") is True)
 
+    print('[Planning : taches et coches modifiees sur les deux appareils]')
+    D = '2026-12-12'
+    def tk(i, ts, **k):
+        d = {'id': i, 'title': 'Tache ' + i, 'start': None, 'end': None,
+             'cat': 'task', 'done': False, 'struck': False, 'ts': ts}
+        d.update(k)
+        return d
+    pc = v2(5000, {D: [tk('T1', 100), tk('T2', 900, title='Renomme PC'),
+                       tk('T3', 100)]},
+            {D: {'s1': True, 's2': True}})
+    pc['doneTs'] = {D + '|s1': 100, D + '|s2': 800}
+    tel = v2(4000, {D: [tk('T1', 700, done=True), tk('T2', 300)]},
+             {D: {'s1': True}})
+    tel['removed'] = {'T3': 600}
+    tel['doneTs'] = {D + '|s1': 50, D + '|s2': 700}
+    p = run(pc, tel)['plan']
+    t = {x['id']: x for x in p['agenda'].get(D, [])}
+    r.check('tache cochee sur le telephone : cochee sur le PC',
+            t.get('T1', {}).get('done') is True, t.get('T1'))
+    r.check('renommage plus recent du PC garde',
+            t.get('T2', {}).get('title') == 'Renomme PC', t.get('T2'))
+    r.check('tache supprimee sur le telephone : supprimee sur le PC',
+            'T3' not in t, sorted(t))
+    r.check('creneau decoche plus tot ne se recoche pas, coche recente gardee',
+            p['done'].get(D) == {'s1': True, 's2': True}, p['done'])
+    tel['doneTs'][D + '|s2'] = 9000
+    p = run(pc, tel)['plan']
+    r.check('creneau decoche plus recemment sur le telephone : decoche',
+            p['done'].get(D) == {'s1': True}, p['done'])
+
     print('[Taches Pomodoro modifiees sur les deux appareils]')
     def task(i, ts, **k):
         d = {'id': i, 'txt': 'Tache ' + i, 'note': '', 'est': 2, 'done': 0,
