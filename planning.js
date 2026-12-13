@@ -219,6 +219,7 @@
     if (s.room) o.room = String(s.room);
     if (s.color) o.color = String(s.color);
     if (s.from) o.from = String(s.from);
+    if (s.ifThen) o.ifThen = String(s.ifThen).slice(0, 160);
     return o;
   }
 
@@ -306,7 +307,8 @@
             id: c.id || uid('c'), day: Number(c.day), start: Number(c.start),
             end: Number(c.end), subject: String(c.subject || ''),
             room: String(c.room || ''), color: String(c.color || ''),
-            week: c.week === 'A' || c.week === 'B' ? c.week : null
+            week: c.week === 'A' || c.week === 'B' ? c.week : null,
+            ifThen: c.ifThen ? String(c.ifThen).slice(0, 160) : ''
           })),
         source: p.timetable.source || 'manual',
         updated: Number(p.timetable.updated) || Date.now()
@@ -629,7 +631,8 @@
         out.push({
           id: id, src: 'class', type: 'school', title: c.subject,
           room: c.room, start: c.start, end: c.end,
-          color: c.color || subjectColor(c.subject), week: c.week
+          color: c.color || subjectColor(c.subject), week: c.week,
+          ifThen: c.ifThen || ''
         });
       });
     }
@@ -655,6 +658,8 @@
     if (on) {
       if (!D.done[k]) D.done[k] = {};
       D.done[k][u] = true;
+      setTimeout(() => document.dispatchEvent(new CustomEvent('justdo:action',
+        { detail: { kind: 'plan', date: k } })), 0);
     } else if (D.done[k]) {
       delete D.done[k][u];
       if (!Object.keys(D.done[k]).length) delete D.done[k];
@@ -1119,6 +1124,11 @@
         'aria-hidden="true"></i>' + t('Maintenant', 'Now') + '</span>' : '') +
       '<span class="pl-ev-title">' + esc(s.title || typeLabel(s.type)) +
       '</span><span class="pl-ev-sub">' + sub.join(' · ') + '</span>' +
+      (s.ifThen ? '<span class="pl-ev-if"><b>' + t('Si… alors…', 'If… then…') + '</b> ' +
+        esc(s.ifThen) + '</span>'
+        : ((s.type === 'prod' || s.type === 'task' || s.type === 'school') && !state.past
+          ? '<span class="pl-ev-if add">+ ' + t('Ajouter un « Si… alors… »', 'Add an "If… then…"') +
+            '</span>' : '')) +
       '</button>' + tick +
       ((s.type === 'prod' || s.type === 'task') && !done && !state.past &&
         k === todayKey()
@@ -1633,6 +1643,15 @@
         '<textarea class="pl-input pl-wide" name="items" rows="3" placeholder="' +
         t('Ex. : Fiche histoire\nExos physique', 'E.g. History notes\nPhysics') +
         '">' + esc(items) + '</textarea>') +
+      '<label class="pl-flab">' + t('Si… alors… (facultatif)', 'If… then… (optional)') +
+      '</label><input class="pl-input pl-wide" name="ifThen" maxlength="160" value="' +
+      esc(s.ifThen || '') + '" placeholder="' +
+      esc(t('Si je rentre à 18 h, alors je fais 25 min avant mon téléphone',
+        'If I get home at 6 pm, then I do 25 min before my phone')) + '">' +
+      '<p class="pl-hint">' + t('Décide maintenant ce que tu feras, et quand. ' +
+        'Tu le retrouveras sur l\'accueil au bon moment.',
+      'Decide now what you will do, and when. You will see it on Today at the right time.') +
+      '</p>' +
       '<div class="pl-scope"><label class="pl-cat"><input type="radio" ' +
       'name="scope" value="week"' + (s.src === 'once' ? ' disabled' : ' checked') +
       '><span>' + t('Chaque semaine', 'Every week') + '</span></label>' +
@@ -1663,7 +1682,8 @@
         if (en <= st && s.type !== 'sleep') en = st + 30;
         if (s.type === 'sleep' && s.end > 1440 && en < st) en += 1440;
         const patch = {
-          title: f.elements.title.value.trim() || s.title, start: st, end: en
+          title: f.elements.title.value.trim() || s.title, start: st, end: en,
+          ifThen: f.elements.ifThen.value.trim().slice(0, 160)
         };
         if (!isClass) {
           patch.type = f.elements.type.value;
@@ -1692,6 +1712,7 @@
           c.room = patch.room || '';
           c.start = patch.start;
           c.end = patch.end;
+          c.ifThen = patch.ifThen || '';
         }
       } else {
         const d = dow(fromKey(k));
@@ -1713,6 +1734,7 @@
         start: patch.start, end: patch.end, from: s.id
       };
       if (patch.items) copy.items = patch.items;
+      if (patch.ifThen) copy.ifThen = patch.ifThen;
       if (s.src === 'class') {
         copy.room = patch.room || '';
         copy.color = s.color;
@@ -2438,7 +2460,7 @@
         startMin: x.start, endMin: x.end,
         focus: (x.type === 'prod' || x.type === 'task') &&
           !unitsOf(x).every((u) => isDone(k, u)) ? focusTitleOf(x, k) : null,
-        mins: x.end - x.start
+        mins: x.end - x.start, ifThen: x.ifThen || '', id: x.id
       } : null;
       return {
         kind: m.kind, nowMin: nm, slot: pack(s),
@@ -2446,6 +2468,17 @@
           x !== m.s) || null) : null,
         progress: progress(d, slotsOn(d))
       };
+    },
+    /* ouvre le creneau du jour sur le champ « Si… alors… » (accueil) */
+    editIf: function (id) {
+      if (window.setView) window.setView('plan');
+      setTimeout(() => {
+        openSlot(todayKey(), id);
+        setTimeout(() => {
+          const f = document.querySelector('dialog[open] input[name="ifThen"]');
+          if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); }
+        }, 120);
+      }, 380);
     },
     /* progression d'un jour passe (bilan de la semaine) */
     dayProgress: function (key) {

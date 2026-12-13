@@ -10,7 +10,8 @@
     sleep: '#7891ff', gym: '#ff6b6b', prod: '#2dd47b',
     pomo: '#9aa4ff', meth: '#4cc3e8', plan: '#d4af5a',
     rank: '#ffd479', settings: '#9aa4b2', discord: '#7c8cff',
-    add: '#9aa4ff', bilan: '#e5383b', board: '#f0b438'
+    add: '#9aa4ff', bilan: '#e5383b', board: '#f0b438',
+    prog: '#ef4b50'
   };
 
   const TXT = {
@@ -44,8 +45,16 @@
       today: 'À noter', logged: 'noté', log: 'Noter',
       bilan: 'Bilan', bilanSub: 'Ta semaine en un coup d\'œil',
       board: 'Qui est le plus discipliné ?',
+      prog: 'Série, vœu, rang',
       bilanReady: 'Ton bilan de la semaine est prêt',
-      bilanGo: 'Le voir'
+      bilanGo: 'Le voir',
+      twiceT: 'Hier, t\'as lâché. Pas deux fois.',
+      twiceJ: 'Hier, un joker a sauvé ta série. Pas deux fois.',
+      twiceS: 'Une seule action aujourd\'hui suffit à repartir.',
+      dangerT: 'Ta série de {n} jours t\'attend',
+      dangerS: 'Encore {h} avant minuit. Une action suffit.',
+      actLog: 'Noter {x}', actFocus: 'Lancer un focus', ifThen: 'Si… alors… :', ifAdd: 'Ajoute ton « Si… alors… » pour ce créneau',
+      what: { sleep: 'mon sommeil', gym: 'ma séance', prod: 'mon travail' }
     },
     en: {
       s1: 'Tracking', s2: 'Work', s3: 'More',
@@ -77,8 +86,16 @@
       today: 'To log', logged: 'logged', log: 'Log',
       bilan: 'Recap', bilanSub: 'Your week at a glance',
       board: 'Who is the most disciplined?',
+      prog: 'Streak, vow, rank',
       bilanReady: 'Your weekly recap is ready',
-      bilanGo: 'See it'
+      bilanGo: 'See it',
+      twiceT: 'Yesterday you let go. Never twice.',
+      twiceJ: 'Yesterday a joker saved your streak. Never twice.',
+      twiceS: 'One single action today is enough to bounce back.',
+      dangerT: 'Your {n}-day streak is waiting',
+      dangerS: '{h} left before midnight. One action is enough.',
+      actLog: 'Log {x}', actFocus: 'Start a focus', ifThen: 'If… then…:', ifAdd: 'Add your "If… then…" for this slot',
+      what: { sleep: 'my sleep', gym: 'my workout', prod: 'my work' }
     }
   };
 
@@ -207,6 +224,11 @@
         '<span>' + esc(L.focus) + '</span></button>'
       : '<button type="button" class="hm-now-go ghosty" data-home="plan">' +
         '<span>' + esc(L.openPlan) + '</span>' + svg(ICO_ARR) + '</button>';
+    const ift = !s || n.kind === 'after' ? ''
+      : s.ifThen ? '<div class="hm-now-if"><b>' + esc(L.ifThen) + '</b> ' + esc(s.ifThen) + '</div>'
+        : (s.type === 'prod' || s.type === 'task' || s.type === 'school') && s.id
+          ? '<button type="button" class="hm-now-ifadd" data-ifedit="' + esc(s.id) + '">+ ' +
+            esc(L.ifAdd) + '</button>' : '';
     const after = n.after
       ? '<div class="hm-now-after">' + esc(L.nextLab) + ' · <b>' + esc(n.after.title) +
         '</b> ' + esc(L.at.trim()) + ' ' + n.after.start + '</div>' : '';
@@ -217,6 +239,7 @@
       esc(lab) + '</span>' + pr + '</div>' +
       '<div class="hm-now-t">' + esc(title) + '</div>' +
       (sub ? '<div class="hm-now-sub">' + esc(sub) + '</div>' : '') +
+      ift +
       (n.kind === 'slot' ? '<div class="hm-now-bar"><i style="transform:scaleX(' +
         Math.min(1, Math.max(0, p)).toFixed(3) + ')"></i></div>' : '') +
       '<div class="hm-now-row">' + focus + after + '</div></div>';
@@ -241,6 +264,45 @@
     return '<div class="hm-log"><div class="home-sec-t">' + esc(L.today) +
       '<span class="hm-log-n">' + n + '/' + ks.length + ' ' + esc(L.logged) +
       '</span></div><div class="hm-log-g" data-n="' + todo.length + '">' + chips + '</div></div>';
+  }
+
+  /* ---------- Cartes du moment (3 au plus, par priorite) ----------
+     1. « Jamais deux fois » : hier rate (ou sauve par un joker), rien
+        aujourd'hui. 2. Serie en danger : le soir, rien aujourd'hui.
+     3. Bilan pret. Elles n'apparaissent que si elles servent. */
+  function actButtons(L) {
+    const ks = ['sleep', 'prod', 'gym'];
+    const k = ks.find(x => !(app.today && app.today(x))) || 'prod';
+    return '<div class="hm-cd-acts"><button type="button" class="hm-cd-b" data-log="' + k + '">' +
+      esc(L.actLog.replace('{x}', L.what[k])) + '</button>' +
+      (typeof window.pomoFocus === 'function'
+        ? '<button type="button" class="hm-cd-b alt" data-focus="Focus" data-c="#9aa4ff" data-m="25">' +
+          svg(ICO_PLAY) + '<span>' + esc(L.actFocus) + '</span></button>' : '') + '</div>';
+  }
+  function cardsHTML(L) {
+    const out = [];
+    let r = null;
+    try { r = window.JustDoSerie && window.JustDoSerie.get(); } catch (e) { r = null; }
+    const FL = window.JustDoSerie ? window.JustDoSerie.FLAME : '';
+    if (r && !r.todayOn && (r.yesterday === 'j' || r.yesterday === 'x')) {
+      out.push('<div class="hm-cd twice"><div class="hm-cd-h"><span class="hm-cd-i">' + FL + '</span><b>' +
+        esc(r.yesterday === 'j' ? L.twiceJ : L.twiceT) + '</b></div><p>' + esc(L.twiceS) + '</p>' +
+        actButtons(L) + '</div>');
+    } else if (r && !r.todayOn && r.count > 0 && new Date().getHours() >= 18) {
+      const n = new Date();
+      const left = 24 * 60 - (n.getHours() * 60 + n.getMinutes());
+      const h = left >= 60 ? Math.floor(left / 60) + ' h' + (left % 60 ? ' ' + String(left % 60).padStart(2, '0') : '')
+        : left + ' min';
+      out.push('<div class="hm-cd danger"><div class="hm-cd-h"><span class="hm-cd-i">' + FL + '</span><b>' +
+        esc(L.dangerT.replace('{n}', r.count)) + '</b></div><p>' + esc(L.dangerS.replace('{h}', h)) + '</p>' +
+        actButtons(L) + '</div>');
+    }
+    const b = bilanBanner(L);
+    if (b) out.push(b);
+    /* la moins prioritaire : activer les rappels */
+    const nt = window.JustDoNotif && window.JustDoNotif.homeCardHTML();
+    if (nt) out.push(nt);
+    return out.slice(0, 3).join('');
   }
 
   function bilanBanner(L) {
@@ -270,7 +332,7 @@
     }
     const lb = sec.querySelector('#hm-log-slot');
     if (lb) {
-      const h = logHTML(L) + bilanBanner(L);
+      const h = cardsHTML(L) + logHTML(L);
       if (force || h !== lastLog) {
         lastLog = h;
         lb.innerHTML = h;
@@ -304,7 +366,11 @@
       color: COL.plan, ico: app.icon('plan')
     };
 
-    const track = [std('sleep'), std('gym'), std('prod')];
+    const track = [std('sleep'), std('gym'), std('prod'), std('prog')];
+    track.push({
+      go: 'board', label: app.label('board'), sub: L.board,
+      color: COL.board, ico: app.icon('board')
+    });
     if (c) {
       track.push({
         go: 'custom', label: c.name, sub: L.custom,
@@ -318,29 +384,9 @@
     }
 
     const work = [std('pomo'), std('meth')];
-    if (hasNow) {
-      work.unshift({
-        go: 'plan', label: app.label('plan'), sub: planSub(L),
-        color: COL.plan, ico: app.icon('plan')
-      });
-    }
 
-    track.push({
-      go: 'bilan', label: L.bilan, sub: L.bilanSub,
-      color: COL.bilan, ico: ICO_BILAN
-    });
-    track.push({
-      go: 'board', label: app.label('board'), sub: L.board,
-      color: COL.board, ico: app.icon('board')
-    });
 
     const more = [];
-    if (hasRank) {
-      more.push({
-        go: 'rank', label: L.rankLab, sub: L.rank,
-        color: COL.rank, ico: app.icon('rank')
-      });
-    }
     more.push(std('settings'));
     more.push({
       go: 'discord', label: L.discordLab, sub: L.discord,
@@ -422,6 +468,11 @@
   }
 
   sec.addEventListener('click', e => {
+    const ie = e.target.closest('[data-ifedit]');
+    if (ie) {
+      if (window.JustDoPlan && window.JustDoPlan.editIf) window.JustDoPlan.editIf(ie.dataset.ifedit);
+      return;
+    }
     const f = e.target.closest('[data-focus]');
     if (f) {
       if (typeof window.pomoFocus === 'function') {
@@ -468,6 +519,14 @@
       paintLive(false);
     });
   }
+  /* une action (pomodoro, tache cochee, saisie) : les cartes du moment
+     se mettent a jour (« jamais deux fois » disparait) */
+  const onAct = () => setTimeout(() => {
+    if (!sec.classList.contains('hidden')) paintLive(false);
+  }, 80);
+  document.addEventListener('justdo:action', onAct);
+  document.addEventListener('justdo:entry', onAct);
+
   /* l'heure avance : la carte "En ce moment" suit */
   setInterval(() => {
     if (!document.hidden && !sec.classList.contains('hidden')) paintLive(false);

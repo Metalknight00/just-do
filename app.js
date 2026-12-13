@@ -90,6 +90,7 @@ const NAV_ICO = {
   discord: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 ' +
     '8 0 1 1 21 12z"/>' +
     '<path d="M9 11h.01M15 11h.01"/>',
+  prog: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   board: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/>' +
     '<path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>',
   rank: '<path d="M12 3l8 5v8l-8 5-8-5V8z"/>' +
@@ -144,7 +145,7 @@ const I18N = {
     study: 'Méthodes de révision',
     plan: 'Planifier la discipline',
     settings: 'Paramètres',
-    home: 'Accueil',
+    home: 'Aujourd\'hui',
     soon: 'Bientôt', day: 'Jour',
     fab: "+ Aujourd'hui", p3: '3 mois', p6: '6 mois',
     p12: '1 an', all: 'Tout',
@@ -160,8 +161,8 @@ const I18N = {
       'que tu as révisé (la mémoire se fixe pendant le ' +
       'sommeil). À ton âge, viser 8 à 10 h par nuit est ' +
       "recommandé. Ce n'est pas un avis médical.",
-    tabHome: 'Accueil',
-    tabHabit: 'Suivi', tabPomo: 'Pomodoro',
+    tabHome: 'Aujourd\'hui',
+    tabHabit: 'Suivi', tabPomo: 'Focus', tabProg: 'Progrès',
     tabMeth: 'Méthodes', tabMenu: 'Menu',
     trkNew: '+ Nouveau tableau', trkSoon: 'Bientôt plus',
     trkTitleNew: 'Nouveau tableau',
@@ -231,7 +232,7 @@ const I18N = {
     study: 'Study methods',
     plan: 'Plan Discipline',
     settings: 'Settings',
-    home: 'Home',
+    home: 'Today',
     soon: 'Soon', day: 'Day',
     fab: '+ Today', p3: '3 months', p6: '6 months',
     p12: '1 year', all: 'All',
@@ -247,8 +248,8 @@ const I18N = {
       '(memory is consolidated during sleep). At your age, ' +
       '8 to 10 hours a night is recommended. ' +
       'This is not medical advice.',
-    tabHome: 'Home',
-    tabHabit: 'Track', tabPomo: 'Pomodoro',
+    tabHome: 'Today',
+    tabHabit: 'Track', tabPomo: 'Focus', tabProg: 'Progress',
     tabMeth: 'Methods', tabMenu: 'Menu',
     trkNew: '+ New tracker', trkSoon: 'More soon',
     trkTitleNew: 'New tracker',
@@ -506,7 +507,7 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
-const APP_VERSION = '1.3.4';
+const APP_VERSION = '1.4.0';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -516,32 +517,11 @@ function renderSettings() {
   if (!box) return;
   const on = perfMode;
   const hideBtn = deferredPrompt ? '' : ' hidden';
+  const NT = window.JustDoNotif;
   box.innerHTML =
     '<div class="st-stack">' +
-    '<div class="st-card">' +
-    '<div class="st-perf-row">' +
-    '<div>' +
-    `<div class="st-title">${escHTML(t('perfTitle'))}</div>` +
-    `<p class="st-desc">${escHTML(t('perfDesc'))}</p>` +
-    '</div>' +
-    `<button type="button" id="st-perf-btn" ` +
-    `class="st-toggle-btn${on ? ' is-on' : ''}">` +
-    `${escHTML(on ? t('perfOn') : t('perfOff'))}` +
-    '</button>' +
-    '</div>' +
-    '</div>' +
-    '<div class="st-card">' +
-    '<div class="st-perf-row">' +
-    '<div>' +
-    `<div class="st-title">${escHTML(t('dcTitle'))}</div>` +
-    `<p class="st-desc">${escHTML(t('dcDesc'))}</p>` +
-    '</div>' +
-    '<button type="button" id="st-discord" ' +
-    'class="primary st-install-btn">' +
-    `${escHTML(t('dcBtn'))}</button>` +
-    '</div>' +
-    '</div>' +
-    backupCardHTML() +
+    `<h3 class="st-h">${escHTML(L('Rappels et installation', 'Reminders and install'))}</h3>` +
+    (NT ? NT.cardHTML() : '') +
     '<div class="st-grid">' +
     '<div class="st-card">' +
     `<span class="st-tag">${escHTML(t('andTag'))}</span>` +
@@ -575,6 +555,33 @@ function renderSettings() {
     '</ol>' +
     '</div>' +
     '</div>' +
+    `<h3 class="st-h">${escHTML(L('Tes données', 'Your data'))}</h3>` +
+    backupCardHTML() +
+    `<h3 class="st-h">${escHTML(L('Affichage', 'Display'))}</h3>` +
+    '<div class="st-card">' +
+    '<div class="st-perf-row">' +
+    '<div>' +
+    `<div class="st-title">${escHTML(t('perfTitle'))}</div>` +
+    `<p class="st-desc">${escHTML(t('perfDesc'))}</p>` +
+    '</div>' +
+    `<button type="button" id="st-perf-btn" ` +
+    `class="st-toggle-btn${on ? ' is-on' : ''}">` +
+    `${escHTML(on ? t('perfOn') : t('perfOff'))}` +
+    '</button>' +
+    '</div>' +
+    '</div>' +
+    `<h3 class="st-h">${escHTML(L('Communauté', 'Community'))}</h3>` +
+    '<div class="st-card">' +
+    '<div class="st-perf-row">' +
+    '<div>' +
+    `<div class="st-title">${escHTML(t('dcTitle'))}</div>` +
+    `<p class="st-desc">${escHTML(t('dcDesc'))}</p>` +
+    '</div>' +
+    '<button type="button" id="st-discord" ' +
+    'class="primary st-install-btn">' +
+    `${escHTML(t('dcBtn'))}</button>` +
+    '</div>' +
+    '</div>' +
     '<p class="st-links">' +
     `<a href="tuto.html?lang=${lang}">${escHTML(L('Tuto Planifier', 'Plan tutorial'))}</a>` +
     `<a href="trailer.html?lang=${lang}">${escHTML(L('Bande-annonce', 'Trailer'))}</a>` +
@@ -585,6 +592,7 @@ function renderSettings() {
     '</div>';
 
   bindBackup(box);
+  if (NT) NT.bind(box, renderSettings);
   const pBtn = $('#st-perf-btn', box);
   if (pBtn) {
     pBtn.onclick = () => {
@@ -808,18 +816,32 @@ function startApp() {
   setView(v);
 }
 
-/* Badge en haut : le compteur de jours (justdo-visits, +1 à chaque
-   nouveau jour d'ouverture). En v1.3.2 il avait été remplacé par la
-   série d'activité des rangs, qui repart de 0 dès qu'un jour n'a rien
-   de saisi : le compteur, lui, n'a jamais été effacé. */
+/* Badge en haut : LA série (serie.js), la même que les rangs et le
+   classement. Elle part du compteur de jours qu'affichait le badge, puis
+   avance avec les actions ; les jokers couvrent les oublis. Un toucher
+   ouvre le détail. */
+let lastBadge = '';
 function paintStreak() {
   const b = $('#day-badge');
   if (!b) return;
-  const n = visits && typeof visits.count === 'number' ? visits.count : 1;
-  b.textContent = lang === 'en'
+  let n = 0, j = 0, on = false;
+  try {
+    const r = window.JustDoSerie && window.JustDoSerie.get();
+    if (r) { n = r.count; j = r.jokers; on = r.todayOn; }
+  } catch (e) { /* ignore */ }
+  const txt = lang === 'en'
     ? `${n}-day streak`
     : `${n} ${n > 1 ? 'jours' : 'jour'} de série`;
+  const html = '<span class="db-t">' + txt + '</span>' +
+    (j ? '<span class="db-j" aria-label="jokers">' + '<i></i>'.repeat(j) + '</span>' : '');
+  if (html !== lastBadge) { lastBadge = html; b.innerHTML = html; }
+  b.classList.toggle('db-off', !on && n > 0);
 }
+$('#day-badge').setAttribute('role', 'button');
+$('#day-badge').setAttribute('tabindex', '0');
+$('#day-badge').onclick = () => {
+  if (window.JustDoSerie) window.JustDoSerie.sheet();
+};
 window.paintStreak = paintStreak;
 window.addEventListener('load', paintStreak);
 document.addEventListener('justdo:entry', () => setTimeout(paintStreak, 0));
@@ -851,8 +873,11 @@ function applyStatic() {
     const v = b.dataset.view;
     b.innerHTML = navBtnHTML(v, navLabel(v));
   });
-  const tabMethSvg = $('#tabbar [data-go="meth"] svg');
-  if (tabMethSvg) tabMethSvg.innerHTML = NAV_ICO.meth;
+  const tabProgSvg = $('#tabbar [data-go="prog"] svg');
+  if (tabProgSvg) tabProgSvg.innerHTML = NAV_ICO.prog;
+  $$('#focus-sw [data-fs]').forEach(b => {
+    b.textContent = b.dataset.fs === 'meth' ? t('tabMeth') : 'Pomodoro';
+  });
   const tabHomeSvg = $('#tabbar [data-go="home"] svg');
   if (tabHomeSvg) tabHomeSvg.innerHTML = NAV_ICO.home;
   paintStreak();
@@ -915,6 +940,9 @@ function goTab(g) {
 $$(TABSEL).forEach(b => {
   b.onclick = () => goTab(b.dataset.go);
 });
+$$('#focus-sw [data-fs]').forEach(b => {
+  b.onclick = () => setView(b.dataset.fs);
+});
 
 function openGroupOf(v) {
   const b = $(`.nav-item[data-view="${v}"]`);
@@ -933,7 +961,8 @@ const AMB = {
   plan: 'rgba(212, 175, 90, .15)',
   settings: 'rgba(154, 164, 255, .15)',
   rank: 'rgba(255, 212, 121, .15)',
-  board: 'rgba(240, 180, 56, .15)'
+  board: 'rgba(240, 180, 56, .15)',
+  prog: 'rgba(255, 140, 66, .15)'
 };
 
 /* Halo : la nouvelle couleur arrive sur la couche cachee, qui passe
@@ -968,8 +997,12 @@ function setAmbient(v) {
 
 /* Ordre des onglets du bas : sert a savoir dans quel sens la page
    arrive (glisse depuis la droite si on va vers un onglet a droite). */
-const TAB_ORDER = ['home', 'habit', 'pomo', 'meth'];
-const tabOf = v => (TRACKERS[v] ? 'habit' : v);
+const TAB_ORDER = ['home', 'habit', 'pomo', 'prog'];
+/* Onglet du bas de chaque page : Methodes vit dans Focus, le
+   classement et les rangs dans Progres */
+const TAB_OF = { meth: 'pomo', board: 'home', rank: 'prog', plan: 'home' };
+const tabOf = v => (TRACKERS[v] ? 'habit' : (TAB_OF[v] || v));
+window.justdoTabOf = tabOf;
 function enterDir(from, to) {
   if (!from || !mobileQuery || !mobileQuery.matches) return 'u';
   const a = TAB_ORDER.indexOf(tabOf(from));
@@ -1021,9 +1054,14 @@ function setView(v) {
   const all = extras();
   const ex = all[v];
   $$(TABSEL).forEach(b => {
-    const on = b.dataset.go === (ex ? v : 'habit');
-    b.classList.toggle('active', on);
+    b.classList.toggle('active', b.dataset.go === tabOf(v));
   });
+  const fsw = $('#focus-sw');
+  if (fsw) {
+    const inFocus = v === 'pomo' || v === 'meth';
+    fsw.classList.toggle('hidden', !inFocus);
+    $$('#focus-sw [data-fs]').forEach(b => b.classList.toggle('on', b.dataset.fs === v));
+  }
   Object.keys(all).forEach(k => {
     const el = $(all[k].el);
     if (el) el.classList.toggle('hidden', k !== v);

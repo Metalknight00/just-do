@@ -1,0 +1,320 @@
+/* Just do - Organisation v1.4 : serie et jokers, Focus, Progres,
+   cartes du moment, votes du voeu */
+
+/* ---------- Badge du haut : la serie ---------- */
+#day-badge { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#day-badge .db-j { display: inline-flex; gap: 3px; margin-left: -2px; }
+#day-badge .db-j i {
+  width: 7px; height: 8px; display: block;
+  background: #7cc7ff;
+  clip-path: polygon(50% 0, 100% 20%, 100% 55%, 50% 100%, 0 55%, 0 20%);
+}
+#day-badge.db-off::before {
+  background: conic-gradient(#ff8c42 calc(var(--p, 0) * 1%), rgba(255, 255, 255, .14) 0);
+}
+
+/* ---------- Fenetre « Ta serie » ---------- */
+.sr-top { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.sr-fl {
+  width: 52px; height: 52px; flex: none; border-radius: 16px;
+  display: grid; place-items: center;
+  background: rgba(255, 140, 66, .14); color: #ff8c42;
+}
+.sr-fl svg { width: 30px; height: 30px; fill: currentColor; }
+.sr-n { font-size: 34px; font-weight: 850; line-height: 1; letter-spacing: -.02em; }
+.sr-n small { font-size: 15px; font-weight: 650; color: var(--mut); letter-spacing: 0; }
+.sr-sub { margin-top: 5px; color: var(--mut); font-size: 13px; }
+.sr-strip { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; }
+.sr-d {
+  display: block; aspect-ratio: 1; border-radius: 6px;
+  background: rgba(255, 255, 255, .06);
+}
+.sr-d.s-a { background: #ff8c42; }
+.sr-d.s-j { background: #7cc7ff; }
+.sr-d.s-x { background: rgba(239, 75, 80, .55); }
+.sr-d.s-o { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 140, 66, .7); }
+.sr-d.t { outline: 2px solid rgba(255, 255, 255, .5); outline-offset: 1px; }
+.sr-leg { display: flex; gap: 14px; margin: 10px 0 16px; color: var(--mut); font-size: 12px; }
+.sr-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.sr-leg .sr-d { width: 10px; height: 10px; border-radius: 3px; }
+.sr-jks { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; font-size: 14px; }
+.sr-jk { width: 22px; height: 22px; color: rgba(255, 255, 255, .18); }
+.sr-jk svg { width: 100%; height: 100%; fill: currentColor; }
+.sr-jk.on { color: #7cc7ff; }
+.sr-next { width: 100%; color: var(--mut); font-size: 12.5px; }
+.sr-how { padding: 14px; border-radius: var(--rad-s); background: rgba(255, 255, 255, .03); }
+.sr-how b { display: block; margin-bottom: 6px; font-size: 14px; }
+.sr-how p { color: #c8c8d8; font-size: 13.5px; line-height: 1.5; margin-top: 6px; }
+#serie-dlg .dlg-actions { margin-top: 16px; }
+
+/* ---------- Onglet Focus : Pomodoro / Methodes ---------- */
+.focus-sw {
+  display: flex; gap: 4px; padding: 4px; margin: 0 auto 14px;
+  max-width: 420px; border-radius: 99px;
+  background: rgba(255, 255, 255, .04); border: 1px solid var(--edge);
+}
+.focus-sw.hidden { display: none; }
+.focus-sw button {
+  flex: 1; min-height: 36px; border: 0; border-radius: 99px;
+  background: none; color: var(--mut); font: inherit; font-size: 14px; font-weight: 650;
+  cursor: pointer; transition: background .2s, color .2s;
+}
+.focus-sw button.on { background: var(--acc-d); color: var(--txt); }
+
+/* ---------- Progres ---------- */
+.pg { display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; }
+.pg-card {
+  display: block; width: 100%; text-align: left; font: inherit; color: var(--txt);
+  padding: 18px; border-radius: var(--rad);
+  background: var(--panel2); border: 1px solid var(--edge);
+}
+button.pg-card { cursor: pointer; }
+.pg-k {
+  display: flex; align-items: center; justify-content: space-between;
+  color: var(--acc); font-size: 12px; font-weight: 750;
+  letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px;
+}
+.pg-mut { color: var(--mut); font-size: 13px; }
+.pg-serie { background: linear-gradient(160deg, rgba(255, 140, 66, .13), var(--panel2) 60%); }
+.pg-sr-top { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.pg-sr-n b { font-size: 40px; font-weight: 850; letter-spacing: -.02em; line-height: 1; }
+.pg-sr-n span { color: var(--mut); font-weight: 650; }
+.pg-sr-jks { margin-left: auto; display: flex; gap: 4px; }
+.pg-sr-jks .sr-jk { width: 20px; height: 20px; }
+.pg-sr-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13.5px; }
+.pg-serie:not(.ok) .pg-sr-foot > span:first-child { color: #ff8c42; font-weight: 650; }
+.pg-serie.ok .pg-sr-foot > span:first-child { color: var(--g); font-weight: 650; }
+.pg-link {
+  background: none; border: 0; padding: 4px 0; color: var(--mut);
+  font: inherit; font-size: 12px; text-transform: none; letter-spacing: 0;
+  text-decoration: underline; cursor: pointer;
+}
+.pg-vtext { font-size: 20px; font-weight: 800; line-height: 1.3; margin: 4px 0 10px; overflow-wrap: anywhere; }
+.pg-vtext::before { content: "« "; color: var(--acc); }
+.pg-vtext::after { content: " »"; color: var(--acc); }
+.pg-votes { color: #c8c8d8; font-size: 13.5px; }
+.pg-voeu.none .pg-btn { margin-top: 12px; min-height: 42px; padding: 0 18px; }
+.pg-rank, .pg-row { display: flex; align-items: center; gap: 14px; }
+.pg-rank > svg, .pg-row > svg {
+  width: 20px; height: 20px; flex: none; margin-left: auto;
+  fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.pg-rk-art { width: 64px; height: 64px; flex: none; }
+.pg-rk-art svg { width: 100%; height: 100%; }
+.pg-rk-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.pg-rk-tx b { font-size: 19px; color: var(--c); }
+.pg-bar { display: block; height: 6px; margin-top: 8px; border-radius: 99px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.pg-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); }
+.pg-rows { display: grid; gap: 12px; }
+@media (min-width: 640px) { .pg-rows { grid-template-columns: 1fr 1fr; } }
+.pg-ico {
+  width: 44px; height: 44px; flex: none; border-radius: 14px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c);
+}
+.pg-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.pg-rw-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pg-new {
+  font-style: normal; font-size: 11px; font-weight: 750; vertical-align: 2px;
+  padding: 2px 7px; border-radius: 99px; background: var(--c); color: #120708;
+}
+
+/* ---------- Accueil : cartes du moment ---------- */
+.hm-cd {
+  margin-bottom: 14px; padding: 16px; border-radius: var(--rad);
+  border: 1px solid rgba(255, 140, 66, .35);
+  background: linear-gradient(160deg, rgba(255, 140, 66, .14), rgba(255, 140, 66, .03));
+}
+.hm-cd.twice { border-color: rgba(239, 75, 80, .4); background: linear-gradient(160deg, rgba(239, 75, 80, .15), rgba(239, 75, 80, .03)); }
+.hm-cd-h { display: flex; align-items: center; gap: 10px; }
+.hm-cd-h b { font-size: 16px; line-height: 1.3; }
+.hm-cd-i { width: 30px; height: 30px; flex: none; color: #ff8c42; }
+.hm-cd.twice .hm-cd-i { color: var(--r); }
+.hm-cd-i svg { width: 100%; height: 100%; fill: currentColor; }
+.hm-cd p { color: #c8c8d8; font-size: 13.5px; margin: 6px 0 12px 40px; }
+.hm-cd-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-left: 40px; }
+.hm-cd-b {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 38px; padding: 0 14px; border-radius: 99px; border: 0;
+  background: var(--txt); color: #0b0b12; font: inherit; font-size: 13.5px; font-weight: 750; cursor: pointer;
+}
+.hm-cd-b.alt { background: rgba(255, 255, 255, .08); color: var(--txt); }
+.hm-cd-b svg { width: 14px; height: 14px; }
+
+/* ---------- Voeu : « +1 vote » ---------- */
+.voeu-toast {
+  position: fixed; left: 50%; z-index: 9200;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  transform: translate(-50%, -20px); opacity: 0; pointer-events: none;
+  padding: 9px 16px; border-radius: 99px;
+  background: rgba(154, 164, 255, .95); color: #0b0b18;
+  font-size: 13.5px; font-weight: 750; white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  transition: transform .35s cubic-bezier(.2, .85, .24, 1), opacity .3s;
+}
+.voeu-toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+/* ---------- Bilan : le voeu ---------- */
+.bl-voeu {
+  margin-top: 22px; font-size: 20px; font-weight: 750; line-height: 1.35;
+  color: #dfe1ff; overflow-wrap: anywhere; max-width: 520px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voeu-toast, .focus-sw button { transition: none; }
+}
+
+/* ---------- Premier lancement ---------- */
+.dp-dots { display: flex; gap: 6px; margin-bottom: 14px; }
+.dp-dots i { flex: 1; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, .1); }
+.dp-dots i.on { background: var(--acc); }
+.dp-goals { display: grid; gap: 8px; }
+.dp-goal {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 12px; border-radius: var(--rad-m); cursor: pointer; font: inherit; color: var(--txt);
+  background: rgba(255, 255, 255, .03); border: 1px solid var(--edge);
+}
+.dp-goal:hover, .dp-goal:focus-visible { border-color: var(--gc); }
+.dp-goal b { display: block; font-size: 15px; }
+.dp-goal small { color: var(--mut); font-size: 12.5px; }
+.g-prod { --gc: #2dd47b; } .g-sleep { --gc: #7891ff; } .g-gym { --gc: #ff6b6b; } .g-plan { --gc: #d4af5a; }
+.dp-gi {
+  width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center;
+  color: var(--gc); background: color-mix(in srgb, var(--gc) 15%, transparent);
+}
+.dp-gi svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.dp-gi.big { width: 58px; height: 58px; border-radius: 18px; margin-bottom: 14px; }
+.dp-gi.big svg { width: 30px; height: 30px; }
+.dp-act { text-align: left; }
+
+/* ---------- Parametres : blocs + rappels ---------- */
+.st-h {
+  margin: 14px 2px -4px; color: var(--mut);
+  font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase;
+}
+.st-stack > .st-h:first-child { margin-top: 0; }
+.nt-ios { margin-top: 12px; padding: 12px 14px; border-radius: var(--rad-s); background: rgba(124, 199, 255, .08); border: 1px solid rgba(124, 199, 255, .25); }
+.nt-ios b { display: block; font-size: 14px; margin-bottom: 4px; }
+.nt-ios p { color: #c8c8d8; font-size: 13.5px; }
+.nt-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13.5px; color: #c8c8d8; }
+.nt-row select {
+  margin-left: 6px; min-height: 36px; padding: 0 10px; border-radius: var(--rad-s);
+  background: var(--panel); color: var(--txt); border: 1px solid var(--line2); font: inherit;
+}
+.nt-row .ghost { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.nt-msg { margin-top: 10px; font-size: 13px; color: var(--acc); }
+
+/* ---------- Si… alors… ---------- */
+.pl-hint { margin: 4px 2px 10px; color: var(--mut); font-size: 12.5px; line-height: 1.45; }
+.hm-now-if {
+  position: relative; z-index: 1; pointer-events: none;
+  margin: 10px 0 2px; padding: 9px 12px; border-radius: var(--rad-s);
+  background: rgba(255, 255, 255, .05); border-left: 3px solid var(--c);
+  font-size: 13.5px; line-height: 1.45; color: #dcdce8;
+}
+.hm-now-if b { color: var(--c); font-weight: 750; margin-right: 2px; }
+.nt-go { min-height: 44px; padding: 0 22px; font-weight: 750; white-space: nowrap; }
+
+/* ---------- Rappels : carte + guide ---------- */
+.hm-cd.nt-cd { border-color: rgba(124, 199, 255, .35); background: linear-gradient(160deg, rgba(124, 199, 255, .13), rgba(124, 199, 255, .02)); }
+.hm-cd.nt-cd .hm-cd-i { color: #7cc7ff; }
+.hm-cd.nt-cd .hm-cd-i svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.nt-steps { list-style: none; display: grid; gap: 12px; margin: 6px 0 14px; }
+.nt-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.nt-steps span {
+  width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: var(--acc-d); color: var(--acc); font-size: 13px; font-weight: 800;
+}
+.nt-steps p { font-size: 14.5px; line-height: 1.45; color: #dcdce8; padding-top: 2px; }
+.nt-copy { min-height: 38px; padding: 0 14px; margin-bottom: 6px; }
+
+/* ---------- Icone Progres : bascule rouge <-> vert, en continu ---------- */
+@property --pc {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ef4b50;
+}
+@keyframes progRG {
+  0%, 100% { --pc: #ef4b50; }
+  50% { --pc: #2dd47b; }
+}
+#tabbar [data-go="prog"] svg,
+.nav-item[data-view="prog"] svg,
+.home-app[data-home="prog"] {
+  animation: progRG 4s ease-in-out infinite;
+}
+#tabbar [data-go="prog"] svg,
+.nav-item[data-view="prog"] svg {
+  color: var(--pc) !important;
+  stroke: var(--pc) !important;
+}
+.home-app[data-home="prog"] { --tc: var(--pc) !important; }
+.nt-intro { color: #dcdce8; font-size: 14.5px; line-height: 1.5; margin: 2px 0 14px; }
+.pl-ev-if { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.4; color: #cfd0dc; }
+.pl-ev-if b { color: var(--c); font-weight: 750; }
+.pl-ev-if.add { color: var(--mut); text-decoration: underline; text-underline-offset: 2px; }
+.hm-now-ifadd {
+  position: relative; z-index: 2; display: block; margin: 10px 0 2px; padding: 0;
+  background: none; border: 0; color: var(--c); font: inherit; font-size: 13px; font-weight: 650;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+
+/* ---------- Citation des votes ---------- */
+.maj-quote, .rk-quote {
+  margin: 4px 0 14px; padding: 10px 14px; border-left: 3px solid var(--acc);
+  background: rgba(154, 164, 255, .07); border-radius: 0 10px 10px 0;
+  font-style: italic; font-size: 14px; line-height: 1.5; color: #e6e6f2;
+}
+.rk-quote { margin-top: 14px; }
+
+/* ---------- Nouveautes v1.4 : scene d'icones ---------- */
+.mjt { display: flex; justify-content: center; gap: 12px; margin: -4px 0 18px; }
+.mjt-i {
+  width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+  color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  animation: mjtIn .5s cubic-bezier(.2, 1.4, .4, 1) backwards, icoFloat 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 110ms + 200ms), calc(var(--i) * 260ms + 800ms);
+}
+.mjt-i.prog {
+  --c: var(--pc);
+  animation: mjtIn .5s cubic-bezier(.2, 1.4, .4, 1) backwards, icoFloat 3.2s ease-in-out infinite, progRG 4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 110ms + 200ms), calc(var(--i) * 260ms + 800ms), 0s;
+}
+.mjt-i svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes mjtIn { from { opacity: 0; transform: translateY(14px) scale(.6); } }
+
+/* ---------- Icones vivantes dans l'app ---------- */
+@keyframes icoFloat {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-3px) rotate(-3deg); }
+}
+@keyframes icoGlow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tc) 0%, transparent); }
+  50% { box-shadow: 0 0 22px 2px color-mix(in srgb, var(--tc) 38%, transparent); }
+}
+/* tuiles des outils : chaque icone flotte, decalee des autres */
+.home-app .home-ico svg {
+  animation: icoFloat 3.6s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.45s);
+}
+/* Planifier la discipline : l'icone respire et s'illumine, la fleche avance */
+.home-app.home-feat .home-ico { animation: icoGlow 2.8s ease-in-out infinite; }
+.home-app.home-feat .home-arrow { animation: featArrow 1.8s ease-in-out infinite; }
+@keyframes featArrow { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+/* onglet actif : petit rebond de l'icone */
+#tabbar button.active svg { animation: tabPop .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes tabPop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
+/* menu : l'icone de la ligne survolee ou active flotte */
+.nav-item.active svg, .nav-item:hover svg { animation: icoFloat 3s ease-in-out infinite; }
+
+html.perf-mode .home-app .home-ico svg, html.perf-mode .home-app.home-feat .home-ico,
+html.perf-mode .home-app.home-feat .home-arrow, html.perf-mode .nav-item svg,
+html.perf-mode .mjt-i { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .home-app .home-ico svg, .home-app.home-feat .home-ico, .home-app.home-feat .home-arrow,
+  .nav-item svg, #tabbar button svg, .mjt-i { animation: none !important; }
+}
+/* Progres garde sa bascule rouge/vert meme active */
+#tabbar button.active[data-go="prog"] svg { animation: tabPop .45s cubic-bezier(.2, 1.6, .4, 1), progRG 4s ease-in-out infinite; }
+.nav-item.active[data-view="prog"] svg, .nav-item[data-view="prog"]:hover svg { animation: icoFloat 3s ease-in-out infinite, progRG 4s ease-in-out infinite; }

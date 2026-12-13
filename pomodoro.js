@@ -305,6 +305,9 @@
     });
     s.byDay[k] = (s.byDay[k] || 0) + min;
     s.history[k] = (s.history[k] || 0) + 1;
+    setTimeout(function () {
+      document.dispatchEvent(new CustomEvent('justdo:action', { detail: { kind: 'pomo', date: k } }));
+    }, 0);
     var subj = st.link ? st.link.title : '';
     if (!subj) {
       var tk = activeTask();

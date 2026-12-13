@@ -117,6 +117,8 @@
       how4: "Musculation / Sport : +45 pts par séance validée.",
       how5: "Série régulière : bonus progressif plafonné " +
         "à x2 maximum.",
+      quote: "« Chaque action est un vote pour la personne que tu veux devenir. » " +
+        "Chaque point que tu gagnes en est un. — James Clear",
       noDrop: "Un rang débloqué est acquis à vie : " +
         "tu ne redescends jamais.",
       warnTitle: "Hmm…",
@@ -148,6 +150,8 @@
       how4: "Workout / Gym: +45 pts per logged session.",
       how5: "Consistency streak: progressive multiplier " +
         "capped at x2 max.",
+      quote: "\"Every action is a vote for the person you want to become.\" " +
+        "Every point you earn is one. — James Clear",
       noDrop: "Once unlocked, a rank is yours forever: " +
         "you never drop down.",
       warnTitle: "Hmm…",
@@ -276,16 +280,22 @@
     }
     var pomoPts = pomoCount * 18;
 
+    /* La serie est celle de serie.js (une action par jour, jokers) :
+       la meme partout. Ancien calcul garde en secours. */
     var streak = 0;
-    var cur = new Date();
-    for (var i = 0; i < 365; i++) {
-      var ds = fmtDate(cur);
-      if (activeDays[ds]) {
-        streak++;
-      } else if (i > 0) {
-        break;
+    if (window.JustDoSerie) {
+      try { streak = window.JustDoSerie.get().count | 0; } catch (e) { streak = 0; }
+    } else {
+      var cur = new Date();
+      for (var i = 0; i < 365; i++) {
+        var ds = fmtDate(cur);
+        if (activeDays[ds]) {
+          streak++;
+        } else if (i > 0) {
+          break;
+        }
+        cur.setDate(cur.getDate() - 1);
       }
-      cur.setDate(cur.getDate() - 1);
     }
 
     var mult = Math.min(2, +(1 + streak * 0.05).toFixed(2));
@@ -737,6 +747,7 @@
       '<li>' + t.how4 + '</li>' +
       '<li>' + t.how5 + '</li>' +
       '</ul>' +
+      '<blockquote class="rk-quote">' + t.quote + '</blockquote>' +
       '<p class="rk-note">' + t.noDrop + '</p>' +
       '</div>' +
       '</div>';
@@ -843,6 +854,11 @@
       .forEach(function (b) {
         b.classList.remove("active");
       });
+    /* les rangs vivent dans l'onglet Progres */
+    var tp = document.querySelector('#tabbar [data-go="prog"]');
+    if (tp) tp.classList.add("active");
+    var fsw = document.getElementById("focus-sw");
+    if (fsw) fsw.classList.add("hidden");
 
     var app = window.justdoApp;
     if (app && app.enterAside) {

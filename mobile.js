@@ -3,7 +3,7 @@
   'use strict';
 
   const MQ = window.matchMedia('(max-width: 899px)');
-  const TABS = ['home', 'habit', 'pomo', 'meth'];
+  const TABS = ['home', 'habit', 'pomo', 'prog'];
   const BLOCK = 'input,textarea,select,dialog,.menu,#tabbar,' +
     '[contenteditable],[data-noswipe]';
 

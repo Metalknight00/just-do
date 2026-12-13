@@ -28,6 +28,9 @@
       rank: 'Ton rang', streak: 'Série', days: 'jours', day1: 'jour',
       toNext: 'avant',
       share: 'Partager l\'image', save: 'Enregistrer', close: 'Fermer',
+      dl: 'Télécharger', voeuK: 'Ton vœu',
+      votesSub: 'votes cette semaine pour la personne que tu veux devenir',
+      vote1Sub: 'vote cette semaine pour la personne que tu veux devenir',
       empty: 'Rien de noté cette semaine.',
       emptySub: 'Note ton sommeil, ton travail et ton sport chaque jour : ' +
         'ton bilan t\'attendra dimanche soir.',
@@ -56,6 +59,9 @@
       rank: 'Your rank', streak: 'Streak', days: 'days', day1: 'day',
       toNext: 'to',
       share: 'Share image', save: 'Save', close: 'Close',
+      dl: 'Download', voeuK: 'Your vow',
+      votesSub: 'votes this week for the person you want to become',
+      vote1Sub: 'vote this week for the person you want to become',
       empty: 'Nothing logged this week.',
       emptySub: 'Log your sleep, work and workouts every day: ' +
         'your recap will be waiting on Sunday evening.',
@@ -286,6 +292,20 @@
       });
     }
 
+    /* le voeu : chaque action de la semaine a ete un vote pour lui */
+    const V = window.JustDoVoeu;
+    const vo = V && V.get ? V.get() : null;
+    if (vo) {
+      const n = V.votes(mon);
+      out.push({
+        c: '#9aa4ff',
+        h: '<p class="bl-kick">' + esc(L.voeuK) + '</p>' +
+          '<div class="bl-hero">' + num(n, String(n)) + '</div>' +
+          '<p class="bl-sub">' + esc(n === 1 ? L.vote1Sub : L.votesSub) + '</p>' +
+          '<blockquote class="bl-voeu">« ' + esc(vo.text) + ' »</blockquote>'
+      });
+    }
+
     out.push({ c: rk ? rk.color : '#9aa4ff', cls: 'final', h: '' });
     return out;
   }
@@ -471,7 +491,8 @@
         esc(rk.next.name) + '</span>' : '') + '</div></div>' : '') +
       '<div class="bl-shot"><img alt="" decoding="async"></div>' +
       '<div class="bl-acts"><button type="button" class="primary" data-bl="share">' +
-      esc(L.share) + '</button><button type="button" class="ghost" data-bl="close">' +
+      esc(L.share) + '</button><button type="button" class="ghost" data-bl="save">' +
+      esc(L.dl) + '</button><button type="button" class="ghost" data-bl="close">' +
       esc(L.close) + '</button></div>';
   }
 
@@ -521,25 +542,37 @@
     });
   }
 
+  /* nom du fichier : just-do-bilan-2026-12-07.png (lundi de la semaine) */
+  const fileName = () => 'just-do-bilan-' + (mon ? key(mon) : key(day0())) + '.png';
+  function download(blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    if (window.jdTrack) window.jdTrack('bilan-telecharge');
+  }
+  function save() {
+    paintImg();
+    if (!img) return;
+    img.toBlob((blob) => { if (blob) download(blob); }, 'image/png');
+  }
   function share() {
     paintImg();
     if (!img) return;
     const L = T();
     img.toBlob((blob) => {
       if (!blob) return;
-      const file = new File([blob], 'just-do-bilan.png', { type: 'image/png' });
+      const file = new File([blob], fileName(), { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         navigator.share({ files: [file], text: L.shareTxt }).catch(() => {});
+        if (window.jdTrack) window.jdTrack('bilan-partage');
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'just-do-bilan.png';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      download(blob);
     }, 'image/png');
   }
 
@@ -566,7 +599,9 @@
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-bl]');
       if (b) {
-        if (b.getAttribute('data-bl') === 'close') close();
+        const act = b.getAttribute('data-bl');
+        if (act === 'close') close();
+        else if (act === 'save') save();
         else share();
         return;
       }

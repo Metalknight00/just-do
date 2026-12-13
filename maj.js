@@ -13,6 +13,52 @@
 
   var NOTES = [
     {
+      v: '1.4.0',
+      hero: 'tabs',
+      fr: {
+        title: 'Ta série ne tombe plus pour un oubli',
+        quote: '« Chaque action est un vote pour la personne que tu veux devenir. » James Clear',
+        items: [
+          'Une app plus simple : 4 onglets en bas. Aujourd\'hui (ta journée), ' +
+          'Suivi (tes habitudes), Focus (Pomodoro et méthodes) et Progrès ' +
+          '(ta série, ton vœu, ton rang, ton bilan).',
+          'Une seule série, partout : un jour compte dès que tu fais une ' +
+          'action (noter une habitude, finir un pomodoro, cocher une tâche). ' +
+          'Ta série actuelle est gardée. Touche le badge en haut pour le détail.',
+          'Les jokers : tous les 7 jours d\'affilée, tu en gagnes un (2 au ' +
+          'maximum). Si tu rates un jour, il sauve ta série tout seul. Et le ' +
+          'lendemain, une règle : jamais deux fois.',
+          'Tes votes : chaque action compte pour ton vœu. Tu les retrouves ' +
+          'dans Progrès et dans ton bilan, qui se télécharge maintenant en image.',
+          '« Si… alors… » : dans un créneau de Planifier, décide à l\'avance ' +
+          'ce que tu feras. Just do te le rappelle au bon moment.',
+          'Des rappels, si tu veux : un seul le soir si ta série est en ' +
+          'danger, et ton bilan le dimanche. Paramètres > Rappels.'
+        ]
+      },
+      en: {
+        title: 'Your streak no longer falls for one slip',
+        quote: '"Every action is a vote for the person you want to become." James Clear',
+        items: [
+          'A simpler app: 4 tabs at the bottom. Today (your day), Track ' +
+          '(your habits), Focus (Pomodoro and methods) and Progress (your ' +
+          'streak, your vow, your rank, your recap).',
+          'One streak, everywhere: a day counts as soon as you take one ' +
+          'action (log a habit, finish a pomodoro, tick a task). Your current ' +
+          'streak is kept. Tap the badge at the top for the details.',
+          'Jokers: every 7 days in a row, you earn one (2 max). Miss a day ' +
+          'and it saves your streak on its own. And the next day, one rule: ' +
+          'never twice.',
+          'Your votes: every action counts for your vow. Find them in ' +
+          'Progress and in your recap, which you can now download as an image.',
+          '"If… then…": in a Plan slot, decide in advance what you will do. ' +
+          'Just do reminds you at the right time.',
+          'Reminders, if you want: just one in the evening if your streak is ' +
+          'in danger, and your recap on Sunday. Settings > Reminders.'
+        ]
+      }
+    },
+    {
       v: '1.3.0',
       hero: 'board',
       fr: {
@@ -194,8 +240,26 @@
       '<span class="maj-v">v' + esc(note.v) + '</span>' +
       '<span class="maj-t">' + esc(c.title) + '</span>' +
       '</div>' +
+      (c.quote ? '<blockquote class="maj-quote">' + esc(c.quote) + '</blockquote>' : '') +
       '<ul class="maj-list">' + items + '</ul>' +
       '</div>';
+  }
+
+  /* Annonce v1.4 : les icones des onglets et de Planifier entrent une a
+     une, puis respirent ; Progres bascule entre rouge et vert. */
+  function tabsHero() {
+    var ic = [
+      ['#f0b438', '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
+      ['#9aa4ff', '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'],
+      ['#6fe0a8', '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/>' +
+        '<rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'],
+      ['#ff8a5c', '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 3h4"/>'],
+      ['prog', '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>']
+    ];
+    return '<div class="mjt" aria-hidden="true">' + ic.map(function (x, i) {
+      return '<span class="mjt-i' + (x[0] === 'prog' ? ' prog' : '') + '" style="--i:' + i +
+        (x[0] === 'prog' ? '' : ';--c:' + x[0]) + '"><svg viewBox="0 0 24 24">' + x[1] + '</svg></span>';
+    }).join('') + '</div>';
   }
 
   /* Annonce des classements : deux Sisyphe (rang Obsession), l'un dore,
@@ -274,6 +338,7 @@
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'maj-title');
     var hero = list[0].hero === 'board' ? boardHero() :
+      list[0].hero === 'tabs' ? tabsHero() :
       '<div class="maj-ico">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<circle cx="12" cy="12" r="9"/>' +
@@ -315,6 +380,7 @@
     if (ls && !ls.classList.contains('hidden')) return false;
     if (document.querySelector('dialog[open]')) return false;
     if (document.getElementById('voeu-ov')) return false;
+    if (document.getElementById('dp-ov')) return false;
     return true;
   }
 

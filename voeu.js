@@ -24,14 +24,18 @@
       sub: 'Écris-le pour toi. Just do te le rappellera de temps en temps.',
       ph: 'Je veux devenir…', save: 'C\'est mon vœu', later: 'Plus tard',
       cancel: 'Annuler', kicker: 'Ton vœu', tap: 'Touche pour continuer',
-      change: 'changer mon vœu'
+      change: 'changer mon vœu', vote: '+1 vote pour ton vœu',
+      votes: '{n} votes cette semaine pour la personne que tu veux devenir',
+      vote1: '1 vote cette semaine pour la personne que tu veux devenir'
     },
     en: {
       q1: 'What is your goal?', q2: 'Who do you want to become?',
       sub: 'Write it for yourself. Just do will remind you of it now and then.',
       ph: 'I want to become…', save: 'This is my vow', later: 'Later',
       cancel: 'Cancel', kicker: 'Your vow', tap: 'Tap to continue',
-      change: 'change my vow'
+      change: 'change my vow', vote: '+1 vote for your vow',
+      votes: '{n} votes this week for the person you want to become',
+      vote1: '1 vote this week for the person you want to become'
     }
   };
   function T() {
@@ -66,6 +70,7 @@
     if (document.getElementById('boot')) return false;
     if (document.getElementById('maj-ov')) return false;
     if (document.getElementById('voeu-ov')) return false;
+    if (document.getElementById('dp-ov')) return false;
     if (document.querySelector('dialog[open]')) return false;
     return !document.hidden;
   }
@@ -98,8 +103,10 @@
   }
 
   /* ---------- 1. La question ---------- */
-  function ask(editing) {
+  var afterAsk = null;
+  function ask(editing, done) {
     if (ov) return;
+    afterAsk = typeof done === 'function' ? done : null;
     var L = T();
     var cur = getVoeu();
     var o = open(
@@ -120,7 +127,12 @@
     var sync = function () { save.disabled = !ta.value.trim(); };
     ta.addEventListener('input', sync);
     sync();
-    o.querySelector('[data-later]').onclick = close;
+    o.querySelector('[data-later]').onclick = function () {
+      close();
+      var cb = afterAsk;
+      afterAsk = null;
+      if (cb) setTimeout(function () { cb(false); }, 420);
+    };
     o.querySelector('form').onsubmit = function (e) {
       e.preventDefault();
       var t = ta.value.trim().slice(0, MAXLEN);
@@ -129,6 +141,10 @@
       /* pas de rappel juste apres l'avoir ecrit */
       try { localStorage.setItem(K_LAST, String(Date.now())); } catch (x) { /* ignore */ }
       close();
+      document.dispatchEvent(new CustomEvent('justdo:voeu'));
+      var cb = afterAsk;
+      afterAsk = null;
+      if (cb) setTimeout(function () { cb(true); }, 420);
     };
     setTimeout(function () { try { ta.focus(); } catch (x) { /* ignore */ } }, 350);
   }
@@ -183,6 +199,7 @@
   function start() {
     var force = /[?&]voeu\b/.test(location.search);
     whenReady(function () {
+      if (window.JustDoDepart && window.JustDoDepart.pending()) return;
       if (!getVoeu()) {
         setTimeout(function () { if (canShow() && !getVoeu()) ask(false); }, 1200);
       } else if (force) {
@@ -201,7 +218,85 @@
     });
   }
 
-  window.JustDoVoeu = { ask: function () { ask(!!getVoeu()); }, show: remind };
+  /* ---------- Les votes : chaque action est un vote pour le voeu ----------
+     une habitude notee (par tableau et par jour), un pomodoro termine,
+     une tache cochee dans Planifier. Lundi -> dimanche. */
+  function p2(n) { return String(n).padStart(2, '0'); }
+  function dk(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function weekKeys(mon) {
+    var out = [];
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(mon); d.setDate(d.getDate() + i); out.push(dk(d));
+    }
+    return out;
+  }
+  function mondayOf(d) {
+    var x = d ? new Date(d) : new Date();
+    x.setHours(0, 0, 0, 0);
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return x;
+  }
+  function rd(k, d) {
+    try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; }
+  }
+  function votes(mon) {
+    var keys = weekKeys(mon || mondayOf());
+    var n = 0;
+    var data = rd('justdo-data', {}) || {};
+    Object.keys(data).forEach(function (t) {
+      var m = data[t];
+      if (!m || typeof m !== 'object') return;
+      keys.forEach(function (k) { if (m[k] != null) n++; });
+    });
+    var h = (rd('justdo-pomo-stats', {}) || {}).history || {};
+    keys.forEach(function (k) { n += parseInt(h[k], 10) || 0; });
+    var plan = rd('justdo-discipline-plan', null);
+    if (plan && plan.done) {
+      keys.forEach(function (k) { if (plan.done[k]) n += Object.keys(plan.done[k]).length; });
+    }
+    return n;
+  }
+  function votesText(n) {
+    var L = T();
+    return n === 1 ? L.vote1 : L.votes.replace('{n}', n);
+  }
+
+  var lastVotes = null;
+  var toastT = 0;
+  function toast(txt) {
+    var t = document.getElementById('voeu-toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'voeu-toast';
+      t.className = 'voeu-toast';
+      t.setAttribute('role', 'status');
+      document.body.appendChild(t);
+    }
+    t.textContent = txt;
+    t.classList.remove('show');
+    void t.offsetWidth;
+    t.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+  function onAction() {
+    setTimeout(function () {
+      var n = votes();
+      if (lastVotes !== null && n > lastVotes && getVoeu()) toast(T().vote);
+      lastVotes = n;
+    }, 60);
+  }
+  document.addEventListener('justdo:entry', onAction);
+  document.addEventListener('justdo:action', onAction);
+  setTimeout(function () { lastVotes = votes(); }, 0);
+
+  window.JustDoVoeu = {
+    ask: function (done) { ask(!!getVoeu(), done); },
+    show: remind,
+    get: getVoeu,
+    votes: votes,
+    votesText: votesText
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start);
