@@ -16,6 +16,7 @@
     'justdo-cats',
     'justdo-custom-trackers',
     'justdo-visits',
+    'justdo-voeu',
     'justdo-pomo-settings',
     'justdo-pomo-tasks',
     'justdo-pomo-state',
@@ -306,6 +307,17 @@
         });
         writeJSON('justdo-discipline-plan', plan);
       }
+    }
+
+    /* Le voeu (voeu.js) : { text, at } ; le plus recent gagne */
+    var lW = localSnap['justdo-voeu'];
+    var cW = cloudSnap['justdo-voeu'];
+    var okW = function (w) {
+      return !!w && typeof w === 'object' && typeof w.text === 'string' &&
+        w.text.trim() !== '';
+    };
+    if (okW(cW) && (!okW(lW) || (cW.at || 0) > (lW.at || 0))) {
+      writeJSON('justdo-voeu', cW);
     }
 
     return JSON.stringify(collectSnapshot()) !== before;

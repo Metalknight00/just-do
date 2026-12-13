@@ -506,7 +506,7 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null;
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
-const APP_VERSION = '1.3.3';
+const APP_VERSION = '1.3.4';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -808,13 +808,14 @@ function startApp() {
   setView(v);
 }
 
-/* Badge en haut : la série de jours actifs (même calcul que les rangs
-   et le classement) */
+/* Badge en haut : le compteur de jours (justdo-visits, +1 à chaque
+   nouveau jour d'ouverture). En v1.3.2 il avait été remplacé par la
+   série d'activité des rangs, qui repart de 0 dès qu'un jour n'a rien
+   de saisi : le compteur, lui, n'a jamais été effacé. */
 function paintStreak() {
   const b = $('#day-badge');
   if (!b) return;
-  let n = 0;
-  try { if (window.rangsStats) n = window.rangsStats().streak | 0; } catch (e) { /* ignore */ }
+  const n = visits && typeof visits.count === 'number' ? visits.count : 1;
   b.textContent = lang === 'en'
     ? `${n}-day streak`
     : `${n} ${n > 1 ? 'jours' : 'jour'} de série`;

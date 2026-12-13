@@ -314,6 +314,7 @@
     var ls = document.getElementById('lang-screen');
     if (ls && !ls.classList.contains('hidden')) return false;
     if (document.querySelector('dialog[open]')) return false;
+    if (document.getElementById('voeu-ov')) return false;
     return true;
   }
 
