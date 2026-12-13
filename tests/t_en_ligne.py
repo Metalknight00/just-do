@@ -64,7 +64,9 @@ try:
             new.get('version') == 2 and new.get('updated') == old.get('ts'))
     tiles = b.ev("Array.from(document.querySelectorAll('#home-view "
                  ".home-app')).map(e=>e.dataset.home)") or []
-    r.check('PC : Accueil sans Discord', 'plan' in tiles and
+    # 1.6.0 : la carte « maintenant » remplace la tuile Planifier
+    now = b.ev("!!document.querySelector('#home-view .hm-now')")
+    r.check('PC : Accueil sans Discord', ('plan' in tiles or now) and
             'discord' not in tiles, tiles)
     b.ev("document.getElementById('nav-plan').click();true")
     b.wait(1.0)
