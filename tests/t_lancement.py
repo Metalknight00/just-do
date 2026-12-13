@@ -1,0 +1,232 @@
+# Lancement de l'appli (pas en arriere-plan) avec un compte : l'ecran de
+# demarrage (le serpent) ne doit passer qu'une fois. Avant, l'appli
+# s'affichait, puis la synchro du compte rechargeait la page quand le Cloud
+# apportait du nouveau (l'autre appareil), et le serpent revenait.
+# Faux serveur Supabase de outils.MOCK_JS : __sbmock.cloud = copie du Cloud,
+# __sbmock.slow = reponse lente (ms).
+import json
+import sys
+from cdp import Browser, Report
+from outils import URL, J, SB_URL, mock_supabase, sb_calls, start, vis, click
+
+SESSION = {'access_token': 'AT1', 'refresh_token': 'RT1',
+           'user': {'id': 'u-test', 'email': 'test@example.invalid'},
+           'pseudo': 'Testeur', 'is_premium': False, 'sb': SB_URL}
+
+# Journal de l'ecran de demarrage, garde d'une page a l'autre :
+# load = page ouverte, again = serpent garde du chargement d'avant,
+# out = serpent qui s'en va, none = page sans serpent, unload = page quittee
+WATCH = r"""
+(function () {
+  try {
+    if (localStorage.getItem('__cold') === '1') {
+      localStorage.removeItem('__cold');
+      sessionStorage.clear();
+    }
+  } catch (x) { return; }
+  function log(e, d) {
+    try {
+      var l = JSON.parse(sessionStorage.getItem('__boot') || '[]');
+      l.push({ e: e, t: Date.now(), d: d || '' });
+      sessionStorage.setItem('__boot', JSON.stringify(l));
+    } catch (x) { /* ignore */ }
+  }
+  log('load');
+  var again = false;
+  var iv = setInterval(function () {
+    var b = document.getElementById('boot');
+    if (!b && document.readyState === 'loading') return;
+    if (b && !again && b.classList.contains('again')) {
+      again = true;
+      log('again', b.firstElementChild.style.animationDelay);
+    }
+    if (!b || b.classList.contains('out')) {
+      clearInterval(iv);
+      log(b ? 'out' : 'none');
+    }
+  }, 15);
+  addEventListener('pagehide', function () { log('unload'); });
+})();
+"""
+
+r = Report()
+b = Browser(1000, 800)
+
+
+def journal():
+    return b.ev("JSON.parse(sessionStorage.getItem('__boot')||'[]')") or []
+
+
+def events():
+    return [x['e'] for x in journal()]
+
+
+def profile_gets():
+    return [c for c in sb_calls(b)
+            if c['m'] == 'GET' and c['path'].startswith('/rest/v1/profiles')]
+
+
+def pushes():
+    return [c for c in sb_calls(b)
+            if c['m'] == 'POST' and 'on_conflict=id' in c['path']]
+
+
+def launch(cloud=None, slow=0, logged=True, down=False, settle=4.5):
+    """Lancement a froid : nouvel onglet de l'appli, rien en memoire."""
+    mock = {'down': True} if down else {}
+    if cloud is not None:
+        mock['cloud'] = cloud
+    if slow:
+        mock['slow'] = slow
+    b.ev("localStorage.setItem('__cold','1');"
+         "localStorage.setItem('__sbmock',%s);"
+         "%s;true" % (J(J(mock)),
+                      "localStorage.setItem('justdo-auth-session',%s)" % J(J(SESSION))
+                      if logged else "localStorage.removeItem('justdo-auth-session')"))
+    b.goto(URL)
+    b.wait(settle)
+
+
+def last_push_data():
+    p = pushes()
+    if not p:
+        return None
+    return json.loads(p[-1]['body']).get('app_data')
+
+
+try:
+    mock_supabase(b)
+    b.call('Page.addScriptToEvaluateOnNewDocument', {'source': WATCH})
+    start(b)
+
+    print('[Sans compte]')
+    launch(logged=False, settle=2.0)
+    ev = events()
+    r.check('un seul serpent, sans attendre de synchro', ev == ['load', 'out'], ev)
+    r.check('aucune requete au serveur', not profile_gets(), len(sb_calls(b)))
+    j = journal()
+    r.check('le serpent part vite (moins de 2 s)',
+            len(j) == 2 and j[1]['t'] - j[0]['t'] < 2000,
+            j and j[-1]['t'] - j[0]['t'])
+
+    print('[Donnees de l\'appareil : habitude, Pomodoro, planning, voeu]')
+    b.ev("data.sleep[(function(){var d=new Date(Date.now()-864e5);"
+         "return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+"
+         "String(d.getDate()).padStart(2,'0');})()]={value:7.5,cat:null,ts:Date.now()};"
+         "saveData();rangsLogPomo(25,'Maths');"
+         "store.set('justdo-voeu',{text:'Avoir mon bac',at:Date.now()});true")
+    # planning : emploi du temps saisi a la main (vide), puis une tache
+    click(b, '#nav-plan')
+    b.wait(0.7)
+    click(b, '#plan-view [data-act="manual"]')
+    b.wait(0.6)
+    click(b, '#plan-view [data-act="saveReview"]')
+    b.wait(0.7)
+    click(b, '#plan-view [data-act="addTask"]')
+    b.wait(0.5)
+    b.ev("(function(){var d=document.querySelector('dialog[open]');if(!d) return false;"
+         "var t=d.querySelector('input[name=\"title\"]');t.value='Devoir de maths';"
+         "t.dispatchEvent(new Event('input',{bubbles:true}));"
+         "d.querySelector('button[type=\"submit\"][value=\"ok\"]').click();"
+         "return true;})()")
+    b.wait(0.5)
+    snap = b.ev("Object.keys(localStorage).filter(function(k){return /^justdo-/.test(k);})")
+    r.check('donnees creees par l\'appli', all(k in (snap or []) for k in (
+        'justdo-data', 'justdo-pomo-stats', 'justdo-discipline-plan', 'justdo-voeu')),
+        snap)
+
+    print('[Compte : premier lancement, copie envoyee au Cloud]')
+    launch(cloud={}, settle=3.0)
+    own = last_push_data()
+    r.check('la copie de l\'appareil part vers le Cloud', isinstance(own, dict) and
+            all(k in own for k in ('justdo-visits', 'justdo-data',
+                                   'justdo-pomo-stats', 'justdo-discipline-plan')),
+            own and sorted(own))
+
+    print('[Compte : rien de nouveau sur le Cloud]')
+    launch(cloud=own, slow=700, settle=3.0)
+    ev = events()
+    # (la fusion de sa propre copie ne doit rien changer)
+    r.check('un seul serpent, pas de rechargement', ev == ['load', 'out'], ev)
+    g = profile_gets()
+    j = journal()
+    r.check('la synchro se fait une fois', len(g) == 1, len(g))
+    r.check('le serpent attend la reponse du Cloud (700 ms)',
+            len(j) == 2 and g and j[1]['t'] >= g[0]['t'] + 650,
+            g and j and (j[-1]['t'] - g[0]['t']))
+    r.check('appli affichee ensuite', vis(b, '#app'))
+
+    print('[Compte : du nouveau sur le Cloud (l\'autre appareil)]')
+    today = b.ev("(function(){var d=new Date();return d.getFullYear()+'-'+"
+                 "String(d.getMonth()+1).padStart(2,'0')+'-'+"
+                 "String(d.getDate()).padStart(2,'0');})()")
+    other = dict(own or {})
+    other['justdo-pomo-stats'] = {
+        'sessions': 2, 'totalMinutes': 50, 'byDay': {today: 2},
+        'minByDay': {today: 50}, 'history': {today: 2}, 'bySubj': {}}
+    launch(cloud=other, slow=300, settle=5.0)
+    ev = events()
+    r.check('un seul serpent : rechargement pendant qu\'il est la',
+            ev == ['load', 'unload', 'load', 'again', 'out'], ev)
+    r.check('le serpent ne disparait pas avant le rechargement',
+            'out' not in ev[:ev.index('unload')] if 'unload' in ev else False, ev)
+    r.check('pas de second rechargement', ev.count('unload') == 1, ev)
+    ag = [x for x in journal() if x['e'] == 'again']
+    spin = ag[0]['d'] if ag else ''
+    r.check('le serpent garde son angle (pas de saut)',
+            spin.startswith('-') and spin.endswith('s') and
+            0 < -float(spin[:-1]) < 3.6, spin)
+    stats = b.ev("JSON.parse(localStorage.getItem('justdo-pomo-stats')||'{}')")
+    r.check('les Pomodoros de l\'autre appareil sont la', (stats or {}).get(
+        'sessions') == 2 and (stats.get('byDay') or {}).get(today) == 2, stats)
+    r.check('appli affichee ensuite', vis(b, '#app'))
+    r.check('drapeau de rechargement efface',
+            b.ev("sessionStorage.getItem('justdo-sync-reload')") is None)
+
+    print('[Compte : Cloud tres lent (plus de 3 s), avec du nouveau]')
+    def pomo(n):
+        o = dict(own or {})
+        o['justdo-pomo-stats'] = {
+            'sessions': n, 'totalMinutes': 25 * n, 'byDay': {today: n},
+            'minByDay': {today: 25 * n}, 'history': {today: n}, 'bySubj': {}}
+        return o
+
+    def sessions():
+        return (b.ev("JSON.parse(localStorage.getItem('justdo-pomo-stats')||'{}')")
+                or {}).get('sessions')
+
+    launch(cloud=pomo(5), slow=3600, settle=7.0)
+    ev = events()
+    j = journal()
+    r.check('le serpent n\'attend pas plus de 3 s',
+            len(j) > 1 and j[1]['e'] == 'out' and j[1]['t'] - j[0]['t'] < 4200,
+            ev)
+    r.check('rechargement ensuite, sans faire revenir le serpent',
+            ev == ['load', 'out', 'unload', 'load', 'none'], ev)
+    r.check('donnees fusionnees', sessions() == 5, sessions())
+
+    print('[Compte : serveur injoignable]')
+    launch(cloud=pomo(9), down=True, settle=2.5)
+    ev = events()
+    r.check('un seul serpent, il ne reste pas bloque', ev == ['load', 'out'], ev)
+    j = journal()
+    r.check('le serpent part vite (moins de 2 s)',
+            len(j) == 2 and j[1]['t'] - j[0]['t'] < 2000,
+            j and j[-1]['t'] - j[0]['t'])
+    r.check('appli affichee', vis(b, '#app'))
+
+    print('[Synchro depuis la fenetre du compte, avec du nouveau]')
+    launch(cloud=pomo(5), settle=2.5)
+    b.ev("localStorage.setItem('__sbmock',%s);sessionStorage.setItem('__boot','[]');true"
+         % J(J({'cloud': pomo(7)})))
+    b.ev("window.justdoOpenAccount();true")
+    b.wait(0.4)
+    b.ev("document.getElementById('acc-sync').click();true")
+    b.wait(4.0)
+    ev = events()
+    r.check('rechargement sans serpent', ev == ['unload', 'load', 'none'], ev)
+    r.check('donnees fusionnees', sessions() == 7, sessions())
+finally:
+    n = r.end(b)
+    b.close()
+sys.exit(1 if n else 0)

@@ -840,14 +840,16 @@
     });
   }
 
-  /* Lit le cloud, fusionne, puis envoie. Renvoie true si le local a change */
-  function syncWithCloud(pseudoOverride) {
+  /* Lit le cloud, fusionne, puis envoie. Renvoie true si le local a change.
+     onMerged(changed) : appele des la fusion, avant l'envoi. */
+  function syncWithCloud(pseudoOverride, onMerged) {
     if (!session || !session.access_token) return Promise.resolve(false);
     var changed = false;
     return fetchProfile().then(function (prof) {
       if (prof && prof.app_data) {
         changed = mergeSnapshot(prof.app_data);
       }
+      if (onMerged) onMerged(changed);
       var pName = pseudoOverride !== undefined
         ? pseudoOverride
         : (prof && prof.pseudo) || session.pseudo ||
@@ -881,8 +883,26 @@
     });
   }
 
+  /* Recharge la page apres une synchro qui a change les donnees.
+     Ecran de demarrage (le serpent) encore affiche : la page suivante le
+     garde tel quel, sans rejouer son entree et au meme angle (index.html),
+     on ne voit qu'un seul chargement. Appli deja affichee : la page
+     suivante s'ouvre sans ecran de demarrage. */
   function reloadOnce() {
-    try { sessionStorage.setItem(K_RELOAD, '1'); } catch (e) {}
+    var v = 'app';
+    var b = document.getElementById('boot');
+    if (b && !b.classList.contains('out')) {
+      v = 'boot';
+      try {
+        var sp = b.querySelector('.o-spin');
+        var a = sp && sp.getAnimations ? sp.getAnimations()[0] : null;
+        // debut du tour en cours du serpent (un tour = 3,6 s)
+        if (a && typeof a.currentTime === 'number') {
+          v += ':' + Math.round(Date.now() - a.currentTime % 3600);
+        }
+      } catch (e) {}
+    }
+    try { sessionStorage.setItem(K_RELOAD, v); } catch (e) {}
     window.location.reload();
   }
 
@@ -890,7 +910,7 @@
     try {
       var v = sessionStorage.getItem(K_RELOAD);
       sessionStorage.removeItem(K_RELOAD);
-      return v === '1';
+      return !!v;
     } catch (e) { return false; }
   }
 
@@ -1567,6 +1587,14 @@
   function init() {
     paintChip();
     var already = justReloaded();
+    /* Lancement avec un compte : l'ecran de demarrage attend la synchro
+       (3 s au plus, loader.js). Si le Cloud apporte des changements, la
+       page se recharge pendant qu'il est encore la : un seul serpent.
+       Avant, l'appli s'affichait, puis le rechargement le faisait revenir. */
+    var release = function () {};
+    if (session && session.access_token && !already) {
+      window.JustDoBootHold = new Promise(function (res) { release = res; });
+    }
     var link = readLinkHash();
     var linkStep = link && link.access_token
       ? sessionFromLink(link)
@@ -1588,20 +1616,36 @@
       }
       if (!session || !session.access_token) {
         setPwReset(false);
+        release();
         return;
       }
       paintChip();
       // Lien « mot de passe oublie » : d'abord le nouveau mot de passe, la
       // synchro suit (elle peut recharger la page).
       if (pwReset) {
+        release();
         openDialog();
         return;
       }
-      syncWithCloud().then(function (changed) {
-        if (changed && !already) reloadOnce();
-        else if (fromLink) notice('ok', 'okConfirmed');
-      }).catch(function () {});
-    });
+      var merged = false;
+      syncWithCloud(undefined, function (changed) {
+        merged = changed;
+        // Rien de nouveau : l'appli s'affiche sans attendre l'envoi
+        if (!changed) release();
+      }).then(function (changed) {
+        if (changed && !already) {
+          reloadOnce();
+          return;
+        }
+        release();
+        if (fromLink) notice('ok', 'okConfirmed');
+      }).catch(function () {
+        // Envoi rate apres une fusion qui a change les donnees : on
+        // recharge quand meme, pour afficher les donnees fusionnees.
+        if (merged && !already) reloadOnce();
+        else release();
+      });
+    }).catch(function () { release(); });
     // Toute donnee synchronisee enregistree par l'appli (saisie, reglage,
     // tache, Pomodoro termine...) part vers le Cloud peu apres. Avant,
     // seuls quelques boutons declenchaient l'envoi : les reglages et les

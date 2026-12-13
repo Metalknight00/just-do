@@ -52,6 +52,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_rappels.py` | rappels au début des créneaux, notifications, bouton « Lancer un Pomodoro » |
 | `t_methodes.py` | méthodes de révision et ressources de chaque matière |
 | `t_nouveautes.py` | nouveautés de la 1.6.0 : premier lancement guidé, vœu (« Plus tard » retenu), 4 onglets, série unique et jokers, Progrès, bilan de la semaine, « Si… alors… », Focus, export vers l'agenda, page pub, confidentialité, aucune mesure d'audience |
+| `t_lancement.py` | lancement avec un compte : un seul écran de chargement (le serpent), même quand la synchro recharge la page, Cloud lent, serveur injoignable, sans compte |
 | `t_amis.py` | classement entre amis : code ami, lien d'invitation (même sans compte), ajouter / retirer un ami, changer de code, téléphone, anglais, avec un faux serveur |
 | `t_classement_rappels.py` | classement (publier, badge Owner, retirer sa ligne, pseudo déjà pris) et rappels push (clé du serveur, abonnement, heure, désactivation), avec un faux serveur |
 | `t_photo.py` | emploi du temps lu depuis une photo (Internet : `--reseau`) |
@@ -60,7 +61,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 ## Données et comptes
 
 Les tests ne touchent jamais au vrai Cloud : les appels à Supabase sont
-bloqués, et `t_compte.py`, `t_classement_rappels.py` et `t_amis.py` les
+bloqués, et `t_compte.py`, `t_classement_rappels.py`, `t_amis.py` et `t_lancement.py` les
 remplacent par un faux serveur dans la page. Les tests qui ne portent pas
 sur le premier lancement le marquent comme déjà fait (`DEPART_FAIT` dans
 `outils.py`).

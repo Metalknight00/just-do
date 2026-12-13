@@ -87,6 +87,7 @@ MOCK_JS = r"""
     rec({ t: Date.now(), m: m, path: path, body: init.body || null,
       auth: h.Authorization || h.authorization || null });
     var s = sc();
+    if (s.down) return Promise.reject(new TypeError('Failed to fetch'));
     if (path.indexOf('/auth/v1/token?grant_type=password') === 0)
       return J(200, { access_token: 'AT1', refresh_token: 'RT1', user: user });
     if (path.indexOf('/auth/v1/token?grant_type=refresh_token') === 0)
@@ -108,9 +109,14 @@ MOCK_JS = r"""
       }
       return J(200, user);
     }
-    if (path.indexOf('/rest/v1/profiles?id=eq.') === 0)
-      return J(200, [{ id: user.id, pseudo: 'Testeur', app_data: {},
-        is_premium: false }]);
+    // __sbmock.cloud = donnees du Cloud, __sbmock.slow = attente en ms
+    if (path.indexOf('/rest/v1/profiles?id=eq.') === 0) {
+      var prof = [{ id: user.id, pseudo: 'Testeur', app_data: s.cloud || {},
+        is_premium: false }];
+      if (s.slow) return new Promise(function (ok) {
+        setTimeout(function () { ok(J(200, prof)); }, s.slow); });
+      return J(200, prof);
+    }
     if (path.indexOf('/rest/v1/profiles?on_conflict=id') === 0)
       return J(201, [{ id: user.id, pseudo: 'Testeur', is_premium: false }]);
     if (path === '/rest/v1/rpc/delete_my_account') {

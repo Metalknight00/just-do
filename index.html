@@ -37,6 +37,7 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
 @keyframes bsTxt{from{opacity:0;transform:translateY(6px)}}
 @keyframes bsAuto{to{opacity:0;visibility:hidden}}
 @keyframes oSpin{to{transform:rotate(360deg)}}
+#boot.again img,#boot.again b{animation:none}
 @media (prefers-reduced-motion:reduce){#boot img,#boot b,#boot .o-spin{animation:none!important}}
 </style>
 </head>
@@ -45,6 +46,15 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
 <div class="o-spin"><img src="ouroboros.webp" alt="" width="220" height="220" decoding="async"></div>
 <b>Break the cycle</b>
 </div>
+<script>
+/* Page rechargee par la synchro du compte (compte.js) : l'ecran de demarrage
+   continue tel quel (sans rejouer son entree, le serpent au meme angle), ou
+   ne revient pas si l'appli etait deja affichee. */
+(function(){try{var r=sessionStorage.getItem('justdo-sync-reload')||'',b=document.getElementById('boot');
+if(!r||!b)return;if(r.indexOf('boot')!==0){b.parentNode.removeChild(b);return;}
+b.className+=' again';var d=(Date.now()-(+r.split(':')[1]||0))%3600;
+if(r.indexOf(':')>0&&d>0)b.firstElementChild.style.animationDelay=-d/1000+'s';}catch(e){}})();
+</script>
 <link rel="stylesheet" href="style.css?v=1.7.0">
 <link rel="stylesheet" href="methodes.css?v=1.7.0">
 <link rel="stylesheet" href="rangs.css?v=1.7.0">

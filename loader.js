@@ -19,11 +19,25 @@
   var el = null;
 
   /* ---------- 1. Ecran de demarrage ---------- */
+  var held = false, gone = false;
   function bootDone() {
     var b = document.getElementById('boot');
-    if (!b) return;
-    /* au moins ~0,6 s depuis l'ouverture, pour ne pas faire un flash */
-    var wait = Math.max(0, 600 - performance.now());
+    if (!b || gone) return;
+    /* compte.js synchronise le compte au lancement : on attend la fusion
+       (3 s au plus) pour ne pas montrer l'appli juste avant un rechargement */
+    var hold = window.JustDoBootHold;
+    if (!held && hold && typeof hold.then === 'function') {
+      held = true;
+      var t = setTimeout(bootDone, 3000);
+      var go = function () { clearTimeout(t); bootDone(); };
+      hold.then(go, go);
+      return;
+    }
+    gone = true;
+    /* au moins ~0,6 s depuis l'ouverture, pour ne pas faire un flash ;
+       page rechargee par la synchro (.again) : le serpent tourne deja */
+    var wait = b.classList.contains('again') ? 0 :
+      Math.max(0, 600 - performance.now());
     setTimeout(function () {
       b.classList.add('out');
       setTimeout(function () {
