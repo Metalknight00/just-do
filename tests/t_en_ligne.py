@@ -6,7 +6,7 @@ import json
 import sys
 from cdp import Browser, Report
 from outils import (LIVE_URL, OLD_URL, J, VERSION, CACHE_NAME, annonces,
-                    block_supabase)
+                    block_supabase, DEPART_FAIT)
 
 r = Report()
 COL = "#pl-deck-stage .pl-day-col[data-pos=\"0\"]"
@@ -45,7 +45,8 @@ try:
     b.goto(LIVE_URL)
     b.ev("localStorage.setItem('justdo-lang','fr');"
          "localStorage.setItem('justdo-seen-version','1.3.0');"
-         "localStorage.setItem('justdo-discipline-plan', %s);true" % J(raw))
+         "localStorage.setItem('justdo-discipline-plan', %s);%strue"
+         % (J(raw), DEPART_FAIT))
     b.reload()
     b.wait(1.5)
     r.check('PC : version v%s en ligne' % VERSION, 'v' + VERSION in (b.ev(
@@ -102,8 +103,19 @@ try:
     r.check('PC : cache hors ligne ' + CACHE_NAME, CACHE_NAME in keys, keys)
     b.goto(LIVE + 'confidentialite.html?lang=fr')
     b.wait(0.5)
-    r.check('PC : confidentialite a jour (suppression du compte)',
-            'Supprimer mon compte' in b.ev("document.body.innerText"))
+    ct = b.ev("document.body.innerText")
+    r.check('PC : confidentialite a jour (suppression du compte, classement, '
+            'rappels)', 'Supprimer mon compte' in ct and
+            'Classement (facultatif)' in ct and 'Rappels (facultatifs)' in ct)
+    b.goto(LIVE + 'pub.html')
+    b.wait(1.0)
+    pub = b.ev("document.documentElement.outerHTML")
+    r.check('PC : page pub avec ton adresse',
+            'metalknight00.github.io/just-do' in pub and
+            'road-to-x.github.io' not in pub and '@roadto_x' in pub)
+    res = b.ev("performance.getEntriesByType('resource').map(e=>e.name)") or []
+    r.check('PC : aucune mesure d\'audience', not [u for u in res
+            if 'goatcounter' in u or 'mesure.js' in u], res[:5])
     errs_pc = list(b.errors)
 finally:
     b.close()
@@ -118,7 +130,16 @@ try:
     m.ev("localStorage.setItem('justdo-lang','fr');"
          "localStorage.setItem('justdo-seen-version','9.9.9');true")
     m.reload()
+    r.check('Tel : premier lancement guide (le voeu)', m.until(
+        "!!document.querySelector('#voeu-ov textarea')", 12))
+    m.ev("localStorage.setItem('justdo-depart',JSON.stringify({done:true,"
+         "goal:null}));" + DEPART_FAIT + "true")
+    m.reload()
     m.wait(1.5)
+    tabs = m.ev("[...document.querySelectorAll('#tabbar button[data-go]')]"
+                ".map(x=>x.dataset.go)")
+    r.check('Tel : 4 onglets en bas', tabs == ['home', 'habit', 'pomo', 'prog'],
+            tabs)
     m.ev("document.getElementById('nav-plan').click();true")
     m.wait(0.8)
     r.check('Tel : ecran de depart du planning', m.ev(

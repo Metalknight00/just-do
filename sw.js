@@ -1,9 +1,9 @@
 /* ====================================================================
-   Just do - Service Worker (v1.5.0)
+   Just do - Service Worker (v1.6.0)
    Réseau d'abord : on demande toujours le fichier au serveur,
    la copie du cache ne sert que hors ligne.
    ==================================================================== */
-const CACHE_NAME = 'justdo-cache-v1.5.0-r4';
+const CACHE_NAME = 'justdo-cache-v1.6.0-r1';
 const ASSETS = [
   './',
   './index.html',
@@ -15,16 +15,27 @@ const ASSETS = [
   './planning.css',
   './accueil.css',
   './maj.css',
+  './voeu.css',
+  './orga.css',
+  './bilan.css',
+  './classement.css',
   './anim.css',
   './loader.js',
+  './serie.js',
   './app.js',
   './pomodoro.js',
   './methodes.js',
+  './classement.js',
+  './progres.js',
   './rangs.js',
   './compte.js',
   './planning.js',
+  './bilan.js',
   './accueil.js',
   './maj.js',
+  './notif.js',
+  './depart.js',
+  './voeu.js',
   './mobile.js',
   './fx.js',
   './edt.js',
@@ -55,6 +66,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  /* les videos (pub) ne passent pas par le cache : trop lourdes */
+  if (/\.mp4$/i.test(url.pathname)) return;
   e.respondWith(
     fetch(req, { cache: 'no-cache' })
       .then(res => {
@@ -69,24 +82,40 @@ self.addEventListener('fetch', e => {
 });
 
 
-// Clic sur une notification de fin de session : retour sur l'appli
+/* ===== Rappels push (serie en danger, bilan du dimanche) : voir notif.js
+   et la fonction serveur supabase/functions/push-rappels ===== */
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Just do', {
+    body: d.body || '',
+    icon: 'logo-square.png',
+    badge: 'logo-square.png',
+    tag: d.tag || 'justdo',
+    data: { url: d.url || './' }
+  }));
+});
+
+/* Clic sur une notification : retour sur l'appli. Rappel du planning :
+   la page ouvre le planning, ou lance un Pomodoro (bouton d'action).
+   Rappel push : la page s'ouvre a l'adresse donnee (./#home, ./#prog). */
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  /* rappel du planning : la page ouvre le planning, ou lance un Pomodoro
-     (bouton d'action de la notification) */
-  const d = e.notification.data;
-  const msg = d && d.justdo ? { type: 'justdo-notif', kind: d.justdo,
+  const d = e.notification.data || {};
+  const msg = d.justdo ? { type: 'justdo-notif', kind: d.justdo,
     action: e.action || '' } : null;
+  const url = d.url ? new URL(d.url, self.registration.scope).href : null;
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       .then(list => {
         for (const c of list) {
-          if ('focus' in c) {
+          if (c.url.startsWith(self.registration.scope) && 'focus' in c) {
+            if (url && 'navigate' in c && c.url !== url) c.navigate(url).catch(() => {});
             if (msg) c.postMessage(msg);
             return c.focus();
           }
         }
-        return self.clients.openWindow ? self.clients.openWindow('./') : null;
+        return self.clients.openWindow ? self.clients.openWindow(url || './') : null;
       })
   );
 });

@@ -75,7 +75,7 @@ try:
     r.check('retour -> Accueil', vis(b, '#home-view'))
 
     print('[Barre cachee au defilement]')
-    click(b, '#tabbar [data-go="meth"]')
+    b.ev("setView('meth');true")  # page longue (plus d'onglet en bas)
     b.wait(0.8)
     b.ev("window.scrollTo(0, 100000);true")
     b.wait(0.5)

@@ -54,12 +54,16 @@ def block_supabase(b):
     b.call('Network.setBlockedURLs', {'urls': ['*supabase.co*']})
 
 
+# Cle publique VAPID de test (87 caracteres, comme une vraie)
+VAPID_TEST = 'B' + 'Tst0' * 21 + 'xy'
+
 # Faux Supabase, installe dans la page avant ses scripts : il repond aux
 # appels de compte.js et note chaque appel dans sessionStorage.__sb.
 # Le scenario se regle dans localStorage.__sbmock (recover, put, del).
 MOCK_JS = r"""
 (function () {
   var SB = '%s';
+  var VAPID_TEST = '%s';
   var realFetch = window.fetch.bind(window);
   var user = { id: 'u-test', email: 'test@example.invalid',
     user_metadata: { pseudo: 'Testeur' } };
@@ -113,10 +117,51 @@ MOCK_JS = r"""
       if (s.del === 500) return J(500, { message: 'erreur de test' });
       return Promise.resolve(new Response(null, { status: 204 }));
     }
+    // Classement (classement.js) : liste dans localStorage.__board,
+    // __sbmock.owner = compte Owner, __sbmock.post = 400 / 409
+    if (path.indexOf('/rest/v1/lb_owners') === 0)
+      return J(200, s.owner ? [{ user_id: user.id }] : []);
+    if (path === '/rest/v1/rpc/lb_flagged') return J(200, s.flagged || []);
+    if (path === '/rest/v1/rpc/lb_post') {
+      if (s.post === 400) return J(400, { code: '23514', message: 'no_pseudo' });
+      if (s.post === 409) return J(409, { code: '23505', message: 'pseudo_reserved' });
+      var pb = JSON.parse(init.body || '{}');
+      var bd = JSON.parse(localStorage.getItem('__board') || '[]')
+        .filter(function (x) { return x.user_id !== user.id; });
+      bd.push({ user_id: user.id, pseudo: 'Testeur', rank_id: pb.p_rank,
+        points: pb.p_points, streak: pb.p_streak,
+        updated_at: new Date().toISOString() });
+      localStorage.setItem('__board', JSON.stringify(bd));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    if (path.indexOf('/rest/v1/leaderboard') === 0) {
+      var rows = JSON.parse(localStorage.getItem('__board') || '[]');
+      var mid = path.match(/user_id=eq\.([^&]+)/);
+      if (m === 'DELETE') {
+        var did = mid ? decodeURIComponent(mid[1]) : '';
+        localStorage.setItem('__board', JSON.stringify(rows.filter(
+          function (x) { return x.user_id !== did; })));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (mid) rows = rows.filter(function (x) {
+        return x.user_id === decodeURIComponent(mid[1]); });
+      var gt = path.match(/points=gt\.(\d+)/);
+      if (gt) rows = rows.filter(function (x) { return x.points > +gt[1]; });
+      rows.sort(function (p, q) { return q.points - p.points; });
+      return Promise.resolve(new Response(m === 'HEAD' ? null : JSON.stringify(rows), {
+        status: 200, headers: { 'Content-Type': 'application/json',
+          'Content-Range': '0-' + Math.max(0, rows.length - 1) + '/' + rows.length } }));
+    }
+    // Rappels (notif.js) : cle publique du serveur, abonnement
+    if (path === '/rest/v1/rpc/push_vapid_public')
+      return J(200, s.vapid || VAPID_TEST);
+    if (path === '/rest/v1/rpc/push_save' || path === '/rest/v1/rpc/push_ping' ||
+        path === '/rest/v1/rpc/push_delete')
+      return Promise.resolve(new Response(null, { status: 204 }));
     return J(404, { msg: 'pas simule : ' + path });
   };
 })();
-""" % SB_URL
+""" % (SB_URL, VAPID_TEST)
 
 
 def mock_supabase(b):
@@ -162,11 +207,17 @@ def plan(b):
                 "||'null')")
 
 
-def start(b, lang='fr', seen='9.9.9', extra='', url=None):
-    """Ouvre le site avec une langue choisie, sans pop-up de mise a jour."""
+# Premier lancement guide (depart.js) deja fait : un habitue de l'appli
+DEPART_FAIT = ("localStorage.setItem('justdo-depart',JSON.stringify({done:true,goal:null,old:true}));"
+               "localStorage.setItem('justdo-voeu-later',String(Date.now()));")
+
+
+def start(b, lang='fr', seen='9.9.9', extra='', url=None, depart=True):
+    """Ouvre le site avec une langue choisie, sans pop-up de mise a jour
+    (ni premier lancement guide, sauf depart=False)."""
     b.goto(url or URL)
     b.ev("localStorage.setItem('justdo-lang',%s);"
-         "localStorage.setItem('justdo-seen-version',%s);%s;true"
-         % (J(lang), J(seen), extra or '0'))
+         "localStorage.setItem('justdo-seen-version',%s);%s%s;true"
+         % (J(lang), J(seen), DEPART_FAIT if depart else '', extra or '0'))
     b.reload()
     b.wait(1.0)

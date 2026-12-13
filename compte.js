@@ -24,6 +24,7 @@
     'justdo-cfg',
     'justdo-start',
     'justdo-visits',
+    'justdo-voeu',
     'justdo-pomo-settings',
     'justdo-pomo-tasks',
     'justdo-pomo-deleted',
@@ -505,28 +506,32 @@
         }));
     }
 
-    // Pomodoros termines (points des rangs) : on garde le maximum de
-    // chaque jour, pour ne jamais compter deux fois la meme session.
+    // Pomodoros termines (points des rangs, serie, bilan) : on garde le
+    // maximum de chaque jour, pour ne jamais compter deux fois la meme
+    // session. byDay et history = sessions par jour, minByDay = minutes
+    // par jour, bySubj = minutes par jour et par matiere.
     var lPomo = isObj(localSnap['justdo-pomo-stats'])
       ? localSnap['justdo-pomo-stats'] : {};
     var cPomo = isObj(cloudSnap['justdo-pomo-stats'])
       ? cloudSnap['justdo-pomo-stats'] : {};
     if (lPomo.sessions || cPomo.sessions ||
         lPomo.totalMinutes || cPomo.totalMinutes) {
-      var lDays = isObj(lPomo.byDay) ? lPomo.byDay : {};
-      var cDays = isObj(cPomo.byDay) ? cPomo.byDay : {};
-      var byDay = {};
+      var maxDays = function (a, b) {
+        var x = isObj(a) ? a : {}, y = isObj(b) ? b : {};
+        var out = {};
+        union(y, x).forEach(function (d) {
+          out[d] = Math.max(Number(y[d]) || 0, Number(x[d]) || 0);
+        });
+        return out;
+      };
+      var byDay = maxDays(lPomo.byDay, cPomo.byDay);
       var daySum = 0;
-      union(cDays, lDays).forEach(function (d) {
-        byDay[d] = Math.max(Number(cDays[d]) || 0, Number(lDays[d]) || 0);
-        daySum += byDay[d];
-      });
-      // Minutes de concentration par jour (statistiques) : meme regle
-      var lMin = isObj(lPomo.minByDay) ? lPomo.minByDay : {};
-      var cMin = isObj(cPomo.minByDay) ? cPomo.minByDay : {};
-      var minByDay = {};
-      union(cMin, lMin).forEach(function (d) {
-        minByDay[d] = Math.max(Number(cMin[d]) || 0, Number(lMin[d]) || 0);
+      Object.keys(byDay).forEach(function (d) { daySum += byDay[d]; });
+      var lS = isObj(lPomo.bySubj) ? lPomo.bySubj : {};
+      var cS = isObj(cPomo.bySubj) ? cPomo.bySubj : {};
+      var bySubj = {};
+      union(cS, lS).forEach(function (d) {
+        bySubj[d] = maxDays(lS[d], cS[d]);
       });
       writeJSON('justdo-pomo-stats', {
         totalMinutes: Math.max(Number(lPomo.totalMinutes) || 0,
@@ -534,7 +539,9 @@
         sessions: Math.max(Number(lPomo.sessions) || 0,
           Number(cPomo.sessions) || 0, daySum),
         byDay: byDay,
-        minByDay: minByDay
+        minByDay: maxDays(lPomo.minByDay, cPomo.minByDay),
+        history: maxDays(lPomo.history, cPomo.history),
+        bySubj: bySubj
       });
     }
 
@@ -614,6 +621,17 @@
         plan.doneTs = maxMap(lTs, cTs);
         writeJSON('justdo-discipline-plan', plan);
       }
+    }
+
+    /* Le voeu (voeu.js) : { text, at } ; le plus recent gagne */
+    var lW = localSnap['justdo-voeu'];
+    var cW = cloudSnap['justdo-voeu'];
+    var okW = function (w) {
+      return !!w && typeof w === 'object' && typeof w.text === 'string' &&
+        w.text.trim() !== '';
+    };
+    if (okW(cW) && (!okW(lW) || (cW.at || 0) > (lW.at || 0))) {
+      writeJSON('justdo-voeu', cW);
     }
 
     return stableStr(collectSnapshot()) !== before;
@@ -1606,8 +1624,25 @@
     return !!(session && session.is_premium);
   };
   window.justdoOpenAccount = openDialog;
-  // Utilise par le planning (planning.js) apres chaque modification
-  window.JustDoAuth = { pushCloud: function () { schedulePush(); } };
+  /* pushCloud : utilise par le planning (planning.js) apres chaque
+     modification. Le reste, pour le classement (classement.js) et les
+     rappels (notif.js) : qui est connecte, et des requetes signees avec
+     sa session. */
+  window.JustDoAuth = {
+    pushCloud: function () { schedulePush(); },
+    url: SB_URL,
+    key: SB_KEY,
+    user: function () {
+      if (!session || !session.access_token || !session.user) return null;
+      return { id: session.user.id, pseudo: session.pseudo || '' };
+    },
+    fetch: function (url, opts) {
+      return authFetch(url, opts || {}).catch(function (e) {
+        if (e && e.code === 'expired') dropSession();
+        throw e;
+      });
+    }
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

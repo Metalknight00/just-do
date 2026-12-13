@@ -70,7 +70,8 @@
       stDay: 'Jour',
       stTime: 'Temps',
       stEmpty: 'Termine un Pomodoro pour voir tes statistiques ici.',
-      done: 'Fermer', chk: 'Cocher', close: 'Fermer'
+      done: 'Fermer', chk: 'Cocher', close: 'Fermer',
+      fromPlan: 'Planifier'
     },
     en: {
       focus: 'Focus', short: 'Short break', long: 'Long break',
@@ -124,7 +125,8 @@
       stDay: 'Day',
       stTime: 'Time',
       stEmpty: 'Finish a Pomodoro to see your stats here.',
-      done: 'Close', chk: 'Check', close: 'Close'
+      done: 'Close', chk: 'Check', close: 'Close',
+      fromPlan: 'Planner'
     }
   };
 
@@ -229,10 +231,21 @@
       run: !!r.run,
       endAt: Number.isFinite(r.endAt) ? r.endAt : null,
       doneCount: num(r.doneCount, 0, 0, 9999),
-      activeId: typeof r.activeId === 'string' ? r.activeId : null
+      activeId: typeof r.activeId === 'string' ? r.activeId : null,
+      link: fixLink(r.link)
     };
   }
   function saveSt() { store.set(KST, st); }
+
+  /* Lien avec un creneau du Planifier : sert a ranger les minutes
+     de focus par matiere (titre du creneau) */
+  function fixLink(l) {
+    if (!l || typeof l !== 'object' || typeof l.title !== 'string') return null;
+    return {
+      title: l.title.slice(0, 80),
+      color: /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : null
+    };
+  }
 
   function fmt(sec) {
     var s = Math.max(0, Math.ceil(sec));
@@ -588,10 +601,26 @@
     });
   }
 
+  /* Statistiques (justdo-pomo-stats) : ecrites par rangs.js
+     (rangsLogPomo), seul endroit qui les modifie. byDay et history =
+     sessions par jour, minByDay = minutes par jour, bySubj = minutes par
+     jour et par matiere (bilan de la semaine). */
+  function dayKey(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' +
+      pad(d.getDate());
+  }
   function logPomo(sec) {
-    if (typeof window.rangsLogPomo === 'function') {
-      window.rangsLogPomo(Math.max(1, Math.round(sec / 60)));
+    var min = Math.max(1, Math.round(sec / 60));
+    var k = dayKey(new Date());
+    var subj = st.link ? st.link.title : '';
+    if (!subj) {
+      var tk = activeTask();
+      subj = tk ? tk.txt.slice(0, 80) : '';
     }
+    if (typeof window.rangsLogPomo === 'function') window.rangsLogPomo(min, subj);
+    setTimeout(function () {
+      document.dispatchEvent(new CustomEvent('justdo:action', { detail: { kind: 'pomo', date: k } }));
+    }, 0);
   }
 
   function complete(silent, keepRunning) {
@@ -967,6 +996,12 @@
           '<div class="pomo-cur">' +
             '<span class="pomo-n">#' + (st.doneCount + 1) + '</span>' +
             '<span>' + escHTML(curLabel) + '</span>' +
+            (st.link && curTk && curTk.txt.toLowerCase() ===
+              st.link.title.toLowerCase()
+              ? '<span class="pomo-link" style="--c:' +
+                (st.link.color || '#d4af5a') + '">' + tr('fromPlan') +
+                '</span>'
+              : '') +
           '</div>' +
         '</div>' +
 
@@ -1196,6 +1231,8 @@
           editId = id;
         } else {
           st.activeId = id;
+          if (st.link && st.link.title.toLowerCase() !==
+              tk.txt.toLowerCase()) st.link = null;
           saveSt();
         }
         render();
@@ -1300,4 +1337,39 @@
   } else {
     setTimeout(resumeIfRunning, 0);
   }
+
+  /* Lance une session de focus depuis le Planifier :
+     la tache du meme nom est choisie (ou creee), puis le minuteur part */
+  window.pomoFocus = function (o) {
+    if (!o || !o.title) return;
+    var title = String(o.title).slice(0, 140);
+    var low = title.toLowerCase();
+    var tk = tasks.find(function (x) {
+      return !x.checked && x.txt.toLowerCase() === low;
+    });
+    if (!tk) {
+      tk = {
+        id: Math.random().toString(36).slice(2, 9), txt: title,
+        note: '', est: Math.max(1, Math.min(12, o.est || 1)),
+        done: 0, checked: false
+      };
+      tasks.unshift(tk);
+      sortTasks();
+      saveT();
+    }
+    st.activeId = tk.id;
+    st.link = fixLink({ title: title, color: o.color });
+    var keep = st.run && st.mode === 'focus';
+    if (!keep) {
+      stopLoop();
+      st.mode = 'focus';
+      st.rem = durSec('focus');
+      st.run = true;
+      st.endAt = Date.now() + st.rem * 1000;
+    }
+    saveSt();
+    if (window.setView) window.setView('pomo');
+    else render();
+    if (!keep) startLoop();
+  };
 })();

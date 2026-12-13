@@ -42,10 +42,11 @@ try:
     block_supabase(b)
     start(b)
     ok = b.ev("""(async function(){
-      var src = await (await fetch('compte.js', {cache:'no-store'})).text();
-      var hook = 'window.JustDoAuth = { pushCloud: function () { schedulePush(); } };';
+      var src = (await (await fetch('compte.js', {cache:'no-store'})).text())
+        .replace(/\\r\\n/g, '\\n');
+      var hook = 'window.JustDoAuth = {\\n    pushCloud: function () { schedulePush(); },';
       if (src.indexOf(hook) < 0) return 'hook not found';
-      src = src.replace(hook, 'window.__merge = mergeSnapshot; return;');
+      src = src.replace(hook, 'window.__merge = mergeSnapshot; return;\\n  ' + hook);
       (new Function(src))();
       return typeof window.__merge;
     })()""")

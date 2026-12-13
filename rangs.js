@@ -119,14 +119,15 @@
         "multipliés par ton bonus de série de ce jour-là (+5 % par " +
         "jour d'affilée, jusqu'à x2). Quand la série s'arrête, les " +
         "points déjà gagnés restent acquis.",
+      quote: "« Chaque action est un vote pour la personne que tu veux devenir. » " +
+        "Chaque point que tu gagnes en est un. — James Clear",
       noDrop: "Un rang débloqué est acquis à vie : " +
         "tu ne redescends jamais.",
-      warnTitle: "Vérification d'intégrité",
-      warnBody: "Cette saisie paraît inhabituellement élevée " +
-        "par rapport à ta moyenne récente. Les rangs n'ont de " +
-        "valeur que s'ils reflètent tes vrais efforts. " +
-        "Confirmer tout de même ?",
-      warnOk: "Je confirme l'exactitude"
+      warnTitle: "Hmm…",
+      warnBody: "Tellement fort que ça devient douteux. " +
+        "Tu ne tricherais pas par hasard ?",
+      warnOk: "Non, c'est vrai",
+      warnFix: "Corriger"
     },
     en: {
       title: "Ranks & Progression",
@@ -152,13 +153,15 @@
       how5: "Consistency streak: each day's points are multiplied " +
         "by that day's streak bonus (+5% per day in a row, up to x2). " +
         "When a streak ends, the points you already earned stay yours.",
+      quote: "\"Every action is a vote for the person you want to become.\" " +
+        "Every point you earn is one. — James Clear",
       noDrop: "Once unlocked, a rank is yours forever: " +
         "you never drop down.",
-      warnTitle: "Integrity Check",
-      warnBody: "This entry looks unusually high compared to " +
-        "your recent average. Ranks only matter if they " +
-        "reflect real effort. Confirm?",
-      warnOk: "I confirm it is accurate"
+      warnTitle: "Hmm…",
+      warnBody: "So strong it is getting suspicious. " +
+        "You would not be cheating by any chance?",
+      warnOk: "No, it's real",
+      warnFix: "Fix it"
     }
   };
 
@@ -293,18 +296,22 @@
     });
     total = Math.round(total);
 
-    // Serie en cours : aujourd'hui, ou jusqu'a hier si rien n'est encore
-    // note aujourd'hui
+    /* La serie affichee est celle de serie.js (une action par jour,
+       jokers) : la meme partout. Ancien calcul garde en secours. */
     var streak = 0;
-    var cur = new Date();
-    for (var i = 0; i < 365; i++) {
-      var ds = fmtDate(cur);
-      if (dayPts[ds]) {
-        streak++;
-      } else if (i > 0) {
-        break;
+    if (window.JustDoSerie) {
+      try { streak = window.JustDoSerie.get().count | 0; } catch (e) { streak = 0; }
+    } else {
+      var cur = new Date();
+      for (var i = 0; i < 365; i++) {
+        var ds = fmtDate(cur);
+        if (dayPts[ds]) {
+          streak++;
+        } else if (i > 0) {
+          break;
+        }
+        cur.setDate(cur.getDate() - 1);
       }
-      cur.setDate(cur.getDate() - 1);
     }
 
     var mult = Math.min(2, +(1 + streak * 0.05).toFixed(2));
@@ -332,6 +339,34 @@
       rankId: finalId,
       rank: RANKS[finalId]
     };
+  }
+
+  /* Points de base (sans le multiplicateur de serie) gagnes sur une
+     liste de jours "AAAA-MM-JJ" : memes regles que computeStats */
+  function basePointsOn(days) {
+    var prod = readHabitMap(["justdo-prod", "justdo-productivity"]);
+    var sleep = readHabitMap(["justdo-sleep"]);
+    var gym = readHabitMap(["justdo-gym", "justdo-workout"]);
+    var pomo = safeParse(K_POMO, {});
+    /* sur ce site, byDay compte aussi les sessions par jour */
+    var hist = Object.assign({}, (pomo && pomo.byDay) || {},
+      (pomo && pomo.history) || {});
+    var pts = 0;
+    days.forEach(function (d) {
+      var h = numVal(prod[d]);
+      if (h > 0) pts += h * 40;
+      var sh = numVal(sleep[d]);
+      if (sh >= 7 && sh <= 9) pts += 35;
+      else if ((sh >= 6 && sh < 7) || (sh > 9 && sh <= 10)) pts += 15;
+      var v = gym[d];
+      if ((typeof v === "string" && v !== "" && v !== "none") ||
+          (typeof v === "number" && v > 0) ||
+          (v && typeof v === "object" && (v.cat || v.type || v.value))) {
+        pts += 45;
+      }
+      pts += (parseInt(hist[d], 10) || 0) * 18;
+    });
+    return Math.round(pts);
   }
 
   function art(id, c) {
@@ -728,6 +763,7 @@
       '<li>' + t.how4 + '</li>' +
       '<li>' + t.how5 + '</li>' +
       '</ul>' +
+      '<blockquote class="rk-quote">' + t.quote + '</blockquote>' +
       '<p class="rk-note">' + t.noDrop + '</p>' +
       '</div>' +
       '</div>';
@@ -834,6 +870,11 @@
       .forEach(function (b) {
         b.classList.remove("active");
       });
+    /* les rangs vivent dans l'onglet Progres */
+    var tp = document.querySelector('#tabbar [data-go="prog"]');
+    if (tp) tp.classList.add("active");
+    var fsw = document.getElementById("focus-sw");
+    if (fsw) fsw.classList.add("hidden");
 
     var app = window.justdoApp;
     if (app && app.enterAside) {
@@ -853,37 +894,80 @@
     window.scrollTo(0, 0);
   }
 
-  function maybeWarnHonesty() {
-    var inp = document.getElementById("e-val");
-    if (!inp) return;
-    var raw = inp.value || inp.textContent || "0";
-    var val = parseFloat(raw) || 0;
-    if (val < 6) return;
-
-    var activeNav = document.querySelector(".nav-item.active");
-    var isProd = activeNav &&
-      activeNav.getAttribute("data-view") === "prod";
-    if (!isProd) return;
-
-    var lastTs = parseInt(localStorage.getItem(K_WARN) || "0", 10) || 0;
-    if (Date.now() - lastTs < 86400000 * 3) return;
-
-    var prod = readHabitMap(["justdo-prod", "justdo-productivity"]);
-    var keys = Object.keys(prod).sort().slice(-14);
-    var sum = 0;
-    var cnt = 0;
-    keys.forEach(function (k) {
-      var v = numVal(prod[k]);
-      if (v > 0) { sum += v; cnt++; }
-    });
-    var avg = cnt > 0 ? sum / cnt : 0;
-    if (cnt >= 2 && avg >= 1.5) return;
-
-    localStorage.setItem(K_WARN, String(Date.now()));
-    openWarnModal();
+  /* Detecteur de doute : apres chaque saisie, on regarde la journee
+     notee et les deux d'avant. Des journees hors norme deux fois sur
+     trois (ou une journee impossible) declenchent un message.
+     Chaque alerte est gardee 30 jours (justdo-doubts) et envoyee avec
+     le rang au classement. */
+  var K_DOUBTS = "justdo-doubts";
+  function dayPts(k, prod, sleep, gym, hist) {
+    var p = numVal(prod[k]) * 40;
+    var sh = numVal(sleep[k]);
+    if (sh >= 7 && sh <= 9) p += 35;
+    else if ((sh >= 6 && sh < 7) || (sh > 9 && sh <= 10)) p += 15;
+    if (gym[k]) p += 45;
+    return p + (parseInt(hist[k], 10) || 0) * 18;
   }
+  function doubtCheck(dateKey) {
+    var prod = readHabitMap(["justdo-prod", "justdo-productivity"]);
+    var sleep = readHabitMap(["justdo-sleep"]);
+    var gym = readHabitMap(["justdo-gym", "justdo-workout"]);
+    var pomo = safeParse(K_POMO, {});
+    /* sur ce site, byDay compte aussi les sessions par jour */
+    var hist = Object.assign({}, (pomo && pomo.byDay) || {},
+      (pomo && pomo.history) || {});
+    var base = dateKey ? new Date(dateKey + "T12:00:00") : new Date();
+    var crazy = 0;
+    var extreme = false;
+    for (var i = 0; i < 3; i++) {
+      var d = new Date(base);
+      d.setDate(d.getDate() - i);
+      var k = fmtDate(d);
+      var h = numVal(prod[k]);
+      var pts = dayPts(k, prod, sleep, gym, hist);
+      if (h >= 10 || pts >= 520) crazy++;
+      if (h >= 14 || (parseInt(hist[k], 10) || 0) >= 24) extreme = true;
+    }
+    /* saut brutal : grosse journee alors que la moyenne recente est basse */
+    var jump = false;
+    var hd = numVal(prod[dateKey]);
+    if (hd >= 8) {
+      var sum = 0;
+      var cnt = 0;
+      for (var j = 1; j <= 14; j++) {
+        var dj = new Date(base);
+        dj.setDate(dj.getDate() - j);
+        var v = numVal(prod[fmtDate(dj)]);
+        if (v > 0) { sum += v; cnt++; }
+      }
+      jump = cnt >= 3 && sum / cnt < 2;
+    }
+    return extreme || crazy >= 2 || jump;
+  }
+  function logDoubt() {
+    var now = Date.now();
+    var list = safeParse(K_DOUBTS, []);
+    if (!Array.isArray(list)) list = [];
+    list = list.filter(function (x) { return now - x < 30 * 86400000; });
+    list.push(now);
+    localStorage.setItem(K_DOUBTS, JSON.stringify(list));
+  }
+  function maybeWarnHonesty(dateKey, tracker) {
+    if (!doubtCheck(dateKey)) return;
+    var lastTs = parseInt(localStorage.getItem(K_WARN) || "0", 10) || 0;
+    if (Date.now() - lastTs < 86400000 * 2) return;
+    localStorage.setItem(K_WARN, String(Date.now()));
+    logDoubt();
+    openWarnModal(tracker);
+  }
+  window.rangsDoubts = function () {
+    var now = Date.now();
+    var list = safeParse(K_DOUBTS, []);
+    return Array.isArray(list)
+      ? list.filter(function (x) { return now - x < 30 * 86400000; }).length : 0;
+  };
 
-  function openWarnModal() {
+  function openWarnModal(tracker) {
     var l = getLang();
     var t = TXT[l];
     var dlg = document.getElementById("rk-warn-dlg");
@@ -897,6 +981,8 @@
       '<div class="dlg-head"><h3>' + t.warnTitle + '</h3></div>' +
       '<p class="rk-warn-p">' + t.warnBody + '</p>' +
       '<div class="dlg-actions">' +
+      '<button type="button" id="rk-warn-fix" class="ghost">' +
+      t.warnFix + '</button>' +
       '<span class="sp"></span>' +
       '<button type="button" id="rk-warn-ok" class="primary">' +
       t.warnOk +
@@ -909,6 +995,13 @@
     var ok = document.getElementById("rk-warn-ok");
     if (ok) {
       ok.onclick = function () { dlg.close(); };
+    }
+    var fix = document.getElementById("rk-warn-fix");
+    if (fix) {
+      fix.onclick = function () {
+        dlg.close();
+        if (tracker && window.setView) window.setView(tracker);
+      };
     }
   }
 
@@ -978,11 +1071,14 @@
     var saveBtn = document.getElementById("e-save");
     if (saveBtn) {
       saveBtn.addEventListener("click", function () {
-        maybeWarnHonesty();
         setTimeout(updateTopChip, 120);
       });
     }
 
+    document.addEventListener("justdo:entry", function (e) {
+      var d = e.detail || {};
+      setTimeout(function () { maybeWarnHonesty(d.date, d.tracker); }, 350);
+    });
     window.addEventListener("storage", updateTopChip);
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) updateTopChip();
@@ -995,28 +1091,45 @@
   }
 
   /* Appele par le Pomodoro (pomodoro.js) a la fin de chaque session de
-     concentration. Cette fonction n'existait pas : les Pomodoros
-     annonces a +18 pts ne rapportaient jamais rien. */
-  window.rangsLogPomo = function (minutes) {
+     concentration : seul endroit qui ecrit les statistiques.
+     byDay et history = sessions par jour (history est lu par la serie,
+     le voeu et le classement), minByDay = minutes par jour, bySubj =
+     minutes par jour et par matiere (bilan de la semaine). */
+  window.rangsLogPomo = function (minutes, subj) {
     var s = safeParse(K_POMO, null);
     if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
+    var obj = function (v) {
+      return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    };
     var day = fmtDate(new Date());
     var min = Math.max(1, parseInt(minutes, 10) || 0);
-    var byDay = s.byDay && typeof s.byDay === "object" ? s.byDay : {};
+    var byDay = obj(s.byDay);
     var before = parseInt(byDay[day], 10) || 0;
     byDay[day] = before + 1;
-    // Minutes de concentration par jour (statistiques du Pomodoro).
-    // Les sessions du jour terminees avant cette version comptent 25 min.
-    var minByDay = s.minByDay && typeof s.minByDay === "object"
-      ? s.minByDay : {};
+    // Les sessions du jour terminees avant les statistiques comptent 25 min.
+    var minByDay = obj(s.minByDay);
     if (minByDay[day] == null) minByDay[day] = before * 25;
     minByDay[day] = (Number(minByDay[day]) || 0) + min;
-    var rec = {
+    var history = obj(s.history);
+    Object.keys(byDay).forEach(function (d) {
+      history[d] = Math.max(parseInt(history[d], 10) || 0,
+        parseInt(byDay[d], 10) || 0);
+    });
+    var bySubj = obj(s.bySubj);
+    if (subj) {
+      var sd = obj(bySubj[day]);
+      var name = String(subj).slice(0, 80);
+      sd[name] = (Number(sd[name]) || 0) + min;
+      bySubj[day] = sd;
+    }
+    var rec = Object.assign({}, s, {
       sessions: (parseInt(s.sessions, 10) || 0) + 1,
       totalMinutes: (parseInt(s.totalMinutes, 10) || 0) + min,
       byDay: byDay,
-      minByDay: minByDay
-    };
+      minByDay: minByDay,
+      history: history,
+      bySubj: bySubj
+    });
     if (typeof store === "object" && store && store.set) {
       store.set(K_POMO, rec); // passe par la synchro Cloud
     } else {
@@ -1031,6 +1144,29 @@
     var rv = document.getElementById("ranks-view");
     if (rv && !rv.classList.contains("hidden")) renderRanksView();
   };
+
+  /* Lecture seule pour le bilan de la semaine */
+  window.rangsInfo = function () {
+    var st = computeStats();
+    var l = getLang();
+    var nx = RANKS[st.rankId + 1] || null;
+    return {
+      points: st.points, streak: st.streak, mult: st.mult,
+      name: l === "en" ? st.rank.en : st.rank.fr, color: st.rank.color,
+      quote: l === "en" ? st.rank.dEn : st.rank.dFr,
+      next: nx ? { name: l === "en" ? nx.en : nx.fr, min: nx.min } : null,
+      art: function () { return art(st.rankId, st.rank.color); }
+    };
+  };
+  window.rangsWeekPoints = basePointsOn;
+  window.rangsList = function () {
+    var l = getLang();
+    return RANKS.map(function (r) {
+      return { id: r.id, color: r.color, name: l === "en" ? r.en : r.fr };
+    });
+  };
+  window.rangsStats = function () { return computeStats(); };
+  window.rangsArt = art;
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mountUI);

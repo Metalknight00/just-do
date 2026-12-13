@@ -43,7 +43,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | Fichier | Ce qu'il vérifie |
 | --- | --- |
 | `t_ordinateur.py` | parcours complet sur ordinateur : pop-up des nouveautés, accueil, paramètres, planning depuis un fichier `.ics`, vues, tâches, Pomodoro, rangs, méthodes, Mode Performance, anglais, tuto, confidentialité |
-| `t_telephone.py` | téléphone : barre du haut sur une ligne, glisser entre les onglets, retour Android, planning, fenêtres en feuille du bas, petit écran |
+| `t_telephone.py` | téléphone : barre du haut sur une ligne, glisser entre les 4 onglets, retour Android, planning, fenêtres en feuille du bas, petit écran |
 | `t_barre_haut.py` | la barre du haut touche les bords de l'écran à toutes les largeurs |
 | `t_nouveau.py` | nouvel utilisateur (choix de la langue), pop-up des nouveautés en français et en anglais |
 | `t_ancien_planning.py` | un planning fait avec la 1.3.0 est repris sans rien perdre |
@@ -51,13 +51,18 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_compte.py` | « Mot de passe oublié ? », lien reçu par e-mail, lien expiré, suppression du compte |
 | `t_rappels.py` | rappels au début des créneaux, notifications, bouton « Lancer un Pomodoro » |
 | `t_methodes.py` | méthodes de révision et ressources de chaque matière |
+| `t_nouveautes.py` | nouveautés de la 1.6.0 : premier lancement guidé, vœu (« Plus tard » retenu), 4 onglets, série unique et jokers, Progrès, bilan de la semaine, « Si… alors… », Focus, export vers l'agenda, page pub, confidentialité, aucune mesure d'audience |
+| `t_classement_rappels.py` | classement (publier, badge Owner, retirer sa ligne, pseudo déjà pris) et rappels push (clé du serveur, abonnement, heure, désactivation), avec un faux serveur |
 | `t_photo.py` | emploi du temps lu depuis une photo (Internet : `--reseau`) |
 | `t_en_ligne.py` | le site publié sur GitHub Pages (Internet : `--en-ligne`) |
 
 ## Données et comptes
 
 Les tests ne touchent jamais au vrai Cloud : les appels à Supabase sont
-bloqués, et `t_compte.py` les remplace par un faux serveur dans la page.
+bloqués, et `t_compte.py` et `t_classement_rappels.py` les
+remplacent par un faux serveur dans la page. Les tests qui ne portent pas
+sur le premier lancement le marquent comme déjà fait (`DEPART_FAIT` dans
+`outils.py`).
 Aucun vrai compte n'est créé et aucun e-mail n'est envoyé. Chaque test
 utilise un profil Chrome neuf, supprimé à la fin.
 

@@ -1345,6 +1345,15 @@ gap: 8px;
 margin-top: 14px;
 color: var(--mut);
 }
+.pomo-link {
+padding: 2px 8px;
+border-radius: 99px;
+font-size: 11px;
+font-weight: 650;
+color: var(--c);
+background: color-mix(in srgb, var(--c) 14%, transparent);
+border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+}
 .pomo-n {
 padding: 2px 8px;
 border: 1px solid var(--line2);
@@ -1829,4 +1838,12 @@ box-shadow: none !important;
 animation: none !important;
 transition: none !important;
   }
+}
+.st-ver {
+  margin: 6px 0 4px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: .06em;
+  color: var(--mut);
+  opacity: .7;
 }

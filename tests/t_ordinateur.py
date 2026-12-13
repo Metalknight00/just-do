@@ -184,10 +184,16 @@ try:
     print('[Accueil apres planning]')
     b.ev("setView('home');true")
     b.wait(0.5)
-    sub = b.ev("(document.querySelector('#home-view .home-feat .home-sub')"
-               "||{}).textContent||''")
-    r.check('Planifier : prochain creneau ou journee terminee',
-            sub.startswith('Prochain') or sub.startswith('Journée'), sub)
+    home = b.ev("""(function(){
+      var n=document.querySelector('#home-view .hm-now .hm-now-t');
+      var s=document.querySelector('#home-view .home-feat .home-sub');
+      return {now: n ? n.textContent : '', sub: s ? s.textContent : ''};
+    })()""")
+    # v1.6.0 : la carte « maintenant » (creneau en cours ou prochain)
+    # remplace la tuile Planifier tant que la journee n'est pas finie
+    r.check('Planifier : creneau en cours, prochain ou journee terminee',
+            bool(home['now']) or home['sub'].startswith('Prochain') or
+            home['sub'].startswith('Journée'), home)
 
     print('[Pomodoro, rangs, methodes, suivi]')
     b.ev("setView('pomo');true")

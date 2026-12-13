@@ -1,0 +1,71 @@
+/* Just do - Le voeu */
+.voeu-ov {
+  position: fixed; inset: 0; z-index: 9100;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  opacity: 0; transition: opacity .35s ease;
+}
+.voeu-ov.show { opacity: 1; }
+
+/* La question */
+.voeu-ask {
+  background: rgba(1, 1, 3, .78);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.voeu-card {
+  width: 100%; max-width: 440px;
+  padding: 28px 22px 22px;
+  border-radius: var(--rad, 22px);
+  background: var(--panel2, #0d0d15);
+  border: 1px solid var(--edge, rgba(255, 255, 255, .08));
+  transform: translateY(14px); transition: transform .4s cubic-bezier(.2, .85, .24, 1);
+}
+.voeu-ov.show .voeu-card { transform: none; }
+.voeu-kicker {
+  color: var(--acc, #9aa4ff); font-size: 12px; font-weight: 750;
+  letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px;
+}
+.voeu-q { font-size: 22px; line-height: 1.25; font-weight: 800; margin-bottom: 8px; }
+.voeu-sub { color: var(--mut, #868696); font-size: 14px; margin-bottom: 16px; }
+.voeu-in {
+  width: 100%; resize: none;
+  padding: 12px 14px; border-radius: var(--rad-s, 11px);
+  border: 1px solid var(--line2, #272736);
+  background: var(--panel, #07070c); color: var(--txt, #f4f4f8);
+  font: inherit; font-size: 16px; line-height: 1.45;
+}
+.voeu-in:focus { outline: none; border-color: var(--acc, #9aa4ff); }
+.voeu-acts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+.voeu-acts button { min-height: 44px; padding: 0 18px; }
+.voeu-acts button[disabled] { opacity: .45; }
+
+/* Le rappel : plein ecran, un toucher pour fermer */
+.voeu-show {
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 42%, rgba(154, 164, 255, .16), rgba(1, 1, 3, .94) 62%);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.voeu-show-in { max-width: 560px; text-align: center; }
+.voeu-text {
+  font-size: clamp(22px, 6vw, 34px); line-height: 1.3; font-weight: 800;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  transform: scale(.96); transition: transform .6s cubic-bezier(.2, .85, .24, 1);
+}
+.voeu-ov.show .voeu-text { transform: none; }
+.voeu-text::before { content: "« "; color: var(--acc, #9aa4ff); }
+.voeu-text::after { content: " »"; color: var(--acc, #9aa4ff); }
+html[lang="en"] .voeu-text::before { content: "“"; }
+html[lang="en"] .voeu-text::after { content: "”"; }
+.voeu-tap { margin-top: 28px; color: var(--mut, #868696); font-size: 13px; }
+.voeu-change {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  background: none; border: 0; padding: 8px 10px;
+  color: rgba(244, 244, 248, .38); font-size: 11px;
+  text-decoration: underline; cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voeu-ov, .voeu-card, .voeu-text { transition: none; }
+}
