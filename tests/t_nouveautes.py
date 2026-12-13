@@ -286,18 +286,27 @@ try:
     page = b.ev("document.documentElement.outerHTML")
     r.check('pub : ton adresse', 'metalknight00.github.io/just-do' in page)
     r.check('pub : plus l\'adresse de l\'auteur', 'road-to-x.github.io' not in page)
-    r.check('pub : l\'auteur est credite', '@roadto_x' in page)
+    r.check('pub : sans credit de l\'auteur', 'roadto_x' not in page.lower() and
+            'road-to-x' not in page.lower())
     r.check('pub : pas de film MP4 de l\'auteur a telecharger',
             not has(b, '#bDl') and '.mp4' not in page)
     b.ev("window.pubSeek(41.5);true")
     b.wait(0.5)
     b.shot('nv-07-pub-fin')
 
+    b.goto(BASE + 'trailer.html')
+    b.wait(0.6)
+    tr = b.ev("document.documentElement.outerHTML").lower()
+    # (« Mode TikTok » = le mode d'enregistrement vertical, pas un credit)
+    r.check('bande-annonce : sans credit de l\'auteur', 'roadto_x' not in tr and
+            'tiktok.com' not in tr)
+
     print('[Confidentialite]')
     b.goto(BASE + 'confidentialite.html?lang=fr')
     b.wait(0.6)
     ct = text(b, 'body')
-    for h in ['Classement (facultatif)', 'Rappels (facultatifs)',
+    for h in ['Classement (facultatif)', 'Classement entre amis (facultatif)',
+              'Rappels (facultatifs)',
               'Pas de mesure d\'audience', 'Bilan de la semaine']:
         r.check('section « %s »' % h, h in ct)
     r.check('pas de contact ni d\'adresse e-mail', 'mailto:' not in

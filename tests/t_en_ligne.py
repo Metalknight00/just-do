@@ -91,6 +91,16 @@ try:
     r.check('PC : Parametres sans Discord, avec Sauvegarde', b.ev(
         "!document.getElementById('st-discord') && "
         "!!document.getElementById('st-bk-exp')"))
+    b.ev("setView('board');true")
+    b.wait(0.6)
+    b.ev("var t=document.querySelector('#board-view [data-tab=\"friends\"]');"
+         "if(t) t.click();true")
+    b.wait(0.6)
+    r.check('PC : classement entre amis (onglet Amis, sans compte)', b.ev(
+        "!!document.querySelector('#board-view .lb-tab.on[data-tab=\"friends\"]') && "
+        "!!document.querySelector('#board-view [data-lb=\"acc\"]')"))
+    b.ev("var t=document.querySelector('#board-view [data-tab=\"all\"]');"
+         "if(t) t.click();true")
     b.ev("document.getElementById('acc-chip').click();true")
     b.wait(0.4)
     b.ev("var m=document.querySelector('#acc-dlg [data-amode=\"login\"]');"
@@ -114,7 +124,7 @@ try:
     pub = b.ev("document.documentElement.outerHTML")
     r.check('PC : page pub avec ton adresse',
             'metalknight00.github.io/just-do' in pub and
-            'road-to-x.github.io' not in pub and '@roadto_x' in pub)
+            'road-to-x' not in pub.lower() and 'roadto_x' not in pub.lower())
     res = b.ev("performance.getEntriesByType('resource').map(e=>e.name)") or []
     r.check('PC : aucune mesure d\'audience', not [u for u in res
             if 'goatcounter' in u or 'mesure.js' in u], res[:5])

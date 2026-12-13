@@ -2,9 +2,8 @@
 
 /* ==========================================================================
    Just do - Accueil : ecran d'applications (v1.2.0)
-   Repris de la version d'origine de Just do (Road-to-x), adapte a ta
-   version : tuile Discord seulement si un lien est defini dans app.js,
-   tuile Rangs ajoutee des que le bouton des rangs existe.
+   Tuile Discord seulement si un lien est defini dans app.js, tuile
+   Rangs ajoutee des que le bouton des rangs existe.
    ========================================================================== */
 (function () {
   const app = window.justdoApp;

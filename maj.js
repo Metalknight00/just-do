@@ -1,7 +1,5 @@
 /* ==========================================================================
    Just do - Fenetre des nouveautes (v1.5.0)
-   Reprise de la version d'origine de Just do (Road-to-x), avec les
-   nouveautes de ta version.
    S'affiche une seule fois par version publiee, sur chaque appareil.
    Pour annoncer une version : ajoute un bloc en HAUT de NOTES, puis
    mets le meme numero dans index.html (?v=...) et sw.js.
@@ -19,6 +17,32 @@
   var BEFORE_POPUP = '1.0.3';
 
   var NOTES = [
+    {
+      v: '1.7.0',
+      hero: 'board',
+      fr: {
+        title: 'Le classement entre amis',
+        items: [
+          'Nouvel onglet « Amis » dans le Classement : toi et tes amis, ' +
+          'avec vos séries, vos points et vos rangs côte à côte.',
+          'Ajoute un ami avec son code (8 caractères), ou envoie-lui ton ' +
+          'lien : il l\'ouvre avec son compte, et vous vous voyez.',
+          'Rien de public : seuls tes amis te voient. Tu peux retirer un ' +
+          'ami ou changer de code quand tu veux.'
+        ]
+      },
+      en: {
+        title: 'The friends leaderboard',
+        items: [
+          'New "Friends" tab in the Leaderboard: you and your friends, ' +
+          'with your streaks, points and ranks side by side.',
+          'Add a friend with their code (8 characters), or send them your ' +
+          'link: they open it with their account, and you see each other.',
+          'Nothing public: only your friends see you. You can remove a ' +
+          'friend or change your code at any time.'
+        ]
+      }
+    },
     {
       v: '1.6.0',
       hero: 'tabs',

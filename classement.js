@@ -2,10 +2,12 @@
 
 /* ==========================================================================
    Just do - Classement
-   Chacun peut poster son rang (compte obligatoire) ; reposter met a jour
-   sa ligne. Table Supabase "leaderboard" : voir supabase/classement.sql
-   (lecture publique, ecriture de sa propre ligne seulement, controles
-   cote serveur).
+   Onglet « Tout le monde » : chacun peut poster son rang (compte
+   obligatoire) ; reposter met a jour sa ligne. Table Supabase
+   "leaderboard" : voir supabase/classement.sql (lecture publique,
+   ecriture de sa propre ligne seulement, controles cote serveur).
+   Onglet « Amis » : toi et les amis ajoutes avec un code ami (ou le lien
+   ...?ami=CODE). Rien de public : supabase/amis.sql.
    ========================================================================== */
 (function () {
   const KP = 'justdo-lb-posted';
@@ -50,7 +52,38 @@
       kickBody: 'Sa ligne disparaît du classement. S\'il reposte, il ' +
         'reviendra marqué douteux, donc invisible pour les autres joueurs.',
       kickGo: 'Supprimer', kickOk: '{p} a été retiré du classement.',
-      doubt: 'douteux'
+      doubt: 'douteux',
+      tabAll: 'Tout le monde', tabFriends: 'Amis',
+      frTag: 'Toi et tes amis', friends: 'amis', friend: 'ami',
+      frNeedAcc: 'Connecte-toi pour jouer avec tes amis : chacun garde son ' +
+        'compte, et vous voyez vos séries et vos points côte à côte.',
+      frCode: 'Ton code ami', frShare: 'Envoyer mon lien', frCopy: 'Copier le code',
+      frNew: 'Changer de code',
+      frAddPh: 'Code d\'un ami (8 caractères)', frAdd: 'Ajouter',
+      frBad: 'Un code ami a 8 caractères : des lettres et des chiffres.',
+      frUnknown: 'Ce code ne correspond à personne. Vérifie-le avec ton ami.',
+      frOwn: 'C\'est ton propre code 🙂 Envoie-le plutôt à un ami.',
+      frTooMany: 'Tu as déjà 100 amis : retire quelqu\'un d\'abord.',
+      frAdded: '{p} est maintenant dans tes amis.', someone: 'Ton ami',
+      frEmpty: 'Pas encore d\'amis ici. Envoie ton lien (ou ton code) à un ' +
+        'ami : dès qu\'il l\'ouvre avec son compte, vous vous voyez ici.',
+      frPrivate: 'Visible seulement par tes amis, pas par le reste du monde.',
+      frNoScore: 'pas encore de score', frUpdated: 'à jour {t}',
+      frCopied: 'Code copié : {c}', frLinkCopied: 'Lien copié : envoie-le à ton ami.',
+      frCopyFail: 'Copie impossible. Ton code : {c}',
+      frShareText: 'Rejoins-moi sur Just do : on compare nos séries. Mon code ami : {c}',
+      frNewTitle: 'Changer de code ?',
+      frNewBody: 'L\'ancien code et l\'ancien lien ne marcheront plus. ' +
+        'Tes amis actuels restent.',
+      frNewGo: 'Changer', frNewOk: 'Nouveau code : {c}',
+      frRm: 'Retirer de mes amis', frRmTitle: 'Retirer {p} de tes amis ?',
+      frRmBody: 'Vous ne verrez plus vos scores. Pour vous retrouver, il ' +
+        'faudra de nouveau un code.',
+      frRmGo: 'Retirer', frRmOk: '{p} ne fait plus partie de tes amis.',
+      invBody: 'Un ami t\'invite (code {c}). L\'ajouter à tes amis ?',
+      invGo: 'Ajouter', invNo: 'Ignorer',
+      invLogin: 'Un ami t\'invite (code {c}). Connecte-toi pour l\'ajouter.',
+      frErr: 'Amis indisponibles pour le moment.'
     },
     en: {
       title: 'Leaderboard', players: 'players', player: 'player',
@@ -89,7 +122,38 @@
       kickBody: 'Their row disappears from the leaderboard. If they post ' +
         'again, they come back flagged, so hidden from other players.',
       kickGo: 'Remove', kickOk: '{p} was removed from the leaderboard.',
-      doubt: 'suspicious'
+      doubt: 'suspicious',
+      tabAll: 'Everyone', tabFriends: 'Friends',
+      frTag: 'You and your friends', friends: 'friends', friend: 'friend',
+      frNeedAcc: 'Log in to play with your friends: everyone keeps their own ' +
+        'account, and you see your streaks and points side by side.',
+      frCode: 'Your friend code', frShare: 'Send my link', frCopy: 'Copy code',
+      frNew: 'Change my code',
+      frAddPh: 'A friend\'s code (8 characters)', frAdd: 'Add',
+      frBad: 'A friend code has 8 characters: letters and digits.',
+      frUnknown: 'This code matches nobody. Check it with your friend.',
+      frOwn: 'That is your own code 🙂 Send it to a friend instead.',
+      frTooMany: 'You already have 100 friends: remove someone first.',
+      frAdded: '{p} is now one of your friends.', someone: 'Your friend',
+      frEmpty: 'No friends here yet. Send your link (or your code) to a ' +
+        'friend: as soon as they open it with their account, you see each other here.',
+      frPrivate: 'Only your friends can see this, not the rest of the world.',
+      frNoScore: 'no score yet', frUpdated: 'updated {t}',
+      frCopied: 'Code copied: {c}', frLinkCopied: 'Link copied: send it to your friend.',
+      frCopyFail: 'Could not copy. Your code: {c}',
+      frShareText: 'Join me on Just do and let\'s compare our streaks. My friend code: {c}',
+      frNewTitle: 'Change your code?',
+      frNewBody: 'Your old code and link will stop working. Your current ' +
+        'friends stay.',
+      frNewGo: 'Change', frNewOk: 'New code: {c}',
+      frRm: 'Remove from my friends', frRmTitle: 'Remove {p} from your friends?',
+      frRmBody: 'You will no longer see each other\'s scores. To reconnect, ' +
+        'you will need a code again.',
+      frRmGo: 'Remove', frRmOk: '{p} is no longer one of your friends.',
+      invBody: 'A friend invited you (code {c}). Add them to your friends?',
+      invGo: 'Add', invNo: 'Ignore',
+      invLogin: 'A friend invited you (code {c}). Log in to add them.',
+      frErr: 'Friends unavailable right now.'
     }
   };
   const lg = () => (localStorage.getItem('justdo-lang') === 'en' ? 'en' : 'fr');
@@ -99,6 +163,34 @@
   const auth = () => window.JustDoAuth || null;
   const me = () => (auth() && auth().user()) || null;
   const SEL = 'select=user_id,pseudo,rank_id,points,streak,updated_at';
+
+  /* ---------- Amis : codes ---------- */
+  const KTAB = 'justdo-lb-tab';         /* onglet ouvert : 'all' | 'friends' */
+  const KPEND = 'justdo-ami-pending';   /* code recu par lien, pas encore ajoute */
+  const KSYNC = 'justdo-amis-sync';     /* 'id:date' du dernier envoi du score */
+  const normCode = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const isCode = (c) => /^[A-HJ-NP-Z2-9]{8}$/.test(c);
+  const fmt = (c) => (c && c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c || '');
+  let tab = localStorage.getItem(KTAB) === 'friends' ? 'friends' : 'all';
+  let autoOpen = false;
+  /* Lien d'invitation : index.html?ami=CODE. On garde le code jusqu'a ce
+     qu'il soit ajoute (ou ignore), meme s'il faut d'abord se connecter. */
+  (function readInvite() {
+    try {
+      const sp = new URLSearchParams(location.search);
+      if (!sp.has('ami')) return;
+      const c = normCode(sp.get('ami'));
+      if (isCode(c)) {
+        localStorage.setItem(KPEND, c);
+        tab = 'friends';
+        localStorage.setItem(KTAB, tab);
+        autoOpen = true;
+      }
+      sp.delete('ami');
+      const q = sp.toString();
+      history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+    } catch (e) { /* ignore */ }
+  })();
 
   function ago(ts) {
     const L = T();
@@ -217,6 +309,41 @@
     });
   }
 
+  /* ---------- Amis : requetes (fonctions serveur fr_*) ---------- */
+  function rpc(name, body) {
+    if (!auth() || !me()) return Promise.reject(Object.assign(new Error('noauth'), { code: 'expired' }));
+    return auth().fetch(auth().url + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    }).then((r) => {
+      if (r.ok) return r.status === 204 ? null : r.text().then((t) => (t ? JSON.parse(t) : null));
+      return r.json().catch(() => ({})).then((j) => {
+        const e = new Error((j && j.message) || 'srv ' + r.status);
+        e.status = r.status;
+        e.reason = j && j.message;
+        throw e;
+      });
+    });
+  }
+  /* Mon score vu par mes amis : envoye au plus tous les quarts d'heure
+     (le serveur ne garde rien tant qu'on n'utilise pas les amis) */
+  function syncStats(force) {
+    const u = me();
+    const st = window.rangsStats ? window.rangsStats() : null;
+    if (!u || !st) return Promise.resolve();
+    const last = String(localStorage.getItem(KSYNC) || '').split(':');
+    if (!force && last[0] === u.id && Date.now() - (+last[1] || 0) < 15 * 60000) {
+      return Promise.resolve();
+    }
+    localStorage.setItem(KSYNC, u.id + ':' + Date.now());
+    return rpc('fr_post', {
+      p_rank: st.rankId | 0,
+      p_points: Math.max(0, Math.round(st.points)),
+      p_streak: Math.max(0, st.streak | 0)
+    }).catch(() => { localStorage.removeItem(KSYNC); });
+  }
+
   /* ---------- Rendu ---------- */
   let slot = null;
   let state = { status: 'idle', data: null, msg: '' };
@@ -247,8 +374,103 @@
         esc(L.kick) + ' : ' + esc(x.pseudo) + '">' + TRASH + '</button>' : '') + '</li>';
   }
 
+  /* ---------- Amis : rendu ---------- */
+  let fr = { uid: null, status: 'idle', code: null, list: null, msg: '', err: '', draft: '' };
+  function frRowHTML(x, pos) {
+    const L = T();
+    const has = x.points != null;
+    const rk = rankOf(has ? x.rank_id : 0);
+    const name = String(x.pseudo || '').trim() || L.someone;
+    const upd = has && x.updated_at ? L.frUpdated.replace('{t}', ago(Date.parse(x.updated_at)))
+      : L.frNoScore;
+    return '<li class="lb-row' + (x.is_me ? ' me' : '') + (has && pos <= 3 ? ' m' + pos : '') +
+      '" style="--rc:' + rk.color + ';--i:' + Math.min(pos || 12, 12) + '">' +
+      '<span class="lb-pos">' + (has ? pos : '–') + '</span>' +
+      '<span class="lb-who"><b><span class="lb-name">' + esc(name) + '</span>' +
+        (x.is_me ? ' <small>(' + esc(L.you) + ')</small>' : '') + '</b>' +
+        '<span class="lb-rk">' + (has ? '<i></i>' + esc(rk.name) + ' · ' : '') +
+        '<span class="fr-ago">' + esc(upd) + '</span></span></span>' +
+      '<span class="lb-st">' + (has ? '<span class="lb-fl">' + FLAME + (x.streak | 0) + ' ' +
+        L.days + '</span><small>' + (x.points | 0) + ' pts</small>' : '<small>—</small>') +
+      '</span>' +
+      (x.is_me ? '' : '<button type="button" class="lb-kick" data-lb="unfriend" data-id="' +
+        esc(x.user_id) + '" data-name="' + esc(name) + '" aria-label="' + esc(L.frRm) +
+        ' : ' + esc(name) + '">' + TRASH + '</button>') + '</li>';
+  }
+
+  function friendsHTML() {
+    const L = T();
+    const u = me();
+    const pend = localStorage.getItem(KPEND);
+    const n = fr.list ? fr.list.filter((x) => !x.is_me).length : 0;
+    let h = '<div class="lb-head"><p class="lb-tag">' + esc(L.frTag) + '</p>' +
+      (u && fr.list ? '<span class="lb-count">' + n + ' ' + esc(n > 1 ? L.friends : L.friend) +
+        '</span>' : '') + '</div>';
+    if (!u) {
+      return h + (pend ? '<p class="fr-ban">' + esc(L.invLogin.replace('{c}', fmt(pend))) +
+        '</p>' : '') + '<p class="lb-p fr-pitch">' + esc(L.frNeedAcc) + '</p>' +
+        '<button type="button" class="primary lb-post" data-lb="acc">' + esc(L.openAcc) +
+        '</button>';
+    }
+    if (pend) {
+      h += '<div class="fr-ban"><span>' + esc(L.invBody.replace('{c}', fmt(pend))) +
+        '</span><span class="fr-ban-acts"><button type="button" class="ghost" ' +
+        'data-lb="inv-no">' + esc(L.invNo) + '</button><button type="button" ' +
+        'class="primary" data-lb="inv-ok">' + esc(L.invGo) + '</button></span></div>';
+    }
+    const dis = fr.code ? '' : ' disabled';
+    h += '<div class="fr-code"><div class="fr-code-t"><small>' + esc(L.frCode) +
+      '</small><b class="fr-code-v">' + esc(fr.code ? fmt(fr.code) : '····-····') +
+      '</b></div><div class="fr-code-acts"><button type="button" class="primary" ' +
+      'data-lb="share"' + dis + '>' + esc(L.frShare) + '</button><button type="button" ' +
+      'class="ghost" data-lb="copy"' + dis + '>' + esc(L.frCopy) + '</button></div>' +
+      (fr.code ? '<button type="button" class="lb-rm fr-new" data-lb="newcode">' +
+        esc(L.frNew) + '</button>' : '') + '</div>' +
+      '<form class="fr-add" novalidate><input class="fr-in" name="code" maxlength="12" ' +
+      'autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" ' +
+      'value="' + esc(fr.draft) + '" placeholder="' + esc(L.frAddPh) + '" aria-label="' +
+      esc(L.frAddPh) + '"><button type="submit" class="primary">' + esc(L.frAdd) +
+      '</button></form>';
+    if (fr.err) h += '<p class="lb-err fr-err" role="alert">' + esc(fr.err) + '</p>';
+    if (fr.msg) h += '<p class="lb-msg" role="status">' + esc(fr.msg) + '</p>';
+    if (fr.status === 'loading' && !fr.list) {
+      h += '<p class="lb-note">' + esc(L.loading) + '</p>';
+    } else if (fr.status === 'error' && !fr.list) {
+      h += '<p class="lb-note">' + esc(L.frErr) + ' <button type="button" class="lb-link" ' +
+        'data-lb="fr-reload">' + esc(L.retry) + '</button></p>';
+    } else if (fr.list) {
+      let pos = 0;
+      h += '<ol class="lb-list fr-list">' + fr.list.map((x) =>
+        frRowHTML(x, x.points != null ? ++pos : 0)).join('') + '</ol>';
+      if (!n) h += '<p class="fr-hint">' + esc(L.frEmpty) + '</p>';
+    }
+    return h + '<p class="fr-hint fr-priv">' + esc(L.frPrivate) + '</p>';
+  }
+
+  function tabsHTML() {
+    const L = T();
+    const b = (k, label) => '<button type="button" role="tab" class="lb-tab' +
+      (tab === k ? ' on' : '') + '" aria-selected="' + (tab === k) + '" data-lb="tab" ' +
+      'data-tab="' + k + '">' + esc(label) + '</button>';
+    return '<div class="lb-tabs" role="tablist">' + b('all', L.tabAll) +
+      b('friends', L.tabFriends) + '</div>';
+  }
+
   function render() {
     if (!slot || !document.body.contains(slot)) return;
+    if (tab === 'friends') {
+      /* on garde ce qui est en train d'etre tape dans le champ du code */
+      const inp = slot.querySelector('.fr-in');
+      const typing = !!inp && document.activeElement === inp;
+      if (inp) fr.draft = inp.value;
+      slot.innerHTML = '<section class="lb lb-fr">' + tabsHTML() + friendsHTML() + '</section>';
+      const ni = typing && slot.querySelector('.fr-in');
+      if (ni) {
+        ni.focus();
+        try { ni.setSelectionRange(ni.value.length, ni.value.length); } catch (e) { /* ignore */ }
+      }
+      return;
+    }
     const L = T();
     const u = me();
     let posted = parseInt(localStorage.getItem(KP) || '0', 10) || 0;
@@ -275,7 +497,7 @@
       }
     }
     const total = state.data ? state.data.total : 0;
-    slot.innerHTML = '<section class="lb">' +
+    slot.innerHTML = '<section class="lb">' + tabsHTML() +
       '<div class="lb-head"><p class="lb-tag">' + esc(L.tag) + '</p>' +
       (state.data ? '<span class="lb-count">' + total + ' ' +
         esc(total > 1 ? L.players : L.player) + '</span>' : '') + '</div>' +
@@ -299,6 +521,155 @@
       state = { status: 'error', data: null, msg: '' };
       render();
     });
+  }
+
+  /* ---------- Amis : actions ---------- */
+  function flash(kind, text) {
+    fr.msg = kind === 'ok' ? text : '';
+    fr.err = kind === 'err' ? text : '';
+    render();
+    if (kind === 'ok') {
+      setTimeout(() => { if (fr.msg === text) { fr.msg = ''; render(); } }, 4500);
+    }
+  }
+  function loadFriends() {
+    return rpc('fr_list').then((rows) => {
+      fr.list = Array.isArray(rows) ? rows : [];
+      fr.status = 'ok';
+      render();
+    });
+  }
+  function refreshFriends() {
+    const u = me();
+    if (!u) { render(); return; }
+    if (fr.uid !== u.id) fr = { uid: u.id, status: 'idle', code: null, list: null, msg: '', err: '', draft: '' };
+    fr.status = 'loading';
+    render();
+    (fr.code ? Promise.resolve(fr.code) : rpc('fr_code'))
+      .then((c) => { fr.code = isCode(c) ? c : null; render(); return syncStats(true); })
+      .then(loadFriends)
+      .catch((e) => {
+        fr.status = 'error';
+        if (e && e.code === 'expired') fr.err = T().expired;
+        render();
+      });
+  }
+  function addFriend(raw) {
+    const L = T();
+    const c = normCode(raw);
+    fr.draft = raw || '';
+    if (!isCode(c)) { flash('err', L.frBad); return Promise.resolve(false); }
+    if (fr.code && c === fr.code) { flash('err', L.frOwn); return Promise.resolve(false); }
+    const btn = slot && slot.querySelector('.fr-add button');
+    if (btn) { btn.disabled = true; btn.textContent = L.sending; }
+    return rpc('fr_add', { p_code: c }).then((j) => {
+      fr.draft = '';
+      const inp = slot && slot.querySelector('.fr-in');
+      if (inp) inp.value = '';
+      if (localStorage.getItem(KPEND) === c) localStorage.removeItem(KPEND);
+      flash('ok', L.frAdded.replace('{p}', String((j && j.pseudo) || '').trim() || L.someone));
+      return loadFriends().catch(() => {}).then(() => true);
+    }).catch((e) => {
+      const why = e && e.reason;
+      if ((why === 'code_unknown' || why === 'own_code') &&
+          localStorage.getItem(KPEND) === c) localStorage.removeItem(KPEND);
+      flash('err', e && e.code === 'expired' ? L.expired
+        : why === 'code_unknown' ? L.frUnknown
+          : why === 'own_code' ? L.frOwn
+            : why === 'too_many' ? L.frTooMany
+              : L.fail + (e && e.status ? ' (' + e.status + ')' : ''));
+      return false;
+    });
+  }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(t).then(() => true, () => copyOld(t));
+    }
+    return Promise.resolve(copyOld(t));
+  }
+  function copyOld(t) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = t;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+  function inviteLink() {
+    return new URL('./', location.href).href + '?ami=' + fr.code;
+  }
+  function shareInvite() {
+    const L = T();
+    if (!fr.code) return;
+    const url = inviteLink();
+    const text = L.frShareText.replace('{c}', fmt(fr.code));
+    if (navigator.share) {
+      navigator.share({ title: 'Just do', text: text, url: url }).catch(() => {});
+      return;
+    }
+    copyText(text + '\n' + url).then((ok) => {
+      if (ok) flash('ok', L.frLinkCopied);
+      else flash('err', L.frCopyFail.replace('{c}', fmt(fr.code)));
+    });
+  }
+  function copyCode() {
+    const L = T();
+    if (!fr.code) return;
+    copyText(fmt(fr.code)).then((ok) => {
+      if (ok) flash('ok', L.frCopied.replace('{c}', fmt(fr.code)));
+      else flash('err', L.frCopyFail.replace('{c}', fmt(fr.code)));
+    });
+  }
+  /* petite fenetre de confirmation (changer de code, retirer un ami) */
+  function confirmBox(title, body, goLabel, run) {
+    const L = T();
+    const dlg = dialog();
+    dlg.innerHTML = '<div class="dlg-in"><div class="dlg-head"><h3>' + esc(title) +
+      '</h3></div><p class="lb-p">' + esc(body) + '</p><p class="lb-err" hidden></p>' +
+      '<div class="dlg-actions"><button type="button" class="ghost" data-x>' +
+      esc(L.cancel) + '</button><span class="sp"></span><button type="button" ' +
+      'class="primary lb-danger" data-go>' + esc(goLabel) + '</button></div></div>';
+    const go = dlg.querySelector('[data-go]');
+    const err = dlg.querySelector('.lb-err');
+    dlg.querySelector('[data-x]').onclick = () => dlg.close();
+    go.onclick = () => {
+      go.disabled = true;
+      run().then(() => dlg.close()).catch((e) => {
+        go.disabled = false;
+        err.textContent = e && e.code === 'expired' ? L.expired
+          : L.fail + (e && e.status ? ' (' + e.status + ')' : '');
+        err.hidden = false;
+      });
+    };
+    dlg.showModal();
+  }
+  function openNewCode() {
+    const L = T();
+    confirmBox(L.frNewTitle, L.frNewBody, L.frNewGo, () => rpc('fr_code_new').then((c) => {
+      if (isCode(c)) fr.code = c;
+      flash('ok', L.frNewOk.replace('{c}', fmt(fr.code)));
+    }));
+  }
+  function openUnfriend(id, name) {
+    const L = T();
+    confirmBox(L.frRmTitle.replace('{p}', name), L.frRmBody, L.frRmGo,
+      () => rpc('fr_remove', { p_user: id }).then(() => {
+        if (fr.list) fr.list = fr.list.filter((x) => x.user_id !== id);
+        flash('ok', L.frRmOk.replace('{p}', name));
+        return loadFriends().catch(() => {});
+      }));
+  }
+  function setTab(k) {
+    tab = k === 'friends' ? 'friends' : 'all';
+    try { localStorage.setItem(KTAB, tab); } catch (e) { /* ignore */ }
+    render();
+    if (tab === 'friends') refreshFriends();
+    else refresh();
   }
 
   /* ---------- Fenetre : poster ---------- */
@@ -451,6 +822,21 @@
     else if (a === 'reload') refresh();
     else if (a === 'remove') openRemove();
     else if (a === 'kick') openKick(b.getAttribute('data-id'), b.getAttribute('data-name'));
+    else if (a === 'tab') setTab(b.getAttribute('data-tab'));
+    else if (a === 'acc') { if (window.justdoOpenAccount) window.justdoOpenAccount(); }
+    else if (a === 'share') shareInvite();
+    else if (a === 'copy') copyCode();
+    else if (a === 'newcode') openNewCode();
+    else if (a === 'unfriend') openUnfriend(b.getAttribute('data-id'), b.getAttribute('data-name'));
+    else if (a === 'fr-reload') refreshFriends();
+    else if (a === 'inv-ok') addFriend(localStorage.getItem(KPEND));
+    else if (a === 'inv-no') { localStorage.removeItem(KPEND); render(); }
+  }
+  function onSubmit(e) {
+    const f = e.target.closest('.fr-add');
+    if (!f) return;
+    e.preventDefault();
+    addFriend(f.elements.code.value);
   }
 
   /* Page a part : #board-view (menu lateral + accueil) */
@@ -461,10 +847,12 @@
     slot = el;
     if (!bound) {
       el.addEventListener('click', onClick);
+      el.addEventListener('submit', onSubmit);
       bound = true;
     }
-    if (state.data) render();
-    refresh();
+    render();
+    if (tab === 'friends') refreshFriends();
+    else refresh();
   }
   window.EXTRA_VIEWS = window.EXTRA_VIEWS || {};
   window.EXTRA_VIEWS.board = {
@@ -473,4 +861,32 @@
     show: show
   };
   window.JustDoBoard = { show: show };
+
+  /* Au lancement : lien d'invitation (ou retour apres connexion avec une
+     invitation en attente) -> on ouvre l'onglet Amis ; et le score vu par
+     les amis reste a jour (au plus tous les quarts d'heure). */
+  function boot() {
+    if (autoOpen || (localStorage.getItem(KPEND) && me())) {
+      let tries = 0;
+      const it = setInterval(() => {
+        tries++;
+        const app = document.getElementById('app');
+        const ready = app && !app.classList.contains('hidden') &&
+          !document.getElementById('boot') && typeof window.setView === 'function';
+        if (!ready) { if (tries > 120) clearInterval(it); return; }
+        clearInterval(it);
+        if (window.JustDoDepart && window.JustDoDepart.pending()) return;
+        tab = 'friends';
+        window.setView('board');
+      }, 500);
+    }
+    setTimeout(() => syncStats(false), 8000);
+    let tm = 0;
+    document.addEventListener('justdo:action', () => {
+      clearTimeout(tm);
+      tm = setTimeout(() => syncStats(false), 20000);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else setTimeout(boot, 0);
 })();

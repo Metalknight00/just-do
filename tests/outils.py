@@ -152,6 +152,55 @@ MOCK_JS = r"""
         status: 200, headers: { 'Content-Type': 'application/json',
           'Content-Range': '0-' + Math.max(0, rows.length - 1) + '/' + rows.length } }));
     }
+    // Amis (classement.js, onglet Amis) : amis dans localStorage.__friends,
+    // codes connus : LNA2RT7K (Lina, avec score), MAX4PQ9Z (Max, sans score)
+    if (path.indexOf('/rest/v1/rpc/fr_') === 0) {
+      var fb = JSON.parse(init.body || '{}');
+      var fl = JSON.parse(localStorage.getItem('__friends') || '[]');
+      var mycode = localStorage.getItem('__frcode') || 'K7PMQ2XD';
+      var known = {
+        LNA2RT7K: { user_id: 'u-lina', pseudo: 'Lina', rank_id: 2, points: 1800,
+          streak: 12, updated_at: new Date(Date.now() - 7200000).toISOString() },
+        MAX4PQ9Z: { user_id: 'u-max', pseudo: 'Max', rank_id: null, points: null,
+          streak: null, updated_at: null }
+      };
+      if (path === '/rest/v1/rpc/fr_code') {
+        localStorage.setItem('__frcode', mycode);
+        return J(200, mycode);
+      }
+      if (path === '/rest/v1/rpc/fr_code_new') {
+        localStorage.setItem('__frcode', 'W8RT3HQZ');
+        return J(200, 'W8RT3HQZ');
+      }
+      if (path === '/rest/v1/rpc/fr_add') {
+        var fc = String(fb.p_code || '');
+        if (fc === mycode) return J(400, { code: 'P0001', message: 'own_code' });
+        var kf = known[fc];
+        if (!kf) return J(400, { code: 'P0001', message: 'code_unknown' });
+        if (!fl.some(function (x) { return x.user_id === kf.user_id; })) fl.push(kf);
+        localStorage.setItem('__friends', JSON.stringify(fl));
+        return J(200, { user_id: kf.user_id, pseudo: kf.pseudo });
+      }
+      if (path === '/rest/v1/rpc/fr_remove') {
+        localStorage.setItem('__friends', JSON.stringify(fl.filter(
+          function (x) { return x.user_id !== fb.p_user; })));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (path === '/rest/v1/rpc/fr_post') {
+        localStorage.setItem('__frme', JSON.stringify(fb));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (path === '/rest/v1/rpc/fr_list') {
+        var fm = JSON.parse(localStorage.getItem('__frme') || 'null');
+        var fr = [{ user_id: user.id, pseudo: 'Testeur', is_me: true,
+          rank_id: fm ? fm.p_rank : null, points: fm ? fm.p_points : null,
+          streak: fm ? fm.p_streak : null, updated_at: fm ? new Date().toISOString() : null }]
+          .concat(fl.map(function (x) { return Object.assign({ is_me: false }, x); }));
+        fr.sort(function (p, q) {
+          return (q.points == null ? -1 : q.points) - (p.points == null ? -1 : p.points); });
+        return J(200, fr);
+      }
+    }
     // Rappels (notif.js) : cle publique du serveur, abonnement
     if (path === '/rest/v1/rpc/push_vapid_public')
       return J(200, s.vapid || VAPID_TEST);
