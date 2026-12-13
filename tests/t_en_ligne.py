@@ -93,14 +93,14 @@ try:
         "!!document.getElementById('st-bk-exp')"))
     b.ev("setView('board');true")
     b.wait(0.6)
-    b.ev("var t=document.querySelector('#board-view [data-tab=\"friends\"]');"
-         "if(t) t.click();true")
+    b.ev("(function(){var e=document.querySelector('#board-view [data-tab=\"friends\"]');"
+         "if(e) e.click();return true;})()")
     b.wait(0.6)
     r.check('PC : classement entre amis (onglet Amis, sans compte)', b.ev(
         "!!document.querySelector('#board-view .lb-tab.on[data-tab=\"friends\"]') && "
         "!!document.querySelector('#board-view [data-lb=\"acc\"]')"))
-    b.ev("var t=document.querySelector('#board-view [data-tab=\"all\"]');"
-         "if(t) t.click();true")
+    b.ev("(function(){var e=document.querySelector('#board-view [data-tab=\"all\"]');"
+         "if(e) e.click();return true;})()")
     b.ev("document.getElementById('acc-chip').click();true")
     b.wait(0.4)
     b.ev("var m=document.querySelector('#acc-dlg [data-amode=\"login\"]');"
