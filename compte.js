@@ -315,11 +315,30 @@
         var other = base === cP ? lP : cP;
         var plan = JSON.parse(JSON.stringify(base));
         plan.agenda = plan.agenda || {};
+        /* taches supprimees des deux cotes (planning.js) */
+        var gone = {};
+        [lP.deleted, cP.deleted].forEach(function (m) {
+          if (!m || typeof m !== 'object') return;
+          Object.keys(m).forEach(function (id) {
+            gone[id] = Math.max(gone[id] || 0, Number(m[id]) || 0);
+          });
+        });
+        plan.deleted = gone;
+        /* ids deja presents n'importe ou dans l'agenda : une tache
+           deplacee a une autre date ne revient pas a l'ancienne */
+        var seen = {};
+        Object.keys(plan.agenda).forEach(function (k) {
+          plan.agenda[k] = (plan.agenda[k] || []).filter(function (x) {
+            return x && !gone[x.id];
+          });
+          plan.agenda[k].forEach(function (x) { seen[x.id] = true; });
+          if (!plan.agenda[k].length) delete plan.agenda[k];
+        });
         Object.keys(other.agenda || {}).forEach(function (k) {
-          var list = plan.agenda[k] || (plan.agenda[k] = []);
           (other.agenda[k] || []).forEach(function (x) {
-            if (x && !list.some(function (y) { return y.id === x.id; })) {
-              list.push(x);
+            if (x && !seen[x.id] && !gone[x.id]) {
+              seen[x.id] = true;
+              (plan.agenda[k] || (plan.agenda[k] = [])).push(x);
             }
           });
         });

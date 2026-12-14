@@ -281,7 +281,7 @@
     return {
       version: 2, updated: Date.now(), config: defaultConfig(),
       timetable: null, routine: null, agenda: {}, overrides: {}, done: {},
-      view: 'day'
+      deleted: {}, view: 'day'
     };
   }
 
@@ -340,6 +340,14 @@
       };
     });
     o.done = prune(p.done);
+    /* taches supprimees { id: date } : la synchro cloud ne les remet pas */
+    const lim = Date.now() - 365 * 864e5;
+    if (p.deleted && typeof p.deleted === 'object') {
+      Object.keys(p.deleted).forEach((id) => {
+        const at = Number(p.deleted[id]) || 0;
+        if (at > lim) o.deleted[id] = at;
+      });
+    }
     o.view = ['day', 'week', 'month'].indexOf(p.view) >= 0 ? p.view : 'day';
     return o;
   }
@@ -1548,11 +1556,13 @@
           const i = list.indexOf(cur);
           if (i >= 0) list.splice(i, 1);
           if (!list.length) delete D.agenda[k];
+          D.deleted[cur.id] = Date.now();
           save();
           dlg.close();
           render();
           toast(t('Tâche supprimée', 'Task deleted'), t('Annuler', 'Undo'), () => {
             (D.agenda[k] || (D.agenda[k] = [])).push(cur);
+            delete D.deleted[cur.id];
             save();
             render();
           });
