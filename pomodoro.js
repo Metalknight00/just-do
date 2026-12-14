@@ -4,6 +4,7 @@
 (function () {
   var KS = 'justdo-pomo-settings';
   var KT = 'justdo-pomo-tasks';
+  var KDEL = 'justdo-pomo-deleted';
   var KST = 'justdo-pomo-state';
 
   var DEF = {
@@ -125,7 +126,27 @@
         };
       });
   }
-  function saveT() { store.set(KT, tasks); }
+  /* Les ids supprimes sont notes dans KDEL ({ id: date }) : sans ca,
+     la synchro cloud (union des deux listes) faisait revenir les taches
+     supprimees au lancement suivant. */
+  function saveT() {
+    var prev = store.get(KT, []);
+    if (Array.isArray(prev)) {
+      var keep = {};
+      tasks.forEach(function (x) { keep[x.id] = true; });
+      var del = store.get(KDEL, {}) || {};
+      var now = Date.now();
+      var added = false;
+      prev.forEach(function (x) {
+        if (x && x.id && !keep[String(x.id)]) {
+          del[String(x.id)] = now;
+          added = true;
+        }
+      });
+      if (added) store.set(KDEL, del);
+    }
+    store.set(KT, tasks);
+  }
 
   function durSec(mode, preset) {
     var pr = preset || (st ? st.preset : 'a');

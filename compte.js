@@ -19,6 +19,7 @@
     'justdo-voeu',
     'justdo-pomo-settings',
     'justdo-pomo-tasks',
+    'justdo-pomo-deleted',
     'justdo-pomo-state',
     'justdo-pomo-stats',
     'justdo-rank-max',
@@ -248,11 +249,32 @@
         mergeById(localSnap['justdo-custom-trackers'],
           cloudSnap['justdo-custom-trackers']));
     }
+    /* Taches supprimees (pomodoro.js) : on reunit les deux listes,
+       puis on retire ces ids de la fusion, sinon elles reviennent. */
+    var isMap = function (m) {
+      return !!m && typeof m === 'object' && !Array.isArray(m);
+    };
+    var lDel = isMap(localSnap['justdo-pomo-deleted'])
+      ? localSnap['justdo-pomo-deleted'] : {};
+    var cDel = isMap(cloudSnap['justdo-pomo-deleted'])
+      ? cloudSnap['justdo-pomo-deleted'] : {};
+    var pDel = {};
+    var oldest = Date.now() - 365 * 864e5;
+    Object.keys(cDel).concat(Object.keys(lDel)).forEach(function (id) {
+      var t = Math.max(Number(lDel[id]) || 0, Number(cDel[id]) || 0);
+      if (t > oldest) pDel[id] = t;
+    });
+    if (Object.keys(pDel).length ||
+        localSnap['justdo-pomo-deleted'] !== undefined) {
+      writeJSON('justdo-pomo-deleted', pDel);
+    }
     if (cloudSnap['justdo-pomo-tasks'] ||
         localSnap['justdo-pomo-tasks']) {
       writeJSON('justdo-pomo-tasks',
         mergeById(localSnap['justdo-pomo-tasks'],
-          cloudSnap['justdo-pomo-tasks']));
+          cloudSnap['justdo-pomo-tasks']).filter(function (x) {
+          return !pDel[String(x.id)];
+        }));
     }
 
     var lPomo = localSnap['justdo-pomo-stats'] || {};
