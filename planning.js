@@ -202,6 +202,7 @@
   }
 
   const emptyWeek = () => [[], [], [], [], [], [], []];
+  const DINNER_FROM = 15 * 60;
 
   function fixSlot(s) {
     if (!s || typeof s !== 'object') return null;
@@ -326,7 +327,8 @@
         id: x.id || uid('tk'), title: String(x.title),
         start: x.start == null ? null : Number(x.start),
         end: x.end == null ? null : Number(x.end),
-        cat: x.cat || 'prod', done: !!x.done, struck: !!x.struck
+        cat: x.cat || 'prod', done: !!x.done, struck: !!x.struck,
+        rep: x.rep ? String(x.rep) : undefined
       }));
       if (!ag[k].length) delete ag[k];
     });
@@ -477,6 +479,10 @@
       busy[d].push(s);
     };
     const hasType = (d, type) => week[d].some((s) => s.user && s.type === type);
+    /* un repas garde par l'eleve ne bloque que son propre moment :
+       avant 15 h c'est le dejeuner, apres c'est le diner */
+    const hasMeal = (d, evening) => week[d].some((s) => s.user &&
+      s.type === 'meal' && (s.start >= DINNER_FROM) === evening);
 
     for (let d = 0; d < 7; d++) {
       const cl = classesOfDow(d, classes);
@@ -494,7 +500,7 @@
           add(d, 'travel', t('Trajet retour', 'Commute home'), last, last + travel);
         }
       }
-      if (!hasType(d, 'meal')) {
+      if (!hasMeal(d, false)) {
         /* dejeuner : premier trou libre autour de midi */
         let placed = false;
         const tries = [720, 735, 705, 750, 690, 765, 780, 675, 795];
@@ -506,6 +512,8 @@
             }
           }
         }
+      }
+      if (!hasMeal(d, true)) {
         if (dinEnd > dinM && isFree(busy[d], dinM, dinEnd)) {
           add(d, 'meal', t('Dîner & déconnexion', 'Dinner & unwind'),
             dinM, dinEnd);
@@ -588,6 +596,40 @@
       : null;
     D.routine = generateRoutine(D.config,
       D.timetable ? D.timetable.classes : [], keep);
+  }
+
+  /* Reveil, diner, coucher : la nouvelle heure s'applique tout de suite
+     aux creneaux de la semaine (avant, il fallait refaire la semaine, et
+     le diner restait a l'ancienne heure). */
+  function applyTime(key, oldV, newV) {
+    if (!D.routine) return;
+    const o = toMin(oldV);
+    let n = toMin(newV);
+    /* coucher apres minuit : la frise le place apres 24 h */
+    const wk = toMin(D.config.wake);
+    if (key === 'sleep' && n <= wk) n += 1440;
+    let moved = 0;
+    D.routine.forEach((list) => {
+      list.forEach((s) => {
+        let hit = false;
+        if (key === 'dinner') hit = s.type === 'meal' && s.start >= DINNER_FROM;
+        else if (key === 'wake') hit = s.type === 'sleep' && s.start === o && s.end - s.start <= 60;
+        else if (key === 'sleep') hit = s.type === 'sleep' && s.start !== wk &&
+          (s.start === o || s.start === o + 1440);
+        if (!hit) return;
+        const dur = Math.max(15, s.end - s.start);
+        s.start = n;
+        s.end = n + dur;
+        moved++;
+      });
+      list.sort(byStart);
+    });
+    if (moved) {
+      const lab = { dinner: t('Dîner', 'Dinner'), wake: t('Réveil', 'Wake-up'),
+        sleep: t('Coucher', 'Bedtime') }[key];
+      toast(lab + t(' déplacé à ', ' moved to ') + newV + t(' sur toute la semaine',
+        ' for the whole week'));
+    }
   }
 
   /* ne refait que les plages de concentration proposees */
@@ -911,9 +953,10 @@
     const curWk = weekLetter(day0());
 
     const c1 = card(1, t('Ton rythme', 'Your rhythm'),
-      t('Ton sommeil est protégé : rien ne se place dans la dernière heure ' +
-        'avant le coucher.', 'Your sleep is protected: nothing is placed ' +
-        'in the last hour before bedtime.'),
+      t('Les heures changent tout de suite sur toute ta semaine. Ton sommeil ' +
+        'est protégé : rien ne se place dans la dernière heure avant le coucher.',
+        'Times change right away for your whole week. Your sleep is protected: ' +
+        'nothing is placed in the last hour before bedtime.'),
       row(t('Réveil', 'Wake up'), timeIn('data-cfg="wake"', cfg.wake)) +
       row(t('Dîner', 'Dinner'), timeIn('data-cfg="dinner"', cfg.dinner)) +
       row(t('Coucher', 'Bedtime'), timeIn('data-cfg="sleep"', cfg.sleep)) +
@@ -957,7 +1000,7 @@
     return headHtml(t('Ta journée type', 'Your typical day'),
       t("Quelques réglages, et l'app construit ta semaine autour de tes cours.",
         'A few settings, and the app builds your week around your classes.'),
-      (hasRoutine() ? btn('back', t('Annuler', 'Cancel'), '', '') : '') +
+      (hasRoutine() ? btn('back', t('Retour', 'Back'), '', '') : '') +
       (hasRoutine()
         ? btn('generate', t('Refaire ma semaine', 'Rebuild my week'), ICO.spark,
           'pl-btn-primary')
@@ -1004,7 +1047,7 @@
       '"></i><span><b>' + pr.done + '/' + pr.total + '</b> ' +
       t("aujourd'hui", 'today') + '</span></div>';
     return headHtml(t('Planifier la discipline', 'Plan your discipline'), '',
-      pill + tutoBtn()) +
+      (D.view === 'day' ? '' : pill) + tutoBtn()) +
       '<div class="pl-bar">' +
       '<div class="pl-seg3" style="--i:' + vi + '" role="tablist">' +
       '<i class="pl-seg3-ind" aria-hidden="true"></i>' +
@@ -1025,14 +1068,15 @@
       (D.view === 'week' ? weekHtml() : D.view === 'month' ? monthHtml() :
         dayHtml()) + '</div>' +
       '<div class="pl-tools">' +
-      btn('addTask', t('Tâche', 'Task'), ICO.plus, 'pl-btn-primary') +
-      btn('editTT', t('Mon emploi du temps', 'My timetable'), ICO.cal, '') +
-      '<label class="pl-shoot sm" title="' + t('Prendre mon emploi du temps ' +
-        'en photo', 'Snap my timetable') + '">' + ICO.cam + '<b>' +
-      t('Photo EDT', 'Snap timetable') + '</b><input type="file" ' +
+      btn('addTask', t('Ajouter une tâche', 'Add a task'), ICO.plus, 'pl-btn-primary') +
+      '<p class="pl-tools-lab">' + t('Réglages', 'Settings') + '</p>' +
+      btn('rhythm', t('Ma journée type', 'My typical day'), ICO.tune, 'pl-btn-ghost') +
+      btn('editTT', t('Emploi du temps', 'Timetable'), ICO.cal, 'pl-btn-ghost') +
+      '<label class="pl-btn pl-btn-ghost" title="' + t('Prendre mon emploi du ' +
+        'temps en photo', 'Snap my timetable') + '">' + ICO.cam + '<span>' +
+      t('Photo EDT', 'Snap timetable') + '</span><input type="file" ' +
       'accept="image/*" capture="environment" data-in="photo" hidden></label>' +
-      btn('rhythm', t('Ma journée type', 'My typical day'), ICO.tune, '') +
-      btn('ics', t('Rappels sur le téléphone', 'Phone reminders'), ICO.bell, '') +
+      btn('ics', t('Rappels', 'Reminders'), ICO.bell, 'pl-btn-ghost') +
       btn('repropose', t('Re-proposer les plages', 'Re-suggest blocks'),
         ICO.spark, 'pl-btn-ghost') +
       '</div>';
@@ -1264,9 +1308,9 @@
     const nClass = slots.filter((s) => s.type === 'school').length;
 
     return '<div class="pl-day">' +
-      '<div class="pl-day-head"><div><span class="pl-day-kicker">' +
-      (isToday ? t("Aujourd'hui", 'Today') : future ? t('À venir', 'Upcoming')
-        : t('Passé', 'Past')) + '</span><h3>' + esc(cap(fmtLong(date))) +
+      '<div class="pl-day-head"><div>' + (isToday ? ''
+        : '<span class="pl-day-kicker">' + (future ? t('À venir', 'Upcoming')
+          : t('Passé', 'Past')) + '</span>') + '<h3>' + esc(cap(fmtLong(date))) +
       '</h3><p>' + (nClass ? nClass + ' ' + t('cours', nClass > 1 ? 'classes'
         : 'class') : t('Pas de cours', 'No classes')) + ' · ' + all.length +
       ' ' + (all.length > 1 ? t('tâches', 'tasks') : t('tâche', 'task')) +
@@ -1504,6 +1548,16 @@
       c[1] + '</span></label>').join('') + '</div>';
   }
 
+  /* taches d'une meme serie, a partir d'un jour donne */
+  function repFrom(rid, fromK) {
+    const out = [];
+    Object.keys(D.agenda).sort().forEach((dk) => {
+      if (dk < fromK) return;
+      (D.agenda[dk] || []).forEach((x) => { if (x.rep === rid) out.push([dk, x]); });
+    });
+    return out;
+  }
+
   /* ---------- Tache de l'agenda (ajout / edition) ---------- */
   function openTask(k, id, preset) {
     const list = D.agenda[k] || [];
@@ -1531,11 +1585,25 @@
       '<input type="checkbox" name="weekly"><span>' + t('Chaque semaine ' +
         '(ajoute un créneau à ta journée type)', 'Every week (adds a slot to ' +
         'your typical day)') + '</span></label>' +
+      (cur ? '' : '<label class="pl-check pl-daily"><input type="checkbox" ' +
+        'name="daily"><span>' + t("Tous les jours, jusqu'au…", 'Every day, until…') +
+        '</span></label><div class="pl-until" hidden><input class="pl-input ' +
+        'pl-wide" type="date" name="until" value="' + dkey(addD(fromKey(k), 6)) +
+        '"><small class="pl-mut">' + t('Une tâche par jour, 3 mois maximum.',
+          'One task per day, 3 months max.') + '</small></div>') +
       '<label class="pl-flab">' + t('Type', 'Type') + '</label>' +
       catChips(x.cat || 'prod', 'cat') +
+      (cur && cur.rep && repFrom(cur.rep, k).length > 1
+        ? '<div class="pl-repbox"><span>' + t('Tâche répétée : encore ',
+          'Repeated task: ') + repFrom(cur.rep, k).length + t(' jours à partir ' +
+          "d'ici.", ' days from here.') + '</span><button type="button" ' +
+          'class="ghost danger" data-x="delrep">' + t('Supprimer ces ',
+            'Delete these ') + repFrom(cur.rep, k).length + t(' jours', ' days') +
+          '</button></div>' : '') +
       '<div class="dlg-actions">' +
       (cur ? '<button type="button" class="ghost danger" data-x="del">' +
         t('Supprimer', 'Delete') + '</button>' : '') +
+
       '<span class="sp"></span><button type="button" class="ghost" data-x="cancel">' +
       t('Annuler', 'Cancel') + '</button><button type="submit" class="primary" ' +
       'value="ok">' + t('Enregistrer', 'Save') + '</button></div>', (dlg) => {
@@ -1549,6 +1617,44 @@
       };
       timedEl.onchange = syncTimed;
       syncTimed();
+      const dailyEl = f.elements.daily;
+      if (dailyEl) {
+        dailyEl.onchange = () => {
+          dlg.querySelector('.pl-until').hidden = !dailyEl.checked;
+          if (dailyEl.checked) f.elements.weekly.checked = false;
+        };
+        f.elements.weekly.addEventListener('change', () => {
+          if (f.elements.weekly.checked) {
+            dailyEl.checked = false;
+            dlg.querySelector('.pl-until').hidden = true;
+          }
+        });
+      }
+      const delRep = dlg.querySelector('[data-x="delrep"]');
+      if (delRep) {
+        delRep.onclick = () => {
+          const gone = repFrom(cur.rep, k);
+          gone.forEach((p) => {
+            const l = D.agenda[p[0]] || [];
+            const i = l.indexOf(p[1]);
+            if (i >= 0) l.splice(i, 1);
+            if (!l.length) delete D.agenda[p[0]];
+            D.deleted[p[1].id] = Date.now();
+          });
+          save();
+          dlg.close();
+          render();
+          toast(gone.length + t(' tâches supprimées', ' tasks deleted'),
+            t('Annuler', 'Undo'), () => {
+              gone.forEach((p) => {
+                (D.agenda[p[0]] || (D.agenda[p[0]] = [])).push(p[1]);
+                delete D.deleted[p[1].id];
+              });
+              save();
+              render();
+            });
+        };
+      }
       dlg.querySelector('[data-x="cancel"]').onclick = () => dlg.close();
       const del = dlg.querySelector('[data-x="del"]');
       if (del) {
@@ -1592,6 +1698,28 @@
           });
           D.routine[d].sort(byStart);
         } else {
+          const until = !cur && f.elements.daily && f.elements.daily.checked &&
+            /^\d{4}-\d{2}-\d{2}$/.test(f.elements.until.value)
+            ? f.elements.until.value : null;
+          if (until && until > nk) {
+            /* une tache par jour, de la date choisie jusqu'a la fin */
+            const rid = uid('rp');
+            let d = fromKey(nk);
+            let n = 0;
+            while (dkey(d) <= until && n < 92) {
+              (D.agenda[dkey(d)] || (D.agenda[dkey(d)] = [])).push({
+                id: uid('tk'), done: false, struck: false, title: title,
+                start: s, end: en, cat: cat, rep: rid
+              });
+              d = addD(d, 1);
+              n++;
+            }
+            save();
+            dlg.close();
+            render();
+            toast(n + t(' jours programmés', ' days scheduled'));
+            return;
+          }
           const obj = cur || { id: uid('tk'), done: false, struck: false };
           obj.title = title;
           obj.start = s;
@@ -2208,7 +2336,14 @@
     }
     if (el.hasAttribute('data-cfg')) {
       const key = el.getAttribute('data-cfg');
+      if (el.type === 'time' && !/^\d{2}:\d{2}$/.test(el.value)) {
+        el.value = D.config[key];
+        return;
+      }
+      const old = D.config[key];
       D.config[key] = el.hasAttribute('data-num') ? parseInt(el.value, 10) : el.value;
+      if (el.type === 'time' && old !== el.value) applyTime(key, old, el.value);
+      save();
       return;
     }
     if (el.getAttribute('data-act-change') === 'abNow') {

@@ -1509,4 +1509,55 @@ html.perf-mode .pl-task-t { transition: none; }
   }
 }
 
+
+/* ---------- v1.4.1 : tableau plus calme ---------- */
+/* reglages : une seule action forte, le reste discret */
+.pl-tools-lab {
+  flex: 1 1 100%;
+  margin-top: 6px;
+  color: var(--mut);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.pl-tools .pl-btn-ghost {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-color: var(--line);
+  color: #c9cbd8;
+  font-size: 13px;
+  font-weight: 560;
+}
+.pl-tools .pl-btn-ghost svg { width: 15px; height: 15px; opacity: .8; }
+.pl-tools .pl-btn-primary { flex-basis: 100%; }
+
+/* creneau en cours : visible sans clignoter ni deborder */
+.pl-ev.is-now .pl-ev-card {
+  border-width: 1px;
+  border-left-width: 3px;
+  background: color-mix(in srgb, var(--c) 14%, #0d0d16);
+  transform: none;
+  box-shadow: none;
+}
+.pl-ev.is-now::before { animation: none; }
+.pl-live::after { animation: none; }
+.pl-nowbar { box-shadow: none; }
+
+/* tache repetee : choix de la date de fin */
+.pl-until { display: grid; gap: 6px; margin-top: 6px; }
+.pl-until[hidden] { display: none; }
+.pl-until small { font-size: 12px; }
+
+.pl-repbox {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--mut);
+  font-size: 13px;
+}
+
 /* fin de planning.css */
