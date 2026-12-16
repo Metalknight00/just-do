@@ -203,6 +203,16 @@
 
   const emptyWeek = () => [[], [], [], [], [], [], []];
   const DINNER_FROM = 15 * 60;
+  /* reperes de la journee type : reveil (matin), coucher (soir), diner */
+  const isWakeSlot = (s) => s.type === 'sleep' && s.start < 720;
+  const isBedSlot = (s) => s.type === 'sleep' && s.start >= 720;
+  const isDinnerSlot = (s) => s.type === 'meal' && s.start >= DINNER_FROM;
+  /* cle d'un creneau propose par l'app : sert a garder son id quand la
+     semaine est refaite (coches et jours masques conserves) et a ne pas
+     faire revenir ce que l'eleve a retire de sa semaine */
+  const genKey = (d, s) => d + '|' + s.type + '|' + s.title +
+    (s.type === 'prod' ? '|' + s.start : '');
+
 
   function fixSlot(s) {
     if (!s || typeof s !== 'object') return null;
@@ -282,7 +292,12 @@
     return {
       version: 2, updated: Date.now(), config: defaultConfig(),
       timetable: null, routine: null, agenda: {}, overrides: {}, done: {},
-      deleted: {}, view: 'day'
+      deleted: {}, removed: {}, view: 'day',
+      /* 'list' (liste de taches) ou 'plan' (planning heure par heure) ;
+         null = pas encore choisi */
+      mode: null,
+      /* taches « plus tard », sans date */
+      someday: []
     };
   }
 
@@ -328,7 +343,10 @@
         start: x.start == null ? null : Number(x.start),
         end: x.end == null ? null : Number(x.end),
         cat: x.cat || 'prod', done: !!x.done, struck: !!x.struck,
-        rep: x.rep ? String(x.rep) : undefined
+        rep: x.rep ? String(x.rep) : undefined,
+        top: x.top ? true : undefined,
+        late: Number(x.late) > 0 ? Math.min(999, Number(x.late)) : undefined,
+        doneOn: /^\d{4}-\d{2}-\d{2}$/.test(x.doneOn || '') ? x.doneOn : undefined
       }));
       if (!ag[k].length) delete ag[k];
     });
@@ -350,7 +368,21 @@
         if (at > lim) o.deleted[id] = at;
       });
     }
+    /* propositions retirees de la semaine { cle: date } (genKey) */
+    if (p.removed && typeof p.removed === 'object') {
+      Object.keys(p.removed).forEach((k) => {
+        const at = Number(p.removed[k]) || 0;
+        if (at > lim) o.removed[k] = at;
+      });
+    }
     o.view = ['day', 'week', 'month'].indexOf(p.view) >= 0 ? p.view : 'day';
+    o.mode = p.mode === 'list' || p.mode === 'plan' ? p.mode : null;
+    o.someday = (Array.isArray(p.someday) ? p.someday : [])
+      .filter((x) => x && x.title && !o.deleted[x.id]).slice(0, 300)
+      .map((x) => ({
+        id: x.id || uid('tk'), title: String(x.title).slice(0, 120),
+        cat: x.cat || 'prod', done: false, struck: false
+      }));
     return o;
   }
 
@@ -360,15 +392,15 @@
       if (!raw) return blankData();
       const p = JSON.parse(raw);
       if (!p || typeof p !== 'object') return blankData();
-      if (p.version !== 2) {
-        const m = migrateV1(p);
-        const n = normalize(m);
-        /* migration ecrite tout de suite : elle ne se refait jamais */
+      const n = normalize(p.version !== 2 ? migrateV1(p) : p);
+      /* migration ou heures de la journee type reparees : ecrit tout de
+         suite (sans changer la date de modification, pour ne pas passer
+         devant une version plus recente dans le cloud) */
+      if (syncTypicalTimes(n) || p.version !== 2) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(n)); }
         catch (e) { /* plein */ }
-        return n;
       }
-      return normalize(p);
+      return n;
     } catch (e) {
       return blankData();
     }
@@ -400,6 +432,9 @@
   const hasRoutine = () => !!D.routine;
   function screenNow() {
     if (ui.screen) return ui.screen;
+    if (D.mode === 'list') return 'list';
+    /* nouveau venu (rien de commence) : liste ou planning ? */
+    if (!D.mode && !hasRoutine() && !Object.keys(D.agenda).length) return 'choose';
     if (!hasRoutine()) return 'start';
     return 'board';
   }
@@ -447,18 +482,26 @@
     return out;
   }
 
+  /* avertissements de la derniere generation (sport ou loisir impossible
+     a placer a l'heure demandee) */
+  let genWarn = [];
+
   /* Routine complete : on garde les creneaux crees par l'eleve (user),
-     on regenere le reste autour des cours. */
-  function generateRoutine(cfg, classes, keep) {
+     on regenere le reste autour des cours. Ordre : ce que l'eleve a fixe
+     lui-meme (loisirs, sport a heure fixe) passe avant les propositions. */
+  function generateRoutine(cfg, classes, keep, removed) {
     const week = emptyWeek();
+    const gone = removed || {};
     const wakeM = toMin(cfg.wake);
     let sleepM = toMin(cfg.sleep);
     if (sleepM <= wakeM) sleepM += 1440;
     const dinM = toMin(cfg.dinner);
-    const dinEnd = dinM + (parseInt(cfg.dinnerDur, 10) || 45);
+    const dinDur = parseInt(cfg.dinnerDur, 10) || 45;
     const travel = parseInt(cfg.travel, 10) || 0;
     const busy = emptyWeek();
     const classMin = [0, 0, 0, 0, 0, 0, 0];
+    const names = daysList();
+    genWarn = [];
 
     for (let d = 0; d < 7; d++) {
       const cl = classesOfDow(d, classes);
@@ -471,22 +514,24 @@
         busy[d].push(s);
       });
     }
+    /* un creneau que l'eleve a modifie (user) remplace la proposition du
+       meme nom ; un creneau retire de la semaine ne revient pas */
     const add = (d, type, title, start, end, extra) => {
       const s = Object.assign({
         id: uid(), type: type, title: title, start: start, end: end, gen: true
       }, extra || {});
+      if (gone[genKey(d, s)]) return false;
+      if (type !== 'prod' && week[d].some((x) => x.user && x.type === type &&
+          x.title === title)) return false;
       week[d].push(s);
       busy[d].push(s);
+      return true;
     };
-    const hasType = (d, type) => week[d].some((s) => s.user && s.type === type);
-    /* un repas garde par l'eleve ne bloque que son propre moment :
-       avant 15 h c'est le dejeuner, apres c'est le diner */
-    const hasMeal = (d, evening) => week[d].some((s) => s.user &&
-      s.type === 'meal' && (s.start >= DINNER_FROM) === evening);
+    const userHas = (d, fn) => week[d].some((s) => s.user && fn(s));
 
     for (let d = 0; d < 7; d++) {
       const cl = classesOfDow(d, classes);
-      if (!hasType(d, 'sleep')) {
+      if (!userHas(d, isWakeSlot)) {
         add(d, 'sleep', t('Réveil & routine du matin', 'Wake up & morning routine'),
           wakeM, wakeM + 30);
       }
@@ -500,7 +545,39 @@
           add(d, 'travel', t('Trajet retour', 'Commute home'), last, last + travel);
         }
       }
-      if (!hasMeal(d, false)) {
+    }
+
+    /* loisirs : heures choisies par l'eleve */
+    (cfg.hobbies || []).forEach((hb) => {
+      const hd = parseInt(hb.day, 10);
+      const hs = toMin(hb.start);
+      const he = toMin(hb.end);
+      const title = hb.title || t('Loisir', 'Hobby');
+      if (!(hd >= 0 && hd < 7 && he > hs)) return;
+      if (isFree(busy[hd], hs, he)) add(hd, 'hobby', title, hs, he);
+      else if (!userHas(hd, (x) => x.type === 'hobby' && x.title === title)) {
+        genWarn.push(title + ' (' + names[hd].toLowerCase() + ')');
+      }
+    });
+
+    /* sport a heures fixes : place avant les repas proposes */
+    const sDur = parseInt(cfg.sportDur, 10) || 60;
+    const sportTitle = t('Sport', 'Workout');
+    if (cfg.sportMode === 'fixed') {
+      for (let fd = 0; fd < 7; fd++) {
+        const fs = cfg.fixedSport[fd];
+        if (!fs || !fs.enabled) continue;
+        const st = toMin(fs.start);
+        const dr = parseInt(fs.duration, 10) || 60;
+        if (isFree(busy[fd], st, st + dr)) add(fd, 'sport', sportTitle, st, st + dr);
+        else if (!userHas(fd, (x) => x.type === 'sport')) {
+          genWarn.push(sportTitle + ' (' + names[fd].toLowerCase() + ')');
+        }
+      }
+    }
+
+    for (let d = 0; d < 7; d++) {
+      if (!userHas(d, (s) => s.type === 'meal' && s.start < DINNER_FROM)) {
         /* dejeuner : premier trou libre autour de midi */
         let placed = false;
         const tries = [720, 735, 705, 750, 690, 765, 780, 675, 795];
@@ -513,69 +590,63 @@
           }
         }
       }
-      if (!hasMeal(d, true)) {
-        if (dinEnd > dinM && isFree(busy[d], dinM, dinEnd)) {
-          add(d, 'meal', t('Dîner & déconnexion', 'Dinner & unwind'),
-            dinM, dinEnd);
-        }
-      }
-      add(d, 'sleep', t('Coucher', 'Bedtime'), sleepM, sleepM + 60);
-    }
-
-    (cfg.hobbies || []).forEach((hb) => {
-      const hd = parseInt(hb.day, 10);
-      const hs = toMin(hb.start);
-      const he = toMin(hb.end);
-      if (hd >= 0 && hd < 7 && he > hs && isFree(busy[hd], hs, he)) {
-        add(hd, 'hobby', hb.title || t('Loisir', 'Hobby'), hs, he);
-      }
-    });
-
-    const sDur = parseInt(cfg.sportDur, 10) || 60;
-    if (cfg.sportMode === 'fixed') {
-      for (let fd = 0; fd < 7; fd++) {
-        const fs = cfg.fixedSport[fd];
-        if (fs && fs.enabled) {
-          const st = toMin(fs.start);
-          const dr = parseInt(fs.duration, 10) || 60;
-          if (isFree(busy[fd], st, st + dr)) {
-            add(fd, 'sport', t('Sport', 'Workout'), st, st + dr);
+      if (!userHas(d, isDinnerSlot)) {
+        /* diner a l'heure choisie ; si elle est prise (sport, loisir),
+           juste apres, sinon un peu avant */
+        const cands = [dinM];
+        busy[d].forEach((b) => {
+          if (b.end > dinM && b.end <= dinM + 120) cands.push(b.end);
+        });
+        cands.sort((a, b) => a - b);
+        [dinM - 15, dinM - 30, dinM - 45, dinM - 60].forEach((m) => cands.push(m));
+        for (let i = 0; i < cands.length; i++) {
+          const ds = cands[i];
+          if (ds + dinDur <= sleepM && isFree(busy[d], ds, ds + dinDur)) {
+            add(d, 'meal', t('Dîner & déconnexion', 'Dinner & unwind'), ds, ds + dinDur);
+            break;
           }
         }
       }
-    } else {
+      if (!userHas(d, isBedSlot)) {
+        add(d, 'sleep', t('Coucher', 'Bedtime'), sleepM, sleepM + 60);
+      }
+    }
+
+    if (cfg.sportMode !== 'fixed') {
       const target = Math.min(7, Math.max(0, parseInt(cfg.sportCount, 10) || 0));
       const ranked = [0, 1, 2, 3, 4, 5, 6].sort((a, b) =>
         (classMin[a] - (a >= 5 ? 60 : 0)) - (classMin[b] - (b >= 5 ? 60 : 0)));
-      /* on evite deux jours de sport colles quand c'est possible */
-      const order = [];
-      ranked.forEach((d) => { if (order.length < 7) order.push(d); });
-      let placed = 0;
+      /* les seances deja calees par l'eleve comptent */
       const used = [];
+      for (let d = 0; d < 7; d++) {
+        if (userHas(d, (s) => s.type === 'sport')) used.push(d);
+      }
+      let placed = used.length;
+      /* on evite deux jours de sport colles quand c'est possible */
       const tryDay = (di, spread) => {
         if (used.indexOf(di) >= 0) return false;
         if (spread && used.some((u) => Math.abs(u - di) === 1)) return false;
         const cl = classesOfDow(di, classes);
         const last = cl.length ? Math.max.apply(null, cl.map((c) => c.end)) : 0;
         const cands = cl.length
-          ? [last + travel + 30, 1050, 1080, wakeM + 30]
-          : [630, 960, 1020, 540];
+          ? [last + travel + 30, 1050, 1080, 1020, 990, wakeM + 30]
+          : [630, 960, 1020, 540, 1080];
         for (let c = 0; c < cands.length; c++) {
           const cs = Math.round(cands[c] / 15) * 15;
           const ce = cs + sDur;
-          if (cs >= wakeM + 30 && ce <= sleepM - 45 && isFree(busy[di], cs, ce)) {
-            add(di, 'sport', t('Sport', 'Workout'), cs, ce);
+          if (cs >= wakeM + 30 && ce <= sleepM - 45 && isFree(busy[di], cs, ce) &&
+              add(di, 'sport', sportTitle, cs, ce)) {
             used.push(di);
             return true;
           }
         }
         return false;
       };
-      for (let r = 0; r < order.length && placed < target; r++) {
-        if (tryDay(order[r], true)) placed++;
+      for (let r = 0; r < ranked.length && placed < target; r++) {
+        if (tryDay(ranked[r], true)) placed++;
       }
-      for (let r = 0; r < order.length && placed < target; r++) {
-        if (tryDay(order[r], false)) placed++;
+      for (let r = 0; r < ranked.length && placed < target; r++) {
+        if (tryDay(ranked[r], false)) placed++;
       }
     }
 
@@ -589,47 +660,126 @@
     return week;
   }
 
-  /* routine complete (garde les creneaux de l'eleve) */
-  function rebuildRoutine() {
-    const keep = D.routine
-      ? D.routine.map((l) => l.filter((s) => s.user))
-      : null;
-    D.routine = generateRoutine(D.config,
-      D.timetable ? D.timetable.classes : [], keep);
+  /* les creneaux proposes gardent l'id de leur equivalent d'avant :
+     les coches du jour et les « pas ce jour » restent valables */
+  function reuseIds(old, week) {
+    for (let d = 0; d < 7; d++) {
+      const pool = (old[d] || []).filter((s) => !s.user);
+      week[d].forEach((s) => {
+        if (s.user) return;
+        let i = pool.findIndex((o) => genKey(d, o) === genKey(d, s));
+        if (i < 0) i = pool.findIndex((o) => o.type === s.type && o.title === s.title);
+        if (i < 0) return;
+        s.id = pool[i].id;
+        pool.splice(i, 1);
+      });
+    }
   }
 
-  /* Reveil, diner, coucher : la nouvelle heure s'applique tout de suite
-     aux creneaux de la semaine (avant, il fallait refaire la semaine, et
-     le diner restait a l'ancienne heure). */
+  /* routine complete (garde les creneaux de l'eleve). fresh : « Refaire
+     ma semaine », les propositions retirees peuvent revenir. */
+  function rebuildRoutine(fresh) {
+    const old = D.routine;
+    const keep = old ? old.map((l) => l.filter((s) => s.user)) : null;
+    if (fresh) D.removed = {};
+    const week = generateRoutine(D.config,
+      D.timetable ? D.timetable.classes : [], keep, D.removed);
+    if (old) reuseIds(old, week);
+    D.routine = week;
+  }
+
+  /* Journee type modifiee : la semaine suit tout de suite (avant, il
+     fallait « Refaire ma semaine » et le sport ou les loisirs changes
+     n'etaient meme pas enregistres). */
+  let rhythmToastT = 0;
+  function applyRhythm(kind) {
+    if (kind) {
+      Object.keys(D.removed).forEach((k) => {
+        if (k.split('|')[1] === kind) delete D.removed[k];
+      });
+    }
+    if (D.routine) {
+      rebuildRoutine(false);
+      clearTimeout(rhythmToastT);
+      rhythmToastT = setTimeout(() => {
+        if (genWarn.length) {
+          toast(t('Pas de place pour : ', 'No room for: ') + genWarn.join(', ') +
+            t('. Change l\'heure ou ton créneau du jour.',
+              '. Change the time or that day\'s slot.'));
+        } else {
+          toast(t('Ta semaine est à jour.', 'Your week is up to date.'));
+        }
+      }, 350);
+    }
+    save();
+  }
+
+  /* Reveil, diner, coucher : les creneaux que l'eleve a modifies a la
+     main suivent aussi la nouvelle heure s'ils etaient a l'ancienne ;
+     les creneaux proposes sont refaits par applyRhythm. */
   function applyTime(key, oldV, newV) {
     if (!D.routine) return;
-    const o = toMin(oldV);
-    let n = toMin(newV);
-    /* coucher apres minuit : la frise le place apres 24 h */
     const wk = toMin(D.config.wake);
-    if (key === 'sleep' && n <= wk) n += 1440;
-    let moved = 0;
+    let o = toMin(oldV);
+    let n = toMin(newV);
+    if (key === 'sleep') {
+      if (o <= wk) o += 1440;
+      if (n <= wk) n += 1440;
+    }
+    const pick = key === 'dinner' ? isDinnerSlot : key === 'wake' ? isWakeSlot : isBedSlot;
     D.routine.forEach((list) => {
       list.forEach((s) => {
-        let hit = false;
-        if (key === 'dinner') hit = s.type === 'meal' && s.start >= DINNER_FROM;
-        else if (key === 'wake') hit = s.type === 'sleep' && s.start === o && s.end - s.start <= 60;
-        else if (key === 'sleep') hit = s.type === 'sleep' && s.start !== wk &&
-          (s.start === o || s.start === o + 1440);
-        if (!hit) return;
+        if (!s.user || !pick(s) || s.start !== o) return;
         const dur = Math.max(15, s.end - s.start);
         s.start = n;
         s.end = n + dur;
-        moved++;
       });
       list.sort(byStart);
     });
-    if (moved) {
-      const lab = { dinner: t('Dîner', 'Dinner'), wake: t('Réveil', 'Wake-up'),
-        sleep: t('Coucher', 'Bedtime') }[key];
-      toast(lab + t(' déplacé à ', ' moved to ') + newV + t(' sur toute la semaine',
-        ' for the whole week'));
-    }
+  }
+
+  /* Au chargement : les creneaux proposes (reveil, diner, coucher)
+     doivent etre a l'heure de la journee type. Repare les semaines
+     faites avant que la nouvelle heure s'applique d'elle-meme (le diner
+     restait a 19 h 30 alors que la journee type disait 21 h). */
+  function syncTypicalTimes(p) {
+    if (!p.routine) return false;
+    const cfg = p.config;
+    const wakeM = toMin(cfg.wake);
+    let sleepM = toMin(cfg.sleep);
+    if (sleepM <= wakeM) sleepM += 1440;
+    const dinM = toMin(cfg.dinner);
+    const cls = p.timetable ? p.timetable.classes : [];
+    let moved = false;
+    p.routine.forEach((list, d) => {
+      let hit = false;
+      list.forEach((s) => {
+        if (!s.gen || s.user) return;
+        const dur = Math.max(15, s.end - s.start);
+        let want = null;
+        if (isWakeSlot(s)) want = wakeM;
+        else if (isBedSlot(s)) want = sleepM;
+        else if (isDinnerSlot(s)) {
+          /* le diner a pu etre decale parce que l'heure etait prise
+             (sport, loisir, cours) : on le laisse alors ou il est */
+          const fixed = list.filter((x) => x !== s && !(x.auto && !x.user))
+            .concat(cls.filter((c) => c.day === d));
+          if (isFree(fixed, dinM, dinM + dur)) want = dinM;
+        }
+        if (want == null || s.start === want) return;
+        s.start = want;
+        s.end = want + dur;
+        hit = true;
+      });
+      if (!hit) return;
+      moved = true;
+      /* les plages de concentration proposees qui chevauchent sont retirees */
+      p.routine[d] = list.filter((x) => !(x.auto && !x.user &&
+        !(x.items && x.items.length) && list.some((y) => y !== x &&
+          !(y.auto && !y.user) && overlaps(x.start, x.end, y.start, y.end))))
+        .sort(byStart);
+    });
+    return moved;
   }
 
   /* ne refait que les plages de concentration proposees */
@@ -744,17 +894,331 @@
     !!(window.matchMedia &&
       matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+  /* =====================================================================
+     4b. LISTE : une to-do list pour ceux qui ne veulent pas de planning
+     heure par heure. Memes taches que le Planifier (D.agenda), plus
+     D.someday (« plus tard », sans date).
+     ===================================================================== */
+  const TOP_MAX = 3;
+  const ICO_STAR = svg('<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8' +
+    '-4.2-4.1 5.8-.8z"/>');
+
+  /* Une tache sans heure, ni faite ni barree, d'un jour passe passe a
+     aujourd'hui (« reportee »). Les taches a heure fixe et les taches
+     repetees chaque jour restent ou elles sont. */
+  function carryOver() {
+    const tk = todayKey();
+    const lim = dkey(addD(day0(), -30));
+    let moved = 0;
+    Object.keys(D.agenda).forEach((k) => {
+      if (k >= tk || k < lim) return;
+      const keep = [];
+      D.agenda[k].forEach((x) => {
+        if (!x.done && !x.struck && x.start == null && !x.rep) {
+          x.late = (x.late || 0) + Math.max(1,
+            Math.round((fromKey(tk) - fromKey(k)) / 864e5));
+          (D.agenda[tk] || (D.agenda[tk] = [])).push(x);
+          moved++;
+        } else keep.push(x);
+      });
+      if (keep.length) D.agenda[k] = keep;
+      else delete D.agenda[k];
+    });
+    if (moved) save();
+    return moved;
+  }
+
+  const lateTxt = (n) => (n === 1 ? t('reportée d\'hier', 'from yesterday')
+    : t('reportée · ' + n + ' j', 'carried · ' + n + ' d'));
+
+  /* ordre : a faire (avec heure d'abord), puis fait, puis barre */
+  function sortList(a) {
+    const rank = (x) => (x.struck ? 2 : x.done ? 1 : 0);
+    return a.slice().sort((x, y) => rank(x) - rank(y) ||
+      (x.start == null ? 1e4 : x.start) - (y.start == null ? 1e4 : y.start));
+  }
+
+  function listRow(x, k, opt) {
+    const today = k === todayKey();
+    const col = TYPE_COL[x.cat] || TYPE_COL.task;
+    const meta = [];
+    if (x.start != null) {
+      meta.push(ICO.clock + toHHMM(x.start) +
+        (x.end != null && x.end > x.start ? ' – ' + toHHMM(x.end) : ''));
+    }
+    if (opt && opt.date) meta.push(esc(cap(fmtShort(fromKey(k)))));
+    if (x.late && !x.done) meta.push('<i class="pl-late">' + esc(lateTxt(x.late)) + '</i>');
+    const sd = k === 'someday';
+    return '<li class="pl-task pl-li' + (x.done ? ' is-done' : '') +
+      (x.struck ? ' is-struck' : '') + (x.top ? ' is-top' : '') +
+      '" style="--c:' + col + '">' +
+      '<button type="button" class="pl-chk" data-act="lTick" data-k="' + k +
+      '" data-id="' + esc(x.id) + '" aria-pressed="' + !!x.done + '" aria-label="' +
+      t('Fait', 'Done') + '">' + ICO.check + '</button>' +
+      '<button type="button" class="pl-task-main" data-act="' + (sd ? 'sdEdit' : 'taskEdit') +
+      '" data-k="' + k + '" data-id="' + esc(x.id) + '"><span class="pl-task-t">' +
+      esc(x.title) + '</span>' + (meta.length
+        ? '<span class="pl-task-h">' + meta.join(' · ') + '</span>' : '') + '</button>' +
+      (today && !x.done && !x.struck
+        ? focusBtn(x.title, col, x.end != null && x.start != null ? x.end - x.start : 0,
+          k + '|' + x.id) : '') +
+      (today && !x.struck && (!x.done || x.top)
+        ? '<button type="button" class="pl-icon-btn pl-star" data-act="lTop" data-k="' + k +
+          '" data-id="' + esc(x.id) + '" aria-pressed="' + !!x.top + '" aria-label="' +
+          t('Importante', 'Important') + '" title="' + t('Parmi les 3 importantes du jour',
+          'One of today\'s top 3') + '">' + ICO_STAR + '</button>' : '') +
+      '</li>';
+  }
+
+  const modeSwitch = () => {
+    const list = D.mode === 'list';
+    return '<div class="pl-seg2 pl-mode" role="tablist" aria-label="' +
+      t('Affichage', 'View') + '">' +
+      '<button type="button" role="tab" data-act="mode" data-v="list" aria-selected="' +
+      list + '" class="' + (list ? 'on' : '') + '">' + t('Liste', 'List') + '</button>' +
+      '<button type="button" role="tab" data-act="mode" data-v="plan" aria-selected="' +
+      !list + '" class="' + (list ? '' : 'on') + '">' + t('Planning', 'Schedule') +
+      '</button></div>';
+  };
+
+  function listHtml() {
+    carryOver();
+    const tk = todayKey();
+    const tm = dkey(addD(day0(), 1));
+    const today = D.agenda[tk] || [];
+    const tops = sortList(today.filter((x) => x.top && !x.struck));
+    const rest = sortList(today.filter((x) => !(x.top && !x.struck)));
+    const tomorrow = sortList(D.agenda[tm] || []);
+    const later = [];
+    const lim = dkey(addD(day0(), 90));
+    Object.keys(D.agenda).sort().forEach((k) => {
+      if (k <= tm || k > lim) return;
+      D.agenda[k].forEach((x) => { if (!x.done && !x.struck) later.push([k, x]); });
+    });
+    const counted = today.filter((x) => !x.struck);
+    const nDone = counted.filter((x) => x.done).length;
+    const pct = counted.length ? Math.round(nDone / counted.length * 100) : 0;
+    const where = ui.quick || 'today';
+    const sec = (cls, title, count, body, empty) => '<section class="pl-todo pl-lsec ' +
+      cls + '"><div class="pl-todo-head"><h4>' + title + '</h4>' +
+      (count ? '<span class="pl-lcount">' + count + '</span>' : '') + '</div>' +
+      (body ? '<ul class="pl-tasks">' + body + '</ul>'
+        : '<p class="pl-empty">' + empty + '</p>') + '</section>';
+
+    return headHtml(t('Planifier la discipline', 'Plan your discipline'), '',
+      modeSwitch() + '<div class="pl-ring" style="--p:' + pct + '" title="' +
+      t('Faites aujourd\'hui', 'Done today') + '"><b>' + pct + '%</b></div>') +
+      '<form class="pl-quick" data-form="quick" autocomplete="off">' +
+      '<input class="pl-input pl-grow" name="q" maxlength="80" enterkeyhint="done" ' +
+      'placeholder="' + esc(t('Ajouter une tâche…', 'Add a task…')) + '" aria-label="' +
+      esc(t('Nouvelle tâche', 'New task')) + '">' +
+      '<button type="submit" class="pl-btn pl-btn-primary pl-quick-go" aria-label="' +
+      t('Ajouter', 'Add') + '">' + ICO.plus + '</button>' +
+      '<div class="pl-quick-when" role="radiogroup">' +
+      [['today', t("Aujourd'hui", 'Today')], ['tomorrow', t('Demain', 'Tomorrow')],
+        ['later', t('Plus tard', 'Later')]].map((w) => '<button type="button" ' +
+        'data-act="quickWhen" data-v="' + w[0] + '" role="radio" aria-checked="' +
+        (where === w[0]) + '" class="' + (where === w[0] ? 'on' : '') + '">' + w[1] +
+        '</button>').join('') + '</div></form>' +
+      sec('pl-ltop', ICO_STAR + t('Les 3 importantes', 'Top 3'),
+        tops.length ? tops.length + '/' + TOP_MAX : '',
+        tops.map((x) => listRow(x, tk)).join(''),
+        t('Touche l\'étoile d\'une tâche d\'aujourd\'hui : ce que tu dois faire ' +
+          'en premier.', 'Tap the star on one of today\'s tasks: what you must do first.')) +
+      sec('pl-ltoday', t("Aujourd'hui", 'Today'),
+        counted.length ? nDone + '/' + counted.length : '',
+        rest.map((x) => listRow(x, tk)).join(''),
+        tops.length ? t('Rien d\'autre pour aujourd\'hui.', 'Nothing else today.')
+          : t('Rien pour aujourd\'hui. Écris ta première tâche au-dessus.',
+            'Nothing today. Write your first task above.')) +
+      sec('pl-ltomorrow', t('Demain', 'Tomorrow'), '',
+        tomorrow.map((x) => listRow(x, tm)).join(''),
+        t('Rien de prévu.', 'Nothing planned.')) +
+      sec('pl-llater', t('Plus tard', 'Later'), '',
+        later.map((p) => listRow(p[1], p[0], { date: true })).join('') +
+        D.someday.map((x) => listRow(x, 'someday')).join(''),
+        t('Les idées et les choses sans date vont ici.',
+          'Ideas and undated things go here.')) +
+      '<p class="pl-fine pl-lnote">' + t('Une tâche sans heure non faite passe ' +
+        'au lendemain.', 'An undone task without a time moves to the next day.') +
+      '</p>';
+  }
+
+  function quickAdd(form) {
+    const inp = form.elements.q;
+    const title = inp.value.trim().slice(0, 80);
+    if (!title) { inp.focus(); return; }
+    const where = ui.quick || 'today';
+    const x = { id: uid('tk'), title: title, cat: 'prod', done: false, struck: false };
+    if (where === 'later') {
+      D.someday.unshift(x);
+    } else {
+      const k = where === 'tomorrow' ? dkey(addD(day0(), 1)) : todayKey();
+      x.start = null;
+      x.end = null;
+      (D.agenda[k] || (D.agenda[k] = [])).push(x);
+    }
+    save();
+    vib(8);
+    ui.focusQuick = true;
+    render();
+  }
+
+  /* trouver une tache de la liste : [liste, tache] */
+  function listFind(k, id) {
+    const l = k === 'someday' ? D.someday : (D.agenda[k] || []);
+    return [l, l.find((y) => y.id === id) || null];
+  }
+
+  function listTick(k, id) {
+    const f = listFind(k, id);
+    const x = f[1];
+    if (!x) return;
+    if (k === 'someday') {
+      /* fait depuis « plus tard » : rangee dans la journee */
+      f[0].splice(f[0].indexOf(x), 1);
+      x.start = null;
+      x.end = null;
+      (D.agenda[todayKey()] || (D.agenda[todayKey()] = [])).push(x);
+      k = todayKey();
+    }
+    setTaskDone(k, x, !x.done);
+    save();
+    if (x.done) vib(8);
+    render();
+  }
+
+  /* fait / pas fait : la date du jour est notee (la serie la compte) */
+  function setTaskDone(k, x, on) {
+    x.done = on;
+    if (on) {
+      x.struck = false;
+      x.doneOn = todayKey();
+      setTimeout(() => document.dispatchEvent(new CustomEvent('justdo:action',
+        { detail: { kind: 'plan', date: todayKey() } })), 0);
+    } else {
+      delete x.doneOn;
+    }
+    /* meme tache dans Focus : cochee / decochee aussi */
+    if (window.pomoRefDone) {
+      try { window.pomoRefDone(x.id, on); } catch (e) { /* */ }
+    }
+  }
+
+  function listTop(k, id) {
+    const x = listFind(k, id)[1];
+    if (!x) return;
+    if (!x.top) {
+      const n = (D.agenda[k] || []).filter((y) => y.top && !y.struck).length;
+      if (n >= TOP_MAX) {
+        toast(t('3 au maximum : retire d\'abord une étoile.',
+          '3 at most: remove a star first.'));
+        return;
+      }
+      x.top = true;
+    } else {
+      delete x.top;
+    }
+    save();
+    vib(6);
+    render();
+  }
+
+  /* tache « plus tard » : titre, date (vide = reste plus tard), type */
+  function openSomeday(id) {
+    const f = listFind('someday', id);
+    const x = f[1];
+    if (!x) return;
+    openDlg('<div class="dlg-head"><h3>' + t('Plus tard', 'Later') + '</h3></div>' +
+      '<label class="pl-flab">' + t('Quoi ?', 'What?') + '</label>' +
+      '<input class="pl-input pl-wide" name="title" maxlength="120" required value="' +
+      esc(x.title) + '">' +
+      '<label class="pl-flab">' + t('Quand ? (vide = plus tard)', 'When? (empty = later)') +
+      '</label><input class="pl-input pl-wide" type="date" name="date" value="">' +
+      '<label class="pl-flab">' + t('Type', 'Type') + '</label>' + catChips(x.cat, 'cat') +
+      '<div class="dlg-actions"><button type="button" class="ghost danger" data-x="del">' +
+      t('Supprimer', 'Delete') + '</button><span class="sp"></span>' +
+      '<button type="button" class="ghost" data-x="cancel">' + t('Annuler', 'Cancel') +
+      '</button><button type="submit" class="primary">' + t('Enregistrer', 'Save') +
+      '</button></div>', (dlg) => {
+      const fm = dlg.querySelector('form');
+      dlg.querySelector('[data-x="cancel"]').onclick = () => dlg.close();
+      dlg.querySelector('[data-x="del"]').onclick = () => {
+        const i = f[0].indexOf(x);
+        if (i >= 0) f[0].splice(i, 1);
+        D.deleted[x.id] = Date.now();
+        save();
+        dlg.close();
+        render();
+        toast(t('Tâche supprimée', 'Task deleted'), t('Annuler', 'Undo'), () => {
+          D.someday.splice(Math.max(0, i), 0, x);
+          delete D.deleted[x.id];
+          save();
+          render();
+        });
+      };
+      fm.onsubmit = (e) => {
+        e.preventDefault();
+        const title = fm.elements.title.value.trim();
+        if (!title) return;
+        x.title = title.slice(0, 120);
+        x.cat = (fm.querySelector('input[name="cat"]:checked') || {}).value || x.cat;
+        const d = fm.elements.date.value;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+          f[0].splice(f[0].indexOf(x), 1);
+          x.start = null;
+          x.end = null;
+          (D.agenda[d] || (D.agenda[d] = [])).push(x);
+          toast(t('Programmée pour le ', 'Scheduled for ') + fmtShort(fromKey(d)));
+        }
+        save();
+        dlg.close();
+        render();
+      };
+    });
+  }
+
+  /* premier lancement : liste ou planning ? */
+  function chooseHtml() {
+    const card = (v, ico, title, sub) => '<button type="button" class="pl-big pl-choice" ' +
+      'data-act="mode" data-v="' + v + '">' + ico + '<span><b>' + title + '</b><small>' +
+      sub + '</small></span></button>';
+    return headHtml(t('Planifier la discipline', 'Plan your discipline'),
+      t('Comment tu veux t\'organiser ? Tu pourras changer à tout moment.',
+        'How do you want to get organised? You can switch any time.'), tutoBtn()) +
+      '<section class="pl-hero"><div class="pl-hero-glow" aria-hidden="true"></div>' +
+      '<div class="pl-hero-acts pl-choices">' +
+      card('list', ICO.check, t('Une liste de choses à faire', 'A to-do list'),
+        t('Simple : tu notes, tu coches. Les 3 importantes en haut.',
+          'Simple: write it, tick it. Your top 3 first.')) +
+      card('plan', ICO.cal, t('Un planning heure par heure', 'An hour-by-hour schedule'),
+        t('Ton emploi du temps devient une journée complète, du réveil au coucher.',
+          'Your timetable becomes a full day, from waking up to bedtime.')) +
+      '</div></section>';
+  }
+
   function render() {
     const r = root();
     if (!r) return;
     const sc = screenNow();
     let h = '';
     if (sc === 'start') h = startHtml();
+    else if (sc === 'list') h = listHtml();
+    else if (sc === 'choose') h = chooseHtml();
     else if (sc === 'scan') h = scanHtml();
     else if (sc === 'review') h = reviewHtml();
     else if (sc === 'rhythm') h = rhythmHtml();
     else h = boardHtml();
+    /* bascule Liste / Planning en haut du planning */
+    if (sc === 'board' || sc === 'start') {
+      h = h.replace('<div class="pl-head-act">', '<div class="pl-head-act">' + modeSwitch());
+    }
     r.innerHTML = '<div class="pl-wrap pl-sc-' + sc + '">' + h + '</div>';
+    if (sc === 'list' && ui.focusQuick) {
+      ui.focusQuick = false;
+      const q = r.querySelector('.pl-quick input');
+      if (q) q.focus({ preventScroll: true });
+    }
     if (sc === 'rhythm') bindRhythm(r);
     if (sc === 'board') afterBoard(r);
     ui.lastView = sc === 'board' ? D.view : sc;
@@ -1095,9 +1559,10 @@
 
   /* Bouton Focus : lance le Pomodoro sur ce creneau ou cette tache
      (seulement aujourd'hui, et pas une fois l'heure passee) */
-  function focusBtn(title, color, mins) {
+  function focusBtn(title, color, mins, ref) {
     if (typeof window.pomoFocus !== 'function') return '';
     return '<button type="button" class="pl-focus" data-act="focus" ' +
+      (ref ? 'data-ref="' + esc(ref) + '" ' : '') +
       'data-title="' + esc(title) + '" data-c="' + esc(color) + '" ' +
       'data-m="' + (mins || 0) + '" aria-label="' +
       t('Lancer un Pomodoro : ', 'Start a Pomodoro: ') + esc(title) + '">' +
@@ -1120,7 +1585,7 @@
       (k === todayKey() && !x.done && !x.struck &&
         !(x.end != null && x.end <= nowMin())
         ? focusBtn(x.title, TYPE_COL[x.cat] || TYPE_COL.task,
-          x.end != null && x.start != null ? x.end - x.start : 0)
+          x.end != null && x.start != null ? x.end - x.start : 0, k + '|' + x.id)
         : '') +
       '<button type="button" class="pl-icon-btn pl-strike" data-act="taskStrike" ' +
       'data-k="' + k + '" data-id="' + esc(x.id) + '" aria-pressed="' +
@@ -1161,8 +1626,7 @@
     if (s.auto && !(s.items && s.items.length)) {
       sub.push(t('touche pour écrire tes tâches', 'tap to add your tasks'));
     }
-    const isBed = s.type === 'sleep' && s.gen && s.start >= toMin(D.config.sleep) - 1 &&
-      s.end - s.start === 60;
+    const isBed = s.gen && isBedSlot(s) && s.end - s.start === 60;
     return '<li class="pl-ev t-' + s.type + (done ? ' is-done' : '') +
       (state.now ? ' is-now' : '') + (state.past ? ' is-past' : '') +
       (s.type === 'school' ? ' is-class' : '') + '" style="--c:' + colOf(s) +
@@ -1756,6 +2220,12 @@
     if (!s) return;
     const isClass = s.src === 'class';
     const dateLab = fmtShort(fromKey(k));
+    /* reveil, diner, coucher : des habitudes de tous les jours */
+    const daily = s.src === 'routine' && (isWakeSlot(s) || isBedSlot(s) || isDinnerSlot(s));
+    const scope0 = s.src === 'once' ? 'day' : daily ? 'all' : 'week';
+    const dn = daysList()[dow(fromKey(k))].toLowerCase();
+    const everyDow = isEN() ? 'Every ' + daysList()[dow(fromKey(k))]
+      : 'Tous les ' + dn + 's';
     const items = (s.items || []).join('\n');
     const types = [['prod', t('Travail perso', 'Study')], ['sport', t('Sport', 'Workout')],
       ['hobby', t('Loisir', 'Free time')], ['meal', t('Repas', 'Meal')],
@@ -1790,11 +2260,14 @@
         'Tu le retrouveras sur l\'accueil au bon moment.',
       'Decide now what you will do, and when. You will see it on Today at the right time.') +
       '</p>' +
-      '<div class="pl-scope"><label class="pl-cat"><input type="radio" ' +
-      'name="scope" value="week"' + (s.src === 'once' ? ' disabled' : ' checked') +
-      '><span>' + t('Chaque semaine', 'Every week') + '</span></label>' +
+      '<div class="pl-scope">' + (s.src === 'once' ? '' :
+        '<label class="pl-cat"><input type="radio" name="scope" value="week"' +
+        (scope0 === 'week' ? ' checked' : '') + '><span>' + everyDow + '</span></label>' +
+        (isClass ? '' : '<label class="pl-cat"><input type="radio" name="scope" ' +
+          'value="all"' + (scope0 === 'all' ? ' checked' : '') + '><span>' +
+          t('Tous les jours', 'Every day') + '</span></label>')) +
       '<label class="pl-cat"><input type="radio" name="scope" value="day"' +
-      (s.src === 'once' ? ' checked' : '') + '><span>' +
+      (scope0 === 'day' ? ' checked' : '') + '><span>' +
       t('Ce jour seulement', 'This day only') + '</span></label></div>' +
       '<div class="dlg-actions pl-dlg-acts">' +
       '<button type="button" class="ghost danger" data-x="del">' +
@@ -1837,11 +2310,63 @@
     });
   }
 
+  /* une proposition modifiee ou retiree ne doit pas revenir quand la
+     semaine est refaite */
+  function forgetGen(d, it) {
+    if (it.gen && !it.user) D.removed[genKey(d, it)] = Date.now();
+  }
+  /* sport fixe ou loisir retire de la semaine : la journee type suit */
+  function dropFromRhythm(d, it) {
+    if (!it.gen || it.user) return;
+    const cfg = D.config;
+    if (it.type === 'sport' && cfg.sportMode === 'fixed' && cfg.fixedSport[d]) {
+      cfg.fixedSport[d].enabled = false;
+      delete D.removed[genKey(d, it)];
+    } else if (it.type === 'hobby') {
+      const i = cfg.hobbies.findIndex((hb) => parseInt(hb.day, 10) === d &&
+        (hb.title || t('Loisir', 'Hobby')) === it.title);
+      if (i >= 0) {
+        cfg.hobbies.splice(i, 1);
+        delete D.removed[genKey(d, it)];
+      }
+    }
+  }
+  const sameSlot = (a, b) => a.type === b.type && a.title === b.title;
+
   function updateSlot(k, s, patch, scope) {
     if (s.src === 'once') {
       const o = ovw(k);
       const it = o.add.find((x) => x.id === s.id);
       if (it) Object.assign(it, patch);
+    } else if (scope === 'all' && s.src === 'routine') {
+      const daily = isWakeSlot(s) ? 'wake' : isBedSlot(s) ? 'sleep'
+        : isDinnerSlot(s) ? 'dinner' : '';
+      const plain = patch.title === s.title && patch.type === s.type &&
+        !(patch.items && patch.items.length) && !patch.ifThen;
+      if (daily && plain && s.gen && !s.user) {
+        /* reveil / diner / coucher pour tous les jours = la journee type */
+        const old = D.config[daily];
+        const nv = toHHMM(patch.start);
+        D.config[daily] = nv;
+        if (daily === 'dinner') D.config.dinnerDur = Math.max(15, patch.end - patch.start);
+        if (old !== nv) applyTime(daily, old, nv);
+        applyRhythm();
+        render();
+        return;
+      }
+      D.routine.forEach((list, d) => {
+        list.forEach((it) => {
+          if (!sameSlot(it, s)) return;
+          forgetGen(d, it);
+          const p2 = Object.assign({}, patch);
+          if (it.id !== s.id && !(patch.items && patch.items.length)) delete p2.items;
+          Object.assign(it, p2);
+          it.user = true;
+          delete it.gen;
+          if (it.items && it.items.length) delete it.auto;
+        });
+        list.sort(byStart);
+      });
     } else if (scope === 'week') {
       if (s.src === 'class') {
         const c = D.timetable.classes.find((x) => 'c:' + x.id === s.id);
@@ -1856,6 +2381,7 @@
         const d = dow(fromKey(k));
         const it = D.routine[d].find((x) => x.id === s.id);
         if (it) {
+          forgetGen(d, it);
           Object.assign(it, patch);
           it.user = true;
           delete it.gen;
@@ -1888,9 +2414,23 @@
     if (s.src === 'once') {
       const o = ovw(k);
       o.add = o.add.filter((x) => x.id !== s.id);
+    } else if (scope === 'all' && s.src === 'routine') {
+      D.routine.forEach((list, d) => {
+        D.routine[d] = list.filter((x) => {
+          if (!sameSlot(x, s)) return true;
+          forgetGen(d, x);
+          dropFromRhythm(d, x);
+          return false;
+        });
+      });
     } else if (scope === 'week' && s.src === 'routine') {
       const d = dow(fromKey(k));
-      D.routine[d] = D.routine[d].filter((x) => x.id !== s.id);
+      D.routine[d] = D.routine[d].filter((x) => {
+        if (x.id !== s.id) return true;
+        forgetGen(d, x);
+        dropFromRhythm(d, x);
+        return false;
+      });
     } else {
       const o = ovw(k);
       if (o.skip.indexOf(s.id) < 0) o.skip.push(s.id);
@@ -1994,7 +2534,7 @@
     if (edtLoading) return edtLoading;
     edtLoading = new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'edt.js?v=1.2.4';
+      s.src = 'edt.js?v=1.5.0';
       s.onload = () => (window.JustDoEDT ? res(window.JustDoEDT) : rej(new Error('edt')));
       s.onerror = () => { edtLoading = null; rej(new Error('edt')); };
       document.head.appendChild(s);
@@ -2078,7 +2618,7 @@
     const classes = (ui.draft ? ui.draft.classes : []).map((c) => ({
       id: c.id, day: c.day, start: c.start, end: c.end, subject: c.subject,
       room: c.room || '', color: c.color || subjectColor(c.subject),
-      week: c.week || null
+      week: c.week || null, ifThen: c.ifThen || ''
     }));
     D.timetable = classes.length
       ? { classes: classes, source: ui.draft.source || 'manual', updated: Date.now() }
@@ -2164,8 +2704,7 @@
       case 'taskDone': {
         const x = (D.agenda[k] || []).find((y) => y.id === id);
         if (!x) return;
-        x.done = !x.done;
-        if (x.done) x.struck = false;
+        setTaskDone(k, x, !x.done);
         save();
         if (x.done) vib(8);
         render();
@@ -2182,6 +2721,27 @@
         break;
       }
       case 'taskEdit': openTask(k, id); break;
+      case 'mode': {
+        const v = el.getAttribute('data-v') === 'list' ? 'list' : 'plan';
+        D.mode = v;
+        ui.screen = null;
+        save();
+        render();
+        window.scrollTo(0, 0);
+        break;
+      }
+      case 'quickWhen':
+        ui.quick = el.getAttribute('data-v');
+        root().querySelectorAll('.pl-quick-when button').forEach((b) => {
+          const on = b === el;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-checked', on);
+        });
+        { const q = root().querySelector('.pl-quick input'); if (q) q.focus(); }
+        break;
+      case 'lTick': listTick(k, id); break;
+      case 'lTop': listTop(k, id); break;
+      case 'sdEdit': openSomeday(id); break;
       case 'addTask':
         openTask(k || (D.view === 'day' ? dkey(ui.cursor)
           : (dkey(ui.cursor) < todayKey() ? todayKey() : dkey(ui.cursor))));
@@ -2199,7 +2759,8 @@
         window.pomoFocus({
           title: el.getAttribute('data-title'),
           color: el.getAttribute('data-c'),
-          est: mins ? Math.max(1, Math.round(mins / 30)) : 1
+          est: mins ? Math.max(1, Math.round(mins / 30)) : 1,
+          ref: el.getAttribute('data-ref') || ''
         });
         break;
       }
@@ -2253,17 +2814,21 @@
         render();
         break;
       case 'sportMode':
+        if (D.config.sportMode === el.getAttribute('data-v')) return;
         D.config.sportMode = el.getAttribute('data-v');
+        applyRhythm('sport');
         render();
         break;
       case 'hbDel':
         D.config.hobbies.splice(parseInt(el.getAttribute('data-i'), 10), 1);
+        applyRhythm();
         render();
         break;
       case 'hbAdd':
         D.config.hobbies.push({
           day: 5, title: t('Loisir', 'Free time'), start: '15:00', end: '17:00'
         });
+        applyRhythm('hobby');
         render();
         break;
       case 'hbPreset': {
@@ -2271,13 +2836,14 @@
         D.config.hobbies.push({
           title: p[0], day: parseInt(p[1], 10), start: p[2], end: p[3]
         });
+        applyRhythm('hobby');
         render();
         break;
       }
       case 'generate': {
         const first = !hasRoutine();
         const run = () => {
-          rebuildRoutine();
+          rebuildRoutine(true);
           ui.screen = null;
           ui.cursor = day0();
           D.view = 'day';
@@ -2342,8 +2908,9 @@
       }
       const old = D.config[key];
       D.config[key] = el.hasAttribute('data-num') ? parseInt(el.value, 10) : el.value;
-      if (el.type === 'time' && old !== el.value) applyTime(key, old, el.value);
-      save();
+      if (String(old) === String(D.config[key])) return;
+      if (el.type === 'time') applyTime(key, old, el.value);
+      applyRhythm(key === 'sportCount' || key === 'sportDur' ? 'sport' : '');
       return;
     }
     if (el.getAttribute('data-act-change') === 'abNow') {
@@ -2355,18 +2922,37 @@
     if (el.hasAttribute('data-fs')) {
       const i = parseInt(el.getAttribute('data-fs'), 10);
       const f = el.getAttribute('data-f');
+      const fs = D.config.fixedSport[i];
+      if (!fs) return;
       if (el.type === 'checkbox') {
-        D.config.fixedSport[i][f] = el.checked;
+        fs[f] = el.checked;
+        applyRhythm('sport');
         render();
-      } else {
-        D.config.fixedSport[i][f] = f === 'duration' ? parseInt(el.value, 10) : el.value;
+        return;
       }
+      if (el.type === 'time' && !/^\d{2}:\d{2}$/.test(el.value)) {
+        el.value = fs[f];
+        return;
+      }
+      fs[f] = f === 'duration' ? parseInt(el.value, 10) : el.value;
+      applyRhythm('sport');
       return;
     }
     if (el.hasAttribute('data-hb')) {
       const i = parseInt(el.getAttribute('data-hb'), 10);
       const f = el.getAttribute('data-f');
-      D.config.hobbies[i][f] = f === 'day' ? parseInt(el.value, 10) : el.value;
+      const hb = D.config.hobbies[i];
+      if (!hb) return;
+      if (el.type === 'time' && !/^\d{2}:\d{2}$/.test(el.value)) {
+        el.value = hb[f];
+        return;
+      }
+      if (f === 'title' && !el.value.trim()) {
+        el.value = hb.title;
+        return;
+      }
+      hb[f] = f === 'day' ? parseInt(el.value, 10) : (f === 'title' ? el.value.trim() : el.value);
+      applyRhythm('hobby');
     }
   }
   function bindRhythm() { /* tout passe par onChange / onClick */ }
@@ -2448,8 +3034,7 @@
       const k = dkey(d);
       slotsOn(d).forEach((s) => {
         if (s.type === 'meal' || s.type === 'travel') return;
-        const isBed = s.type === 'sleep' && s.gen &&
-          s.start >= toMin(D.config.sleep) - 1;
+        const isBed = s.gen && isBedSlot(s);
         if (s.type === 'sleep' && !isBed) return;
         if (i === 0 && s.start <= nm) return;
         const title = isBed ? t('Coucher', 'Bedtime')
@@ -2576,8 +3161,49 @@
 
   /* lecture seule pour l'accueil : resume du jour */
   window.JustDoPlan = {
+    /* Focus : tache finie la-bas, cochee ici (ref = « date|id ») */
+    checkRef: function (ref) {
+      const p = String(ref || '').split('|');
+      if (p.length !== 2) return;
+      const x = (D.agenda[p[0]] || []).find((y) => y.id === p[1]) ||
+        Object.keys(D.agenda).reduce((f, dk) => f ||
+          D.agenda[dk].find((y) => y.id === p[1]), null);
+      if (!x || x.done) return;
+      setTaskDone(p[0], x, true);
+      save();
+      const r = root();
+      if (r && !r.classList.contains('hidden')) render();
+    },
+    /* taches du jour a faire, pour Focus (mode Liste seulement) */
+    todayTasks: function () {
+      if (D.mode !== 'list') return null;
+      carryOver();
+      const k = todayKey();
+      const a = (D.agenda[k] || []).filter((x) => !x.done && !x.struck);
+      return a.filter((x) => x.top).concat(a.filter((x) => !x.top))
+        .map((x) => ({ id: x.id, title: x.title, ref: k + '|' + x.id }));
+    },
+    /* tache creee dans Focus : ajoutee a la liste du jour (mode Liste) */
+    addToday: function (title) {
+      if (D.mode !== 'list') return '';
+      const k = todayKey();
+      const x = { id: uid('tk'), title: String(title).slice(0, 80), start: null,
+        end: null, cat: 'prod', done: false, struck: false };
+      (D.agenda[k] || (D.agenda[k] = [])).push(x);
+      save();
+      return k + '|' + x.id;
+    },
+    /* resume de la liste du jour (accueil, mode Liste) */
+    list: function () {
+      if (D.mode !== 'list') return null;
+      carryOver();
+      const a = (D.agenda[todayKey()] || []).filter((x) => !x.struck);
+      const next = a.find((x) => x.top && !x.done) || a.find((x) => !x.done) || null;
+      return { total: a.length, done: a.filter((x) => x.done).length,
+        next: next ? next.title : null };
+    },
     today: function () {
-      if (!hasRoutine()) return null;
+      if (!hasRoutine() || D.mode === 'list') return null;
       const d = day0();
       const slots = slotsOn(d);
       const nm = nowMin();
@@ -2589,11 +3215,10 @@
     },
     /* moment present pour l'accueil : creneau en cours ou prochain */
     now: function () {
-      if (!hasRoutine()) return null;
+      if (!hasRoutine() || D.mode === 'list') return null;
       const d = day0();
       const k = dkey(d);
-      const slots = slotsOn(d).filter((s) => !(s.type === 'sleep' && s.gen &&
-        s.start < toMin(D.config.sleep) - 1));
+      const slots = slotsOn(d).filter((s) => !(s.gen && isWakeSlot(s)));
       const nm = nowMin();
       const m = currentMoment(slots, nm);
       if (!m) return null;
@@ -2647,6 +3272,12 @@
     ensureNav();
     r.addEventListener('click', onClick);
     r.addEventListener('change', onChange);
+    r.addEventListener('submit', (e) => {
+      const f = e.target.closest('form[data-form="quick"]');
+      if (!f) return;
+      e.preventDefault();
+      quickAdd(f);
+    });
     r.addEventListener('touchstart', onTouchStart, { passive: true });
     r.addEventListener('touchend', onTouchEnd, { passive: true });
     r.addEventListener('animationend', (e) => {

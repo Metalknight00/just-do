@@ -1561,3 +1561,52 @@ html.perf-mode .pl-task-t { transition: none; }
 }
 
 /* fin de planning.css */
+
+
+/* ---------- Vue Liste (to-do) ---------- */
+.pl-mode { margin: 0; padding: 2px; border-radius: 11px; }
+.pl-mode button { padding: 6px 14px; font-size: 12.5px; border-radius: 9px; }
+.pl-sc-list { display: grid; gap: 12px; }
+.pl-sc-list .pl-head { align-items: center; }
+.pl-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(212, 175, 90, .22);
+  border-radius: var(--rad);
+  background: var(--pl-card);
+}
+.pl-quick .pl-input { min-height: 44px; font-size: 15px; }
+.pl-quick-go { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.pl-quick-go svg { width: 18px; height: 18px; }
+.pl-quick-when { display: flex; gap: 6px; flex-basis: 100%; }
+.pl-quick-when button {
+  padding: 6px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 99px;
+  color: var(--mut);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background .2s, color .2s, border-color .2s;
+}
+.pl-quick-when button.on { color: #f3dca0; border-color: var(--pg-l); background: var(--pg-d); }
+.pl-lsec .pl-todo-head h4 { display: inline-flex; align-items: center; gap: 6px; }
+.pl-lsec .pl-todo-head h4 svg { width: 15px; height: 15px; color: var(--pg); fill: currentColor; }
+.pl-lcount { color: var(--mut); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pl-ltop { border-color: rgba(212, 175, 90, .4); }
+.pl-ltomorrow, .pl-llater { background: var(--pl-card); border-color: var(--pl-line); }
+.pl-ltomorrow .pl-todo-head h4, .pl-llater .pl-todo-head h4 { color: var(--mut); }
+.pl-late { font-style: normal; color: #e7a35c; }
+.pl-star { width: 34px; height: 34px; border-color: transparent; color: #6f6f80; }
+.pl-star svg { width: 17px; height: 17px; }
+.pl-star[aria-pressed="true"] { color: var(--pg); }
+.pl-star[aria-pressed="true"] svg { fill: currentColor; }
+.pl-li.is-top { background: rgba(212, 175, 90, .07); }
+.pl-lnote { margin: 2px 4px 0; }
+.pl-choices { grid-template-columns: 1fr; }
+.pl-choice { min-height: 78px; }
+.pl-choice svg { flex: none; }
+@media (min-width: 620px) {
+  .pl-choices { grid-template-columns: 1fr 1fr; }
+}

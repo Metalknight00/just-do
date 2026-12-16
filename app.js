@@ -187,6 +187,7 @@ const I18N = {
     sessHint:
       'Une activité supprimée laisse ses anciennes cases en gris.',
     sessNone: 'Crée une activité pour pouvoir la choisir.',
+    sessMulti: 'Tu peux en choisir plusieurs.',
     oldSession: 'Ancienne activité',
     perfTitle: 'Mode performance',
     perfDesc:
@@ -274,6 +275,7 @@ const I18N = {
     sessHint:
       'A deleted activity leaves its old squares in grey.',
     sessNone: 'Create an activity to be able to pick it.',
+    sessMulti: 'You can pick several.',
     oldSession: 'Old activity',
     perfTitle: 'Performance mode',
     perfDesc:
@@ -374,10 +376,20 @@ const catLabel = (tr, id) => {
   const c = tr.cats && tr.cats.find(x => x[0] === id);
   return c ? c[1][lang] : '';
 };
+/* Activites d'un jour de sport : plusieurs possibles (cats), l'ancien
+   format n'en avait qu'une (cat), toujours rempli pour la compatibilite */
+const catsOf = r => {
+  if (!r) return [];
+  if (Array.isArray(r.cats) && r.cats.length) return r.cats;
+  return r.cat ? [r.cat] : [];
+};
+/* nombre de seances d'un jour : au moins 1 si le jour est note */
+const sessCount = r => Math.max(1, catsOf(r).length);
 const valueText = (tr, r) => {
   if (tr.kind === 'binary') {
     if (tr === TRACKERS.gym) {
-      return catLabel(tr, r.cat) || t('oldSession');
+      const names = catsOf(r).map(id => catLabel(tr, id) || t('oldSession'));
+      return names.length ? names.join(' + ') : t('oldSession');
     }
     return tr.name[lang];
   }
@@ -504,10 +516,10 @@ const small = () =>
 let start = null, visits = null;
 let cur = 'sleep', page = 0, filter = 'all';
 let periodW = small() ? 13 : 26;
-let editDate = null, entryVal = 0, entryCat = null;
+let editDate = null, entryVal = 0, entryCat = null, entryCats = [];
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -1192,7 +1204,7 @@ $('#filters').onclick = e => {
 function renderStats() {
   const tr = TRACKERS[cur], rec = data[cur];
   const keys = Object.keys(rec)
-    .filter(k => filter === 'all' || rec[k].cat === filter)
+    .filter(k => filter === 'all' || catsOf(rec[k]).indexOf(filter) >= 0)
     .sort();
   const set = new Set(keys);
   let d = today0();
@@ -1218,11 +1230,15 @@ function renderStats() {
   ];
   if (tr.kind === 'binary') {
     const from = iso(addDays(today0(), -6));
+    /* sport : chaque activite du jour compte comme une seance (sauf
+       quand on filtre sur une seule activite) */
+    const n = k => (cur === 'gym' && filter === 'all' ? sessCount(rec[k]) : 1);
+    const sum = ks => ks.reduce((a, k) => a + n(k), 0);
     cards.push({
-      v: keys.length, f: int, l: t(tr.cnt || 'sessions')
+      v: sum(keys), f: int, l: t(tr.cnt || 'sessions')
     });
     cards.push({
-      v: keys.filter(k => k >= from).length,
+      v: sum(keys.filter(k => k >= from)),
       f: int, l: t('last7')
     });
   } else {
@@ -1258,8 +1274,16 @@ function countUp(el, to, f) {
 function cellOf(tr, rc) {
   if (tr.kind === 'hours') return ['c-' + tr.rate(rc.value), ''];
   if (cur === 'gym') {
-    const col = sessionColor(rc.cat);
-    return col ? ['c-s dot', `--cc:${col};`] : ['c-x dot', ''];
+    const cols = catsOf(rc).map(sessionColor).filter(Boolean);
+    if (!cols.length) return ['c-x dot', ''];
+    if (cols.length === 1) return ['c-s dot', `--cc:${cols[0]};`];
+    /* plusieurs activites : la case est partagee entre leurs couleurs */
+    const step = 100 / cols.length;
+    const stops = cols.map((c, i) =>
+      `color-mix(in srgb,${c} 62%,#08080e) ${(i * step).toFixed(1)}% ` +
+      `${((i + 1) * step).toFixed(1)}%`).join(',');
+    return ['c-s c-multi dot',
+      `--cc:${cols[0]};background:linear-gradient(135deg,${stops});`];
   }
   return ['c-s dot', `--cc:${safeColor(tr.color)};`];
 }
@@ -1303,7 +1327,7 @@ function renderHeat() {
         const [cc, ss] = cellOf(tr, rc);
         cls += ' ' + cc;
         st = ss;
-        if (filter !== 'all' && rc.cat !== filter) cls += ' dim';
+        if (filter !== 'all' && catsOf(rc).indexOf(filter) < 0) cls += ' dim';
       } else {
         cls += ' c-n';
       }
@@ -1338,7 +1362,7 @@ function legendItems(tr) {
       c: 'c-s dot', st: `--cc:${s.color}`, l: s.name
     }));
     const old = Object.keys(data.gym).some(
-      k => !sessionColor(data.gym[k].cat)
+      k => !catsOf(data.gym[k]).some(id => sessionColor(id))
     );
     if (old) a.push({ c: 'c-x dot', st: '', l: t('oldSession') });
     return a;
@@ -1440,6 +1464,10 @@ function openEntry(key) {
   editDate = key;
   entryVal = ex ? ex.value : tr.def;
   entryCat = ex ? ex.cat : (has ? tr.cats[0][0] : null);
+  /* sport : plusieurs activites le meme jour */
+  entryCats = cur === 'gym'
+    ? (ex ? catsOf(ex).slice() : (has ? [tr.cats[0][0]] : []))
+    : [];
   $('#e-title').textContent = tr.name[lang];
   $('#e-date').textContent = longDate(parseISO(key));
   $('#e-val-wrap').classList.toggle('hidden',
@@ -1455,9 +1483,11 @@ function openEntry(key) {
   }
   if (has) {
     $('#e-cats').innerHTML = tr.cats.map(([id, l]) =>
-      chipHTML('data-c', id, l[lang], id === entryCat,
+      chipHTML('data-c', id, l[lang],
+        cur === 'gym' ? entryCats.indexOf(id) >= 0 : id === entryCat,
         cur === 'gym' ? sessionColor(id) : null)
-    ).join('');
+    ).join('') + (cur === 'gym' && tr.cats.length > 1
+      ? `<span class="cfg-hint e-multi">${escHTML(t('sessMulti'))}</span>` : '');
   } else if (cur === 'gym') {
     $('#e-cats').innerHTML =
       `<span class="cfg-hint">${escHTML(t('sessNone'))}</span>`;
@@ -1490,13 +1520,37 @@ $('#e-val-wrap').onclick = e => {
 $('#e-cats').onclick = e => {
   const b = e.target.closest('[data-c]');
   if (!b) return;
-  entryCat = b.dataset.c;
+  const id = b.dataset.c;
+  if (cur === 'gym') {
+    const i = entryCats.indexOf(id);
+    if (i >= 0) {
+      /* il reste toujours au moins une activite cochee */
+      if (entryCats.length === 1) return;
+      entryCats.splice(i, 1);
+    } else {
+      entryCats.push(id);
+    }
+    b.classList.toggle('on', entryCats.indexOf(id) >= 0);
+    return;
+  }
+  entryCat = id;
   $$('#e-cats .chip').forEach(x => {
     x.classList.toggle('on', x === b);
   });
 };
 $('#e-save').onclick = () => {
-  data[cur][editDate] = { value: entryVal, cat: entryCat };
+  if (cur === 'gym') {
+    /* dans l'ordre des activites ; cat = la premiere (ancien format,
+       lu par le bilan, les rangs et les anciennes versions) */
+    const order = (TRACKERS.gym.cats || []).map(c => c[0]);
+    const cats = entryCats.slice().sort((a, b) =>
+      (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+    data.gym[editDate] = cats.length > 1
+      ? { value: entryVal, cat: cats[0], cats: cats }
+      : { value: entryVal, cat: cats[0] || null };
+  } else {
+    data[cur][editDate] = { value: entryVal, cat: entryCat };
+  }
   saveData();
   document.dispatchEvent(new CustomEvent('justdo:entry',
     { detail: { tracker: cur, date: editDate } }));

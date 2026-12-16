@@ -13,6 +13,48 @@
 
   var NOTES = [
     {
+      v: '1.5.0',
+      fr: {
+        title: 'Une liste ou un planning : à toi de choisir',
+        items: [
+          'Planifier la discipline a maintenant deux façons de s\'organiser. ' +
+          'Liste : tu notes ce que tu dois faire, tu coches. Planning : ta ' +
+          'journée heure par heure, comme avant. Tu changes quand tu veux, en haut.',
+          'Dans la liste : marque d\'une étoile tes 3 tâches importantes du ' +
+          'jour. Ce que tu n\'as pas fini passe tout seul au lendemain, et ' +
+          '« Plus tard » garde tes idées sans date.',
+          'Focus et ta liste sont reliés : lance une tâche avec Focus, elle se ' +
+          'coche des deux côtés quand tu as fini.',
+          'Sport : tu peux noter plusieurs activités le même jour (par exemple ' +
+          'Push + Cardio). Chacune compte comme une séance.',
+          'La photo de ton emploi du temps est bien mieux lue : tous tes ' +
+          'cours et leurs salles sont trouvés, les cours annulés sont laissés de côté.',
+          'Corrigé : l\'heure du dîner, du réveil et du coucher de ta journée ' +
+          'type s\'applique bien partout, et les changements de sport et de ' +
+          'loisirs comptent tout de suite.'
+        ]
+      },
+      en: {
+        title: 'A list or a schedule: your choice',
+        items: [
+          'Plan your discipline now has two ways to get organised. List: ' +
+          'write what you need to do, tick it. Schedule: your day hour by ' +
+          'hour, as before. Switch any time at the top.',
+          'In the list: star your 3 important tasks of the day. What you ' +
+          'did not finish moves to the next day on its own, and "Later" ' +
+          'keeps your undated ideas.',
+          'Focus and your list are linked: start a task with Focus and it ' +
+          'gets ticked on both sides when you are done.',
+          'Workout: you can log several activities on the same day (for ' +
+          'example Push + Cardio). Each one counts as a session.',
+          'Timetable photos are read much better: all your classes and ' +
+          'their rooms are found, cancelled classes are left out.',
+          'Fixed: the dinner, wake-up and bedtime of your typical day now ' +
+          'apply everywhere, and workout and hobby changes count right away.'
+        ]
+      }
+    },
+    {
       v: '1.4.0',
       hero: 'tabs',
       fr: {

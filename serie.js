@@ -55,6 +55,15 @@
         if (plan.done[d] && Object.keys(plan.done[d]).length) set.add(d);
       });
     }
+    /* taches de la liste cochees (date du jour ou elles ont ete faites) */
+    if (plan && plan.agenda && typeof plan.agenda === 'object') {
+      Object.keys(plan.agenda).forEach((d) => {
+        const l = plan.agenda[d];
+        if (Array.isArray(l)) {
+          l.forEach((x) => { if (x && x.done) set.add(x.doneOn || d); });
+        }
+      });
+    }
     return set;
   }
 

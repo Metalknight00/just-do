@@ -43,7 +43,8 @@
       bot: 'Déplacer les tâches cochées en bas',
       snd: 'Signal sonore en fin de session',
       done: 'Fermer', chk: 'Cocher', close: 'Fermer',
-      fromPlan: 'Planifier'
+      fromPlan: 'Planifier',
+      fromList: 'De ta liste :'
     },
     en: {
       focus: 'Focus', short: 'Short break', long: 'Long break',
@@ -74,7 +75,8 @@
       bot: 'Move completed tasks to bottom',
       snd: 'Play sound when timer ends',
       done: 'Close', chk: 'Check', close: 'Close',
-      fromPlan: 'Planner'
+      fromPlan: 'Planner',
+      fromList: 'From your list:'
     }
   };
 
@@ -122,7 +124,9 @@
           note: typeof x.note === 'string' ? x.note.slice(0, 400) : '',
           est: num(x.est, 1, 1, 99),
           done: num(x.done, 0, 0, 999),
-          checked: !!x.checked
+          checked: !!x.checked,
+          /* lien vers la tache de la liste (Planifier) : « date|id » */
+          ref: typeof x.ref === 'string' ? x.ref.slice(0, 60) : ''
         };
       });
   }
@@ -352,7 +356,10 @@
       var tk = activeTask();
       if (tk) {
         tk.done += 1;
-        if (cfgP.autoCheck && tk.done >= tk.est) tk.checked = true;
+        if (cfgP.autoCheck && tk.done >= tk.est) {
+          tk.checked = true;
+          doneRef(tk);
+        }
         sortTasks();
         saveT();
       }
@@ -570,6 +577,7 @@
           '</div>' +
         '</div>' +
 
+        fromListHTML() +
         '<div id="p-list">' +
           (tkHtml || (editId === 'new' ? '' :
             '<div class="pomo-empty">' + tr('emptyTasks') + '</div>')) +
@@ -680,6 +688,20 @@
       saveT(); saveSt(); render();
     };
 
+    Array.prototype.forEach.call(root.querySelectorAll('.pomo-from-b'), function (b) {
+      b.onclick = function () {
+        var ref = b.getAttribute('data-ref');
+        var x = fromList().find(function (y) { return y.ref === ref; });
+        if (!x) { render(); return; }
+        var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+        tasks.push({ id: id, txt: x.title.slice(0, 140), note: '', est: 1,
+          done: 0, checked: false, ref: ref });
+        st.activeId = id;
+        sortTasks();
+        saveT(); saveSt(); render();
+      };
+    });
+
     var addBtn = $('#p-add-btn', root);
     if (addBtn) addBtn.onclick = function () {
       editId = 'new';
@@ -713,8 +735,15 @@
         if (editId === 'new') {
           var id = Date.now().toString(36) +
             Math.random().toString(36).slice(2, 5);
+          /* en mode Liste, la tache va aussi dans la liste du jour */
+          var ref = '';
+          try {
+            ref = (window.JustDoPlan && window.JustDoPlan.addToday &&
+              window.JustDoPlan.addToday(txt)) || '';
+          } catch (e) { ref = ''; }
           tasks.push({
-            id: id, txt: txt, note: note, est: est, done: 0, checked: false
+            id: id, txt: txt, note: note, est: est, done: 0, checked: false,
+            ref: ref
           });
           if (!st.activeId) st.activeId = id;
         } else {
@@ -742,6 +771,7 @@
         if (!tk) return;
         if (k === 'chk') {
           tk.checked = !tk.checked;
+          if (tk.checked) doneRef(tk);
           sortTasks();
           saveT();
         } else if (k === 'edit') {
@@ -782,6 +812,55 @@
 
   window.pomoShow = function () { render(); };
 
+  /* taches du jour de la liste (Planifier) pas encore dans Focus */
+  function fromList() {
+    var l = null;
+    try {
+      l = window.JustDoPlan && window.JustDoPlan.todayTasks
+        ? window.JustDoPlan.todayTasks() : null;
+    } catch (e) { l = null; }
+    if (!l || !l.length) return [];
+    var have = {};
+    tasks.forEach(function (x) {
+      if (x.ref) have[x.ref.split('|')[1]] = true;
+      if (!x.checked) have['t:' + x.txt.toLowerCase()] = true;
+    });
+    return l.filter(function (x) {
+      return !have[x.id] && !have['t:' + x.title.toLowerCase()];
+    }).slice(0, 6);
+  }
+  function fromListHTML() {
+    var l = fromList();
+    if (!l.length) return '';
+    return '<div class="pomo-from"><span>' + tr('fromList') + '</span>' +
+      l.map(function (x) {
+        return '<button type="button" class="pomo-from-b" data-ref="' +
+          escHTML(x.ref) + '">+ ' + escHTML(x.title) + '</button>';
+      }).join('') + '</div>';
+  }
+
+  /* cochee ou decochee dans la liste : pareil ici */
+  window.pomoRefDone = function (id, on) {
+    var ch = false;
+    tasks.forEach(function (x) {
+      if (x.ref && x.ref.split('|')[1] === id && x.checked !== on) {
+        x.checked = on;
+        ch = true;
+      }
+    });
+    if (!ch) return;
+    sortTasks();
+    saveT();
+    var v = $('#pomo-view');
+    if (v && !v.classList.contains('hidden')) render();
+  };
+
+  /* tache finie ici : elle est aussi cochee dans la liste du Planifier */
+  function doneRef(tk) {
+    if (!tk.ref || !window.JustDoPlan || !window.JustDoPlan.checkRef) return;
+    try { window.JustDoPlan.checkRef(tk.ref); } catch (e) { /* */ }
+  }
+
   /* Lance une session de focus depuis le Planifier :
      la tache du meme nom est choisie (ou creee), puis le minuteur part */
   window.pomoFocus = function (o) {
@@ -795,12 +874,13 @@
       tk = {
         id: Math.random().toString(36).slice(2, 9), txt: title,
         note: '', est: Math.max(1, Math.min(12, o.est || 1)),
-        done: 0, checked: false
+        done: 0, checked: false, ref: ''
       };
       tasks.unshift(tk);
       sortTasks();
-      saveT();
     }
+    if (o.ref) tk.ref = String(o.ref).slice(0, 60);
+    saveT();
     st.activeId = tk.id;
     st.link = fixLink({ title: title, color: o.color });
     var keep = st.run && st.mode === 'focus';

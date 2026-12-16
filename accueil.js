@@ -31,6 +31,9 @@
       planAt: ' à ',
       planDone: 'validés',
       planEnd: 'Journée terminée',
+      listEmpty: 'Ta liste du jour est vide : ajoute ce que tu dois faire.',
+      listAll: 'Tout est fait pour aujourd\'hui',
+      listDone: 'faites',
       rank: 'Ta progression',
       rankLab: 'Rangs',
       settings: 'Performance et installation',
@@ -72,6 +75,9 @@
       planAt: ' at ',
       planDone: 'done',
       planEnd: 'Day complete',
+      listEmpty: 'Today\'s list is empty: add what you need to do.',
+      listAll: 'All done for today',
+      listDone: 'done',
       rank: 'Your progress',
       rankLab: 'Ranks',
       settings: 'Performance and install',
@@ -166,6 +172,15 @@
 
   /* Sous-titre de Planifier : le prochain creneau du jour s'il existe */
   function planSub(L) {
+    let li = null;
+    try {
+      li = window.JustDoPlan && window.JustDoPlan.list && window.JustDoPlan.list();
+    } catch (e) { li = null; }
+    if (li) {
+      if (!li.total) return L.listEmpty;
+      if (!li.next) return L.listAll + ' · ' + li.done + '/' + li.total;
+      return L.planNext + li.next + ' · ' + li.done + '/' + li.total + ' ' + L.listDone;
+    }
     let d = null;
     try {
       d = window.JustDoPlan && window.JustDoPlan.today();

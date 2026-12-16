@@ -626,6 +626,7 @@ gap: 8px;
 }
 #filters:not(:empty) { margin-bottom: 12px; }
 #e-cats { margin-top: 12px; }
+#e-cats .e-multi { flex-basis: 100%; margin: 2px 0 0; }
 .chip {
 display: inline-flex;
 align-items: center;
@@ -1713,3 +1714,19 @@ transition: none !important;
   color: var(--mut);
   opacity: .7;
 }
+
+/* Focus : taches du jour proposees depuis la liste du Planifier */
+.pomo-from { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.pomo-from > span { color: var(--mut); font-size: 12.5px; margin-right: 2px; }
+.pomo-from-b {
+  max-width: 100%;
+  padding: 6px 11px;
+  border: 1px dashed var(--line2);
+  border-radius: 99px;
+  color: var(--txt);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pomo-from-b:hover { border-color: var(--acc); background: var(--acc-d); }

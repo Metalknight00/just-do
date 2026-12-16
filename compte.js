@@ -342,6 +342,17 @@
             }
           });
         });
+        /* taches « plus tard » : reunies, sauf celles deja datees */
+        var sd = [];
+        [base.someday, other.someday].forEach(function (l) {
+          (Array.isArray(l) ? l : []).forEach(function (x) {
+            if (x && x.id && !seen[x.id] && !gone[x.id]) {
+              seen[x.id] = true;
+              sd.push(x);
+            }
+          });
+        });
+        plan.someday = sd;
         plan.done = plan.done || {};
         Object.keys(other.done || {}).forEach(function (k) {
           plan.done[k] = Object.assign({}, other.done[k], plan.done[k]);
