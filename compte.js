@@ -927,9 +927,14 @@
     paintChip();
     var already = justReloaded();
     if (session && session.access_token) {
+      /* la fenetre des nouveautes (maj.js) attend la fin de la synchro */
+      window.JustDoSyncPending = true;
+      var done = function () { window.JustDoSyncPending = false; };
+      setTimeout(done, 15000);
       syncWithCloud().then(function (changed) {
         if (changed && !already) reloadOnce();
-      }).catch(function () {});
+        else done();
+      }).catch(done);
     }
     document.addEventListener('click', function (e) {
       var tEl = e.target && e.target.closest &&

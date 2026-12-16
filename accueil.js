@@ -367,7 +367,7 @@
     const hasNow = !!nowData();
     const pSub = hasNow ? '' : planSub(L);
     const key = [lang, greeting(lang), new Date().toDateString(),
-      JSON.stringify(c), hasRank, pSub, hasNow].join('|');
+      JSON.stringify(c), hasRank, pSub, hasNow, app.label('plan')].join('|');
     if (key === lastKey && sec.firstChild) { paintLive(false); return; }
     lastKey = key;
 

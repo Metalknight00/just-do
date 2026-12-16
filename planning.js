@@ -1005,7 +1005,7 @@
       (body ? '<ul class="pl-tasks">' + body + '</ul>'
         : '<p class="pl-empty">' + empty + '</p>') + '</section>';
 
-    return headHtml(t('Planifier la discipline', 'Plan your discipline'), '',
+    return headHtml(t('Tâches pour aujourd\'hui', 'Tasks for today'), '',
       modeSwitch() + '<div class="pl-ring" style="--p:' + pct + '" title="' +
       t('Faites aujourd\'hui', 'Done today') + '"><b>' + pct + '%</b></div>') +
       '<form class="pl-quick" data-form="quick" autocomplete="off">' +
@@ -2726,6 +2726,7 @@
         D.mode = v;
         ui.screen = null;
         save();
+        document.dispatchEvent(new CustomEvent('justdo:planmode', { detail: { mode: v } }));
         render();
         window.scrollTo(0, 0);
         break;

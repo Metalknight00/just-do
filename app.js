@@ -130,8 +130,19 @@ const NAV_ICO = {
     '2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 ' +
     '1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
 };
+/* Planifier en mode Liste (planning.js) : autre nom, autre icone */
+NAV_ICO.planList = '<rect x="3" y="3" width="18" height="18" rx="3"/>' +
+  '<path d="M7 8.5l1.5 1.5L11 7.5M7 15l1.5 1.5L11 14M14 9h4M14 15.5h4"/>';
+const planIsList = () => {
+  try {
+    const p = JSON.parse(localStorage.getItem('justdo-discipline-plan') || 'null');
+    return !!(p && p.mode === 'list');
+  } catch (e) { return false; }
+};
+const icoOf = v => (v === 'plan' && planIsList()
+  ? NAV_ICO.planList : NAV_ICO[v] || NAV_ICO.custom);
 const navBtnHTML = (v, label) => {
-  const p = NAV_ICO[v] || NAV_ICO.custom;
+  const p = icoOf(v);
   return `<svg class="nav-ico" viewBox="0 0 24 24" ` +
     `aria-hidden="true">${p}</svg>` +
     `<span class="nav-tx">${escHTML(label)}</span>`;
@@ -144,6 +155,7 @@ const I18N = {
     work: 'Études et travail',
     study: 'Méthodes de révision',
     plan: 'Planifier la discipline',
+    planList: 'Tâches pour aujourd\'hui',
     settings: 'Paramètres',
     home: 'Aujourd\'hui',
     soon: 'Bientôt', day: 'Jour',
@@ -232,6 +244,7 @@ const I18N = {
     work: 'Study and work',
     study: 'Study methods',
     plan: 'Plan Discipline',
+    planList: 'Tasks for today',
     settings: 'Settings',
     home: 'Today',
     soon: 'Soon', day: 'Day',
@@ -519,7 +532,7 @@ let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null, entryCats = [];
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -752,7 +765,7 @@ const BUILTIN = {
   },
   plan: {
     el: '#plan-view',
-    title: () => t('plan'),
+    title: () => t(planIsList() ? 'planList' : 'plan'),
     show: () => { if (window.planShow) window.planShow(); }
   },
   settings: {
@@ -870,7 +883,7 @@ function navLabel(v) {
   if (v === 'home') return t('home');
   if (v === 'pomo') return 'Pomodoro';
   if (v === 'meth') return t('study');
-  if (v === 'plan') return t('plan');
+  if (v === 'plan') return t(planIsList() ? 'planList' : 'plan');
   if (v === 'settings') return t('settings');
   if (TRACKERS[v]) return TRACKERS[v].name[lang];
   const ex = extras()[v];
@@ -1039,6 +1052,13 @@ function setTitle(txt) {
 let viewRAF = 0;
 let lastSavedView = null;
 let curView = null;
+/* Liste <-> Planning (planning.js) : nom et icone du menu a jour */
+document.addEventListener('justdo:planmode', () => {
+  const b = $('.nav-item[data-view="plan"]');
+  if (b) b.innerHTML = navBtnHTML('plan', navLabel('plan'));
+  if (curView === 'plan') setTitle(navLabel('plan'));
+});
+
 function setView(v) {
   paintStreak();
   const wasOpen = $('#drawer').classList.contains('open');
@@ -1862,7 +1882,7 @@ window.justdoApp = {
     setTitle(title);
   },
   label: v => navLabel(v),
-  icon: v => NAV_ICO[v] || NAV_ICO.custom,
+  icon: v => icoOf(v),
   custom: () => (cfg && cfg.custom ? Object.assign({}, cfg.custom)
     : null),
   newTracker: () => {
