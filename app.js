@@ -647,7 +647,7 @@ function renderSettings() {
    Toutes les cles justdo-* du telephone dans un fichier JSON, sauf la
    session de connexion (jeton personnel, jamais dans un fichier). */
 const L = (fr, en) => (lang === 'en' ? en : fr);
-const BK_SKIP = ['justdo-auth-session', 'justdo-sync-reload'];
+const BK_SKIP = ['justdo-auth-session', 'justdo-sync-reload', 'justdo-sync-meta', 'justdo-device'];
 let bkPending = null;
 
 function backupCardHTML() {

@@ -10,6 +10,9 @@
   var K_AUTH = 'justdo-auth-session';
   var K_LOCAL = 'justdo-local-profile';
   var K_RELOAD = 'justdo-sync-reload';
+  /* { rev, hash } : version du cloud et empreinte du local au dernier
+     envoi. Permet de ne rien telecharger quand rien n'a bouge. */
+  var K_META = 'justdo-sync-meta';
 
   var SYNC_KEYS = [
     'justdo-data',
@@ -24,6 +27,7 @@
     'justdo-pomo-stats',
     'justdo-rank-max',
     'justdo-discipline-plan',
+    'justdo-serie',
     'justdo-lang'
   ];
 
@@ -277,29 +281,38 @@
         }));
     }
 
-    var lPomo = localSnap['justdo-pomo-stats'] || {};
-    var cPomo = cloudSnap['justdo-pomo-stats'] || {};
-    if (lPomo.totalMinutes || cPomo.totalMinutes) {
-      var maxMap = function (a, b) {
-        var out = Object.assign({}, b || {});
-        Object.keys(a || {}).forEach(function (d) {
-          out[d] = Math.max(out[d] || 0, a[d] || 0);
-        });
-        return out;
-      };
-      var bySubj = {};
-      var lS = lPomo.bySubj || {};
-      var cS = cPomo.bySubj || {};
-      Object.keys(lS).concat(Object.keys(cS)).forEach(function (d) {
-        bySubj[d] = maxMap(lS[d], cS[d]);
-      });
-      writeJSON('justdo-pomo-stats', {
-        totalMinutes: Math.max(lPomo.totalMinutes || 0,
-          cPomo.totalMinutes || 0),
-        sessions: Math.max(lPomo.sessions || 0, cPomo.sessions || 0),
-        byDay: maxMap(lPomo.byDay, cPomo.byDay),
-        history: maxMap(lPomo.history, cPomo.history),
-        bySubj: bySubj
+    /* Pomodoros : chaque appareil a son compte, on additionne
+       (pomodoro.js, JustDoPomoStats). */
+    var lPomo = localSnap['justdo-pomo-stats'];
+    var cPomo = cloudSnap['justdo-pomo-stats'];
+    if ((lPomo || cPomo) && window.JustDoPomoStats) {
+      writeJSON('justdo-pomo-stats',
+        window.JustDoPomoStats.merge(lPomo || {}, cPomo || {}));
+    }
+
+    /* La serie (serie.js) : seul son point de depart est stocke ; s'il
+       n'est pas le meme sur les deux appareils, les points different
+       (multiplicateur). On garde celui qui part le plus tot. */
+    var lSe = localSnap['justdo-serie'];
+    var cSe = cloudSnap['justdo-serie'];
+    var okSe = function (x) { return !!x && typeof x === 'object' && x.v === 1; };
+    var seedStart = function (x) {
+      var sd = x && x.seed;
+      if (!sd || typeof sd.date !== 'string' || typeof sd.count !== 'number') {
+        return Infinity;
+      }
+      var d = new Date(sd.date + 'T00:00:00').getTime();
+      return isNaN(d) ? Infinity : d - (sd.count - 1) * 864e5;
+    };
+    if (okSe(cSe) || okSe(lSe)) {
+      var se1 = okSe(lSe) ? lSe : null;
+      var se2 = okSe(cSe) ? cSe : null;
+      var keep = !se1 ? se2 : !se2 ? se1
+        : (seedStart(se2) < seedStart(se1) ? se2 : se1);
+      writeJSON('justdo-serie', {
+        v: 1,
+        seed: keep.seed || null,
+        best: Math.max((se1 && se1.best) || 0, (se2 && se2.best) || 0)
       });
     }
 
@@ -490,30 +503,57 @@
     var pseudo = (pseudoOverride !== undefined
       ? pseudoOverride
       : (session.pseudo || localProf.pseudo || '')).trim().slice(0, 40);
+    var snap = collectSnapshot();
+    var hash = hashSnap(snap);
+    var rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var appData = Object.assign({}, snap, { _rev: rev });
     var payload = {
       id: session.user.id,
       email: session.user.email || '',
       pseudo: pseudo,
-      app_data: collectSnapshot()
+      app_data: appData
     };
+    /* return=minimal : le serveur ne renvoie pas toute la ligne
+       (moins de trafic sortant, c'est ce que Supabase compte) */
     return authFetch(SB_URL + '/rest/v1/profiles?on_conflict=id', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates,return=representation'
+        'Prefer': 'resolution=merge-duplicates,return=minimal'
       },
       body: JSON.stringify(payload)
     }).then(function (r) {
       if (!r.ok) throw mkErr('srv', r.status);
-      return r.json();
-    }).then(function (rows) {
-      var row = Array.isArray(rows) && rows[0] ? rows[0] : null;
-      if (row && session) {
-        session.pseudo = row.pseudo || pseudo;
-        session.is_premium = !!row.is_premium;
+      writeJSON(K_META, { rev: rev, hash: hash });
+      if (session && pseudo && session.pseudo !== pseudo) {
+        session.pseudo = pseudo;
         writeJSON(K_AUTH, session);
       }
-      return row;
+      return true;
+    });
+  }
+
+  function hashSnap(snap) {
+    var str = JSON.stringify(snap);
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) {
+      h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    }
+    return (h >>> 0).toString(36) + '.' + str.length;
+  }
+
+  /* Version du cloud seulement (quelques octets au lieu de toutes les
+     donnees). undefined si on ne sait pas : on fera une synchro complete. */
+  function fetchRev() {
+    var uid = encodeURIComponent(session.user.id);
+    return authFetch(
+      SB_URL + '/rest/v1/profiles?id=eq.' + uid + '&select=rev:app_data->>_rev',
+      { method: 'GET' }
+    ).then(function (r) {
+      if (!r.ok) return undefined;
+      return r.json().then(function (rows) {
+        return Array.isArray(rows) && rows[0] ? (rows[0].rev || null) : null;
+      });
     });
   }
 
@@ -525,6 +565,7 @@
       if (prof && prof.app_data) {
         changed = mergeSnapshot(prof.app_data);
       }
+      if (prof && session) session.is_premium = !!prof.is_premium;
       var pName = pseudoOverride !== undefined
         ? pseudoOverride
         : (prof && prof.pseudo) || session.pseudo ||
@@ -568,6 +609,85 @@
       msgState = { type: 'err', text: errText(e) };
       renderDialog();
     });
+  }
+
+  /* ---------- Synchro automatique ----------
+     Avant, un pomodoro fini (ou une tache cochee) restait sur
+     l'appareil tant que l'app n'etait pas relancee : synchroniser sur
+     l'autre appareil ne le recevait donc pas. Maintenant :
+     - apres une action (pomodoro, saisie, tache), envoi quelques
+       secondes plus tard ;
+     - quand on quitte l'app, envoi de ce qui reste ;
+     - quand on revient dans l'app, on recupere ce que l'autre appareil
+       a envoye (et la page se recharge si quelque chose a change).
+     Chaque fois, on demande d'abord la version du cloud (minuscule) :
+     on ne telecharge tout que si elle a change. */
+  var autoBusy = null;
+  var autoTimer = 0;
+  var lastAuto = 0;
+  var staleUI = false;
+
+  function quickSync() {
+    if (!session || !session.access_token || !session.user || busy) {
+      return Promise.resolve(false);
+    }
+    if (autoBusy) return autoBusy;
+    lastAuto = Date.now();
+    var meta = readJSON(K_META, {}) || {};
+    autoBusy = fetchRev().then(function (rev) {
+      if (meta.rev && rev === meta.rev) {
+        if (hashSnap(collectSnapshot()) === meta.hash) return false;
+        return pushProfile().then(function () { return false; });
+      }
+      return syncWithCloud();
+    }).then(function (changed) {
+      autoBusy = null;
+      syncedOnce = true;
+      return changed;
+    }, function (e) {
+      autoBusy = null;
+      if (e && e.code === 'expired') dropSession();
+      return false;
+    });
+    return autoBusy;
+  }
+
+  function scheduleSync(ms) {
+    if (!session || !session.access_token) return;
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(function () {
+      autoTimer = 0;
+      quickSync().then(function (changed) {
+        /* pas de rechargement en pleine action : au prochain retour */
+        if (changed) { staleUI = true; refreshAppUI(); }
+      });
+    }, ms);
+  }
+
+  function onReturn() {
+    if (!session || !session.access_token) return;
+    if (staleUI) { staleUI = false; reloadOnce(); return; }
+    if (Date.now() - lastAuto < 30000) return;
+    quickSync().then(function (changed) {
+      if (changed) reloadOnce();
+    });
+  }
+
+  function bindAutoSync() {
+    document.addEventListener('justdo:action', function () { scheduleSync(4000); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        if (autoTimer) { clearTimeout(autoTimer); autoTimer = 0; }
+        var meta = readJSON(K_META, {}) || {};
+        if (session && session.access_token &&
+            hashSnap(collectSnapshot()) !== meta.hash) {
+          quickSync();
+        }
+      } else {
+        onReturn();
+      }
+    });
+    window.addEventListener('focus', onReturn);
   }
 
   /* ---------- Interface ---------- */
@@ -931,20 +1051,17 @@
       window.JustDoSyncPending = true;
       var done = function () { window.JustDoSyncPending = false; };
       setTimeout(done, 15000);
-      syncWithCloud().then(function (changed) {
+      quickSync().then(function (changed) {
         if (changed && !already) reloadOnce();
         else done();
-      }).catch(done);
+      });
     }
+    bindAutoSync();
     document.addEventListener('click', function (e) {
       var tEl = e.target && e.target.closest &&
         e.target.closest('#e-save, #e-del, #p-toggle');
       if (tEl && session && session.access_token && syncedOnce) {
-        setTimeout(function () {
-          pushProfile().catch(function (err) {
-            if (err && err.code === 'expired') dropSession();
-          });
-        }, 400);
+        scheduleSync(1500);
       }
     });
   }

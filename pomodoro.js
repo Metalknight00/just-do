@@ -318,18 +318,164 @@
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' +
       pad(d.getDate());
   }
+  /* Stats par appareil (v2) : avant, la synchro gardait le plus grand
+     nombre de sessions par jour, donc 3 pomodoros sur le telephone et
+     2 sur l'ordinateur le meme jour donnaient 3 au lieu de 5.
+     Maintenant chaque appareil a son propre compte (dev[id]) et les
+     champs lus par le reste de l'app (sessions, totalMinutes, history,
+     byDay, bySubj) sont la somme : base (anciennes donnees) + appareils.
+     Une copie a l'ancien format (vieille version de l'app) sert de
+     plancher : on ne descend jamais en dessous de ce qu'elle montre. */
+  var PS = (function () {
+    var KDEV = 'justdo-device';
+    function obj(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
+    function int(x) { return Math.max(0, parseInt(x, 10) || 0); }
+    function devId() {
+      var d = '';
+      try { d = localStorage.getItem(KDEV) || ''; } catch (e) { d = ''; }
+      if (!/^[a-z0-9]{6,20}$/.test(d)) {
+        d = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        try { localStorage.setItem(KDEV, d); } catch (e) { /* plein */ }
+      }
+      return d;
+    }
+    function nums(m) {
+      var o = {};
+      Object.keys(obj(m)).forEach(function (k) { var v = int(m[k]); if (v) o[k] = v; });
+      return o;
+    }
+    function subj(m) {
+      var o = {};
+      Object.keys(obj(m)).forEach(function (k) {
+        var d = nums(m[k]);
+        if (Object.keys(d).length) o[k] = d;
+      });
+      return o;
+    }
+    function maxMap(a, b) {
+      var o = nums(b);
+      Object.keys(obj(a)).forEach(function (k) { o[k] = Math.max(o[k] || 0, int(a[k])); });
+      return o;
+    }
+    function maxSubj(a, b) {
+      var o = subj(b);
+      Object.keys(obj(a)).forEach(function (k) { o[k] = maxMap(a[k], o[k]); });
+      return o;
+    }
+    function isV2(s) { return !!s && s.v === 2 && typeof s.base === 'object'; }
+    function legacyBase(s) {
+      s = obj(s);
+      return {
+        sessions: int(s.sessions), totalMinutes: int(s.totalMinutes),
+        history: nums(s.history), byDay: nums(s.byDay), bySubj: subj(s.bySubj)
+      };
+    }
+    function core(s) {
+      if (!isV2(s)) return { base: legacyBase(s), dev: {} };
+      var dev = {};
+      Object.keys(obj(s.dev)).forEach(function (id) {
+        var d = obj(s.dev[id]);
+        dev[id] = { h: nums(d.h), m: nums(d.m), s: subj(d.s) };
+      });
+      return { base: legacyBase(s.base), dev: dev };
+    }
+    function derive(c) {
+      var b = c.base;
+      var out = {
+        v: 2, base: b, dev: c.dev,
+        sessions: b.sessions, totalMinutes: b.totalMinutes,
+        history: Object.assign({}, b.history), byDay: Object.assign({}, b.byDay),
+        bySubj: subj(b.bySubj)
+      };
+      Object.keys(c.dev).forEach(function (id) {
+        var d = c.dev[id];
+        Object.keys(d.h).forEach(function (k) {
+          out.history[k] = (out.history[k] || 0) + d.h[k];
+          out.sessions += d.h[k];
+        });
+        Object.keys(d.m).forEach(function (k) {
+          out.byDay[k] = (out.byDay[k] || 0) + d.m[k];
+          out.totalMinutes += d.m[k];
+        });
+        Object.keys(d.s).forEach(function (k) {
+          var day = out.bySubj[k] || (out.bySubj[k] = {});
+          Object.keys(d.s[k]).forEach(function (n) { day[n] = (day[n] || 0) + d.s[k][n]; });
+        });
+      });
+      return out;
+    }
+    /* releve la base pour que le total ne soit jamais sous l'ancienne copie */
+    function floor(c, old) {
+      var L = legacyBase(old);
+      var d = derive(c);
+      var b = c.base;
+      ['history', 'byDay'].forEach(function (f) {
+        Object.keys(L[f]).forEach(function (k) {
+          var diff = L[f][k] - (d[f][k] || 0);
+          if (diff > 0) b[f][k] = (b[f][k] || 0) + diff;
+        });
+      });
+      Object.keys(L.bySubj).forEach(function (k) {
+        Object.keys(L.bySubj[k]).forEach(function (n) {
+          var diff = L.bySubj[k][n] - ((d.bySubj[k] || {})[n] || 0);
+          if (diff > 0) {
+            var day = b.bySubj[k] || (b.bySubj[k] = {});
+            day[n] = (day[n] || 0) + diff;
+          }
+        });
+      });
+      d = derive(c);
+      if (L.sessions > d.sessions) b.sessions += L.sessions - d.sessions;
+      if (L.totalMinutes > d.totalMinutes) b.totalMinutes += L.totalMinutes - d.totalMinutes;
+      return c;
+    }
+    function add(s, day, min, sub) {
+      var c = core(s);
+      var id = devId();
+      var d = c.dev[id] || (c.dev[id] = { h: {}, m: {}, s: {} });
+      d.h[day] = (d.h[day] || 0) + 1;
+      d.m[day] = (d.m[day] || 0) + min;
+      if (sub) {
+        var x = d.s[day] || (d.s[day] = {});
+        x[sub] = (x[sub] || 0) + min;
+      }
+      return derive(c);
+    }
+    function merge(a, b) {
+      var A = isV2(a), B = isV2(b);
+      var c;
+      if (A && B) {
+        var ca = core(a), cb = core(b);
+        var dev = {};
+        Object.keys(ca.dev).concat(Object.keys(cb.dev)).forEach(function (id) {
+          var x = ca.dev[id] || { h: {}, m: {}, s: {} };
+          var y = cb.dev[id] || { h: {}, m: {}, s: {} };
+          dev[id] = { h: maxMap(x.h, y.h), m: maxMap(x.m, y.m), s: maxSubj(x.s, y.s) };
+        });
+        c = {
+          base: {
+            sessions: Math.max(ca.base.sessions, cb.base.sessions),
+            totalMinutes: Math.max(ca.base.totalMinutes, cb.base.totalMinutes),
+            history: maxMap(ca.base.history, cb.base.history),
+            byDay: maxMap(ca.base.byDay, cb.base.byDay),
+            bySubj: maxSubj(ca.base.bySubj, cb.base.bySubj)
+          },
+          dev: dev
+        };
+      } else {
+        c = core(A ? a : B ? b : a);
+        if (!A) floor(c, a);
+        if (!B) floor(c, b);
+      }
+      return derive(c);
+    }
+    return { add: add, merge: merge };
+  })();
+  window.JustDoPomoStats = PS;
+
   function logPomo(sec) {
     var min = Math.max(1, Math.round(sec / 60));
-    var s = store.get(KSTAT, {}) || {};
-    if (typeof s !== 'object' || Array.isArray(s)) s = {};
     var k = dayKey(new Date());
-    s.totalMinutes = (parseInt(s.totalMinutes, 10) || 0) + min;
-    s.sessions = (parseInt(s.sessions, 10) || 0) + 1;
-    ['byDay', 'history', 'bySubj'].forEach(function (f) {
-      if (!s[f] || typeof s[f] !== 'object') s[f] = {};
-    });
-    s.byDay[k] = (s.byDay[k] || 0) + min;
-    s.history[k] = (s.history[k] || 0) + 1;
     setTimeout(function () {
       document.dispatchEvent(new CustomEvent('justdo:action', { detail: { kind: 'pomo', date: k } }));
     }, 0);
@@ -338,11 +484,7 @@
       var tk = activeTask();
       subj = tk ? tk.txt.slice(0, 80) : '';
     }
-    if (subj) {
-      var day = s.bySubj[k] || (s.bySubj[k] = {});
-      day[subj] = (day[subj] || 0) + min;
-    }
-    store.set(KSTAT, s);
+    store.set(KSTAT, PS.add(store.get(KSTAT, {}), k, min, subj));
     if (typeof window.rangsLogPomo === 'function') window.rangsLogPomo(min);
   }
 
