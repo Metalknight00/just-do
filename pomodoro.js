@@ -518,6 +518,19 @@
     saveSt();
     if (st.run) startLoop();
     render();
+    /* fin d'un focus : le cadran fait une onde et affiche +1 */
+    if (wasFocus && !silent) {
+      var dial = document.querySelector('#pomo-view .pomo-dial') || document.querySelector('.pomo-dial');
+      if (dial && !document.documentElement.classList.contains('perf-mode')) {
+        var bu = document.createElement('div');
+        bu.className = 'pomo-burst';
+        bu.setAttribute('aria-hidden', 'true');
+        bu.innerHTML = '<i></i><i></i><b>+1</b>';
+        dial.appendChild(bu);
+        setTimeout(function () { if (bu.parentNode) bu.parentNode.removeChild(bu); }, 1500);
+      }
+      try { if (navigator.vibrate) navigator.vibrate([30, 80, 30]); } catch (e) { /* ignore */ }
+    }
   }
 
   /* Elements du minuteur gardes en memoire (refaits apres render) */

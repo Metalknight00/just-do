@@ -276,7 +276,7 @@
     const r = get();
     return { on: r.todayOn, count: r.count, jokers: r.jokers, best: r.best };
   }
-  function feteCheck() {
+  function feteCheck(kind) {
     const before = feteWas;
     let now;
     try { now = feteLook(); } catch (e) { return; }
@@ -287,7 +287,7 @@
     try { localStorage.setItem(K_FETE, tk); } catch (e) { /* plein */ }
     window.__jdFeteAt = Date.now();
     /* la fenetre de saisie se ferme d'abord */
-    setTimeout(() => fete(before, now), 380);
+    setTimeout(() => fete(before, now), kind === 'pomo' ? 1250 : 380);
   }
   function feteNote(before, now) {
     const L = FX[lg()];
@@ -351,7 +351,7 @@
     setTimeout(close, calm ? 2600 : 3400);
   }
   setTimeout(() => { try { feteWas = feteLook(); } catch (e) { /* ignore */ } }, 0);
-  const onAct = () => setTimeout(feteCheck, 0);
+  const onAct = (e) => { const k = e && e.detail && e.detail.kind; setTimeout(() => feteCheck(k), 0); };
   document.addEventListener('justdo:entry', onAct);
   document.addEventListener('justdo:action', onAct);
   /* donnees arrivees d'un autre appareil : on reprend sans feter */
