@@ -282,7 +282,9 @@
   function onAction() {
     setTimeout(function () {
       var n = votes();
-      if (lastVotes !== null && n > lastVotes && getVoeu()) toast(T().vote);
+      /* la fete de la serie montre deja le voeu : pas de petit message en double */
+      var fete = Date.now() - (window.__jdFeteAt || 0) < 1500;
+      if (lastVotes !== null && n > lastVotes && getVoeu() && !fete) toast(T().vote);
       lastVotes = n;
     }, 60);
   }
