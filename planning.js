@@ -63,7 +63,10 @@
       '<circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
     trash: svg('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
     clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
-    back: svg('<path d="M10 6l-6 6 6 6M4 12h16"/>')
+    back: svg('<path d="M10 6l-6 6 6 6M4 12h16"/>'),
+    sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5' +
+      'M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8' +
+      'M16.9 7.1l1.8-1.8"/>')
   };
 
   /* ---------- Outils ---------- */
@@ -180,6 +183,9 @@
       wake: '06:30', sleep: '22:30', dinner: '19:30', dinnerDur: 45,
       travel: 0, sportMode: 'auto', sportCount: 3, sportDur: 60,
       fixedSport: fixedSport, focusMax: 3, focusDur: 0, abEven: 'A',
+      /* vacances scolaires : zone officielle ('' = pas encore choisie,
+         'none' = aucune) et periodes ajoutees a la main */
+      holiZone: '', holiCustom: [],
       hobbies: [
         { day: 5, title: t('Sortie / Détente', 'Outing / Chill'),
           start: '16:00', end: '19:00' },
@@ -198,6 +204,12 @@
       c.fixedSport.push({ enabled: false, start: '18:00', duration: 90 });
     }
     if (!Array.isArray(c.hobbies)) c.hobbies = [];
+    if (typeof c.holiZone !== 'string') c.holiZone = '';
+    c.holiCustom = (Array.isArray(c.holiCustom) ? c.holiCustom : [])
+      .filter((h) => h && /^\d{4}-\d{2}-\d{2}$/.test(h.s) &&
+        /^\d{4}-\d{2}-\d{2}$/.test(h.e) && h.e >= h.s)
+      .map((h) => ({ id: String(h.id || uid('hv')), s: h.s, e: h.e,
+        title: String(h.title || '').slice(0, 60) }));
     return c;
   }
 
@@ -529,6 +541,36 @@
     };
     const userHas = (d, fn) => week[d].some((s) => s.user && fn(s));
 
+    /* loisirs : heures choisies par l'eleve */
+    (cfg.hobbies || []).forEach((hb) => {
+      const hd = parseInt(hb.day, 10);
+      const hs = toMin(hb.start);
+      const he = toMin(hb.end);
+      const title = hb.title || t('Loisir', 'Hobby');
+      if (!(hd >= 0 && hd < 7 && he > hs)) return;
+      if (isFree(busy[hd], hs, he)) add(hd, 'hobby', title, hs, he);
+      else if (!userHas(hd, (x) => x.type === 'hobby' && x.title === title)) {
+        genWarn.push(title + ' (' + names[hd].toLowerCase() + ')');
+      }
+    });
+
+    /* sport a heures fixes (la journee type fait foi) : place avant les
+       trajets et les repas proposes */
+    const sDur = parseInt(cfg.sportDur, 10) || 60;
+    const sportTitle = t('Sport', 'Workout');
+    if (cfg.sportMode === 'fixed') {
+      for (let fd = 0; fd < 7; fd++) {
+        const fs = cfg.fixedSport[fd];
+        if (!fs || !fs.enabled) continue;
+        const st = toMin(fs.start);
+        const dr = parseInt(fs.duration, 10) || 60;
+        if (isFree(busy[fd], st, st + dr)) add(fd, 'sport', sportTitle, st, st + dr);
+        else if (!userHas(fd, (x) => x.type === 'sport')) {
+          genWarn.push(sportTitle + ' (' + names[fd].toLowerCase() + ')');
+        }
+      }
+    }
+
     for (let d = 0; d < 7; d++) {
       const cl = classesOfDow(d, classes);
       if (!userHas(d, isWakeSlot)) {
@@ -543,35 +585,6 @@
         }
         if (isFree(busy[d], last, last + travel)) {
           add(d, 'travel', t('Trajet retour', 'Commute home'), last, last + travel);
-        }
-      }
-    }
-
-    /* loisirs : heures choisies par l'eleve */
-    (cfg.hobbies || []).forEach((hb) => {
-      const hd = parseInt(hb.day, 10);
-      const hs = toMin(hb.start);
-      const he = toMin(hb.end);
-      const title = hb.title || t('Loisir', 'Hobby');
-      if (!(hd >= 0 && hd < 7 && he > hs)) return;
-      if (isFree(busy[hd], hs, he)) add(hd, 'hobby', title, hs, he);
-      else if (!userHas(hd, (x) => x.type === 'hobby' && x.title === title)) {
-        genWarn.push(title + ' (' + names[hd].toLowerCase() + ')');
-      }
-    });
-
-    /* sport a heures fixes : place avant les repas proposes */
-    const sDur = parseInt(cfg.sportDur, 10) || 60;
-    const sportTitle = t('Sport', 'Workout');
-    if (cfg.sportMode === 'fixed') {
-      for (let fd = 0; fd < 7; fd++) {
-        const fs = cfg.fixedSport[fd];
-        if (!fs || !fs.enabled) continue;
-        const st = toMin(fs.start);
-        const dr = parseInt(fs.duration, 10) || 60;
-        if (isFree(busy[fd], st, st + dr)) add(fd, 'sport', sportTitle, st, st + dr);
-        else if (!userHas(fd, (x) => x.type === 'sport')) {
-          genWarn.push(sportTitle + ' (' + names[fd].toLowerCase() + ')');
         }
       }
     }
@@ -676,16 +689,69 @@
     }
   }
 
+  /* creneau « Sport » sans contenu particulier : c'est celui de la
+     journee type, pas une activite a part (« Foot », « Piscine »...) */
+  const isPlainSport = (s) => s.type === 'sport' &&
+    (s.title === 'Sport' || s.title === 'Workout') &&
+    !(s.items && s.items.length) && !s.ifThen;
+
+  /* Heures fixes : la journee type fait foi pour le sport. Un « Sport »
+     modifie a la main dans le planning ne la suivait plus jamais (il
+     restait a l'ancienne heure). On le replie dans la journee type :
+     s'il tombe un jour de repos, ce jour devient un jour de sport a cette
+     heure ; sinon c'est l'heure de la journee type qui gagne. */
+  function foldSport(p) {
+    if (!p.routine || p.config.sportMode !== 'fixed') return false;
+    let hit = false;
+    p.routine.forEach((list, d) => {
+      const mine = list.filter((s) => s.user && isPlainSport(s));
+      if (!mine.length) return;
+      const fs = p.config.fixedSport[d];
+      if (fs && !fs.enabled) {
+        fs.enabled = true;
+        fs.start = toHHMM(mine[0].start);
+        fs.duration = Math.max(15, mine[0].end - mine[0].start);
+      }
+      p.routine[d] = list.filter((s) => mine.indexOf(s) < 0);
+      hit = true;
+    });
+    return hit;
+  }
+
+  function regenWeek(p, fresh) {
+    const old = p.routine;
+    const keep = old ? old.map((l) => l.filter((s) => s.user)) : null;
+    if (fresh) p.removed = {};
+    const week = generateRoutine(p.config,
+      p.timetable ? p.timetable.classes : [], keep, p.removed);
+    if (old) reuseIds(old, week);
+    p.routine = week;
+  }
+
   /* routine complete (garde les creneaux de l'eleve). fresh : « Refaire
      ma semaine », les propositions retirees peuvent revenir. */
   function rebuildRoutine(fresh) {
-    const old = D.routine;
-    const keep = old ? old.map((l) => l.filter((s) => s.user)) : null;
-    if (fresh) D.removed = {};
-    const week = generateRoutine(D.config,
-      D.timetable ? D.timetable.classes : [], keep, D.removed);
-    if (old) reuseIds(old, week);
-    D.routine = week;
+    foldSport(D);
+    regenWeek(D, fresh);
+  }
+
+  /* Au lancement : si le sport de la semaine ne correspond plus a la
+     journee type (semaine faite par une ancienne version, ou sport
+     deplace a la main), la semaine est refaite. */
+  const sportSig = (week) => week.map((l, d) => l.filter((s) => s.type === 'sport')
+    .map((s) => d + '@' + s.start + '-' + s.end).join(',')).join(';');
+  function repairSport() {
+    if (!D.routine) return false;
+    const folded = foldSport(D);
+    const before = sportSig(D.routine);
+    const probe = JSON.parse(JSON.stringify({
+      config: D.config, timetable: D.timetable, routine: D.routine,
+      removed: D.removed
+    }));
+    regenWeek(probe, false);
+    if (!folded && sportSig(probe.routine) === before) return false;
+    D.routine = probe.routine;
+    return true;
   }
 
   /* Journee type modifiee : la semaine suit tout de suite (avant, il
@@ -802,6 +868,131 @@
 
 
   /* =====================================================================
+     VACANCES SCOLAIRES : pas de cours (ni de trajet) ces jours-la.
+     Calendrier officiel (data.education.gouv.fr, sans compte), garde
+     sur l'appareil ; zones A, B, C et Corse aussi integrees ici pour
+     marcher hors ligne. Plus les periodes ajoutees a la main.
+     ===================================================================== */
+  const HOLI_KEY = 'justdo-holidays';
+  const HOLI_ZONES = ['Zone A', 'Zone B', 'Zone C', 'Corse', 'Guadeloupe',
+    'Guyane', 'Martinique', 'Mayotte', 'Réunion', 'Polynésie',
+    'Nouvelle Calédonie', 'Saint Pierre et Miquelon', 'Wallis et Futuna'];
+  const HOLI_BASE = (() => {
+    const year = [
+      ['2026-10-17|2026-11-01|Vacances de la Toussaint',
+        '2026-12-19|2027-01-03|Vacances de Noël'],
+      '2027-05-07|2027-05-07|Pont de l\'Ascension',
+      '2027-07-03|2027-09-01|Vacances d\'Été',
+      '2027-10-23|2027-11-07|Vacances de la Toussaint',
+      '2027-12-18|2028-01-02|Vacances de Noël',
+      '2028-05-25|2028-05-28|Pont de l\'Ascension',
+      '2028-07-04|2028-08-31|Vacances d\'Été'
+    ];
+    const zone = (hiver1, print1, hiver2, print2) => [].concat(year[0], [
+      hiver1 + '|Vacances d\'Hiver', print1 + '|Vacances de Printemps'],
+    year.slice(1, 5), [hiver2 + '|Vacances d\'Hiver',
+      print2 + '|Vacances de Printemps'], year.slice(5));
+    const A = zone('2027-02-13|2027-02-28', '2027-04-10|2027-04-25',
+      '2028-02-19|2028-03-05', '2028-04-22|2028-05-08');
+    return {
+      'Zone A': A,
+      'Zone B': zone('2027-02-20|2027-03-07', '2027-04-17|2027-05-02',
+        '2028-02-05|2028-02-20', '2028-04-08|2028-04-23'),
+      'Zone C': zone('2027-02-06|2027-02-21', '2027-04-03|2027-04-18',
+        '2028-02-12|2028-02-27', '2028-04-15|2028-05-01'),
+      'Corse': A.slice(0, 4).concat(['2027-05-07|2027-05-09|Pont de l\'Ascension'])
+    };
+  })();
+  const holiRow = (x) => {
+    const p = x.split('|');
+    return { s: p[0], e: p[1], title: p[2] };
+  };
+  function readHoli() {
+    try {
+      const h = JSON.parse(localStorage.getItem(HOLI_KEY) || 'null');
+      return h && Array.isArray(h.list) ? h : null;
+    } catch (e) { return null; }
+  }
+  let holiCache = readHoli();
+  let holiMemo = null;
+  const holiOn = () => !!D.config.holiZone && D.config.holiZone !== 'none';
+
+  function holiList() {
+    const z = D.config.holiZone;
+    const sig = z + '|' + (holiCache ? holiCache.at : 0) + '|' +
+      JSON.stringify(D.config.holiCustom);
+    if (holiMemo && holiMemo.sig === sig) return holiMemo.list;
+    let list = [];
+    if (z && z !== 'none') {
+      list = holiCache && holiCache.zone === z ? holiCache.list.slice()
+        : (HOLI_BASE[z] || []).map(holiRow);
+    }
+    list = list.concat(D.config.holiCustom.map((h) => ({
+      s: h.s, e: h.e, title: h.title || t('Vacances', 'Holidays'), id: h.id
+    }))).sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0));
+    holiMemo = { sig: sig, list: list };
+    return list;
+  }
+  /* periode de vacances qui contient ce jour, ou null */
+  function holidayOf(date) {
+    const k = typeof date === 'string' ? date : dkey(date);
+    const l = holiList();
+    for (let i = 0; i < l.length; i++) {
+      if (l[i].s <= k && k <= l[i].e) return l[i];
+    }
+    return null;
+  }
+
+  /* la date ISO en UTC (« 2026-12-18T23:00:00+00:00 ») tombe la veille a
+     minuit heure de Paris : +12 h donne le bon jour */
+  const isoDay = (v) => new Date(Date.parse(v) + 432e5).toISOString().slice(0, 10);
+  const prevDay = (k) => dkey(addD(fromKey(k), -1));
+  let holiBusy = false;
+  function refreshHolidays(force) {
+    const z = D.config.holiZone;
+    if (!z || z === 'none' || holiBusy || !window.fetch) return;
+    if (!force && holiCache && holiCache.zone === z &&
+        Date.now() - holiCache.at < 7 * 864e5) return;
+    if (navigator.onLine === false) return;
+    holiBusy = true;
+    const where = 'zones="' + z + '" and end_date>="' +
+      dkey(addD(day0(), -200)) + '"';
+    const url = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/' +
+      'datasets/fr-en-calendrier-scolaire/records?select=description,' +
+      'start_date,end_date,population&group_by=description,start_date,' +
+      'end_date,population&order_by=start_date&limit=100&where=' +
+      encodeURIComponent(where);
+    fetch(url).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j || !Array.isArray(j.results) || D.config.holiZone !== z) return;
+      const per = {};
+      j.results.forEach((r) => {
+        let d = String(r.description || '');
+        if (r.population === 'Enseignants' || !r.start_date || !r.end_date ||
+            !/vacances|pont|car[eê]me/i.test(d)) return;
+        const s = isoDay(r.start_date);
+        let ex = isoDay(r.end_date);
+        if (/^d[ée]but/i.test(d)) {
+          /* « Debut des vacances d'ete » : jusqu'a la rentree */
+          ex = s.slice(0, 4) + '-09-01';
+          d = d.replace(/^d[ée]but des /i, '');
+          d = d.charAt(0).toUpperCase() + d.slice(1);
+        }
+        const e = ex > s ? prevDay(ex) : s;
+        const key = d + '|' + s;
+        if (!per[key] || e < per[key].e) per[key] = { s: s, e: e, title: d };
+      });
+      const list = Object.keys(per).map((k) => per[k]);
+      if (!list.length) return;
+      holiCache = { zone: z, at: Date.now(), list: list };
+      try { localStorage.setItem(HOLI_KEY, JSON.stringify(holiCache)); }
+      catch (e) { /* plein */ }
+      const r = root();
+      if (r && !r.classList.contains('hidden') && r.style.display !== 'none') render();
+    }).catch(() => { /* hors ligne : le calendrier integre suffit */ })
+      .then(() => { holiBusy = false; });
+  }
+
+  /* =====================================================================
      3. LECTURE d'une journee
      ===================================================================== */
   function weekLetter(date) {
@@ -823,7 +1014,8 @@
     const o = ov(k);
     const out = [];
     const wl = weekLetter(date);
-    if (D.timetable) {
+    const hol = holidayOf(k);
+    if (D.timetable && !hol) {
       D.timetable.classes.forEach((c) => {
         if (c.day !== d || (c.week && c.week !== wl)) return;
         const id = 'c:' + c.id;
@@ -839,6 +1031,7 @@
     if (D.routine) {
       D.routine[d].forEach((s) => {
         if (o.skip.indexOf(s.id) >= 0) return;
+        if (hol && s.type === 'travel' && s.gen) return;
         out.push(Object.assign({ src: 'routine' }, s));
       });
     }
@@ -1371,6 +1564,11 @@
 
   function sportHtml(cfg, names) {
     const durs = [45, 60, 90, 120];
+    cfg.fixedSport.forEach((fs) => {
+      const m = Number(fs.duration);
+      if (fs.enabled && m > 0 && durs.indexOf(m) < 0) durs.push(m);
+    });
+    durs.sort((a, b) => a - b);
     if (cfg.sportMode !== 'fixed') {
       return row(t('Séances par semaine', 'Workouts per week'),
         '<select class="pl-input" data-cfg="sportCount" data-num>' +
@@ -1461,6 +1659,35 @@
         'data-num>' + [0, 45, 60, 90].map((m) => opt(m, m ? m + ' min' :
         'Auto', Number(cfg.focusDur) === m)).join('') + '</select>'));
 
+    const today = todayKey();
+    const next = holiList().filter((h) => h.e >= today);
+    const zones = [['', t('Choisir…', 'Choose…')]].concat(HOLI_ZONES.map((z) =>
+      [z, z]), [['none', t('Aucune (hors France)', 'None (not in France)')]]);
+    const c5 = '<section class="pl-card" id="pl-holi-card">' +
+      '<h3><span class="pl-num">5</span>' + t('Vacances', 'Holidays') + '</h3>' +
+      '<p class="pl-card-sub">' + t('Pendant les vacances, tes cours et tes ' +
+        "trajets disparaissent. Le reste de ta journée type est gardé.",
+        'During holidays, your classes and commutes disappear. The rest of ' +
+        'your typical day stays.') + '</p>' +
+      row(t('Zone scolaire', 'School zone'), '<select class="pl-input" ' +
+        'data-cfg="holiZone">' + zones.map((z) => opt(esc(z[0]), esc(z[1]),
+        D.config.holiZone === z[0])).join('') + '</select>') +
+      (next.length ? '<ul class="pl-holi-list">' + next.slice(0, 6).map((h) =>
+        '<li><b>' + esc(h.title) + '</b><span>' + esc(fmtShort(fromKey(h.s))) +
+        (h.e !== h.s ? ' – ' + esc(fmtShort(fromKey(h.e))) : '') + '</span>' +
+        (h.id ? '<button type="button" class="pl-icon-btn" data-act="holDel" ' +
+          'data-id="' + esc(h.id) + '" aria-label="' + t('Retirer', 'Remove') +
+          '">' + ICO.trash + '</button>' : '') + '</li>').join('') + '</ul>'
+        : '') +
+      '<div class="pl-holi-add"><input type="text" class="pl-input pl-grow" ' +
+      'maxlength="60" data-hol="title" placeholder="' +
+      t('Autres vacances (stage, voyage…)', 'Other break (trip, internship…)') +
+      '"><input type="date" class="pl-input" data-hol="s" aria-label="' +
+      t('Du', 'From') + '"><input type="date" class="pl-input" data-hol="e" ' +
+      'aria-label="' + t('Au', 'To') + '"></div>' +
+      btn('holAdd', t('Ajouter ces vacances', 'Add this break'), ICO.plus,
+        'pl-btn-ghost pl-wide') + '</section>';
+
     return headHtml(t('Ta journée type', 'Your typical day'),
       t("Quelques réglages, et l'app construit ta semaine autour de tes cours.",
         'A few settings, and the app builds your week around your classes.'),
@@ -1470,7 +1697,7 @@
           'pl-btn-primary')
         : btn('generate', t('Créer ma semaine', 'Build my week'), ICO.spark,
           'pl-btn-primary'))) +
-      '<div class="pl-cards">' + c1 + c2 + c3 + c4 + '</div>';
+      '<div class="pl-cards">' + c1 + c2 + c3 + c4 + c5 + '</div>';
   }
 
   /* ---------- Tableau : barre + vue ---------- */
@@ -1731,6 +1958,44 @@
   const nowLine = (nm) => '<li class="pl-nowline" aria-hidden="true">' +
     '<span class="pl-nowline-t">' + toHHMM(nm) + '</span><i></i></li>';
 
+  /* ---------- Vacances : bandeau du jour et choix de la zone ---------- */
+  const fmtDay = (k) => fromKey(k).toLocaleDateString(loc(),
+    { weekday: 'short', day: 'numeric', month: 'long' });
+  function holiBanner(h, k) {
+    const last = h.e === k;
+    return '<div class="pl-holi">' + ICO.sun + '<div><b>' + esc(h.title) +
+      '</b><span>' + (last ? t('Dernier jour', 'Last day')
+        : t("Jusqu'au ", 'Until ') + esc(fmtDay(h.e))) + ' · ' +
+      t('pas de cours ce jour', 'no classes this day') + '</span></div>' +
+      '<button type="button" class="pl-link" data-act="holSettings">' +
+      t('Régler', 'Settings') + '</button></div>';
+  }
+  /* une seule fois : la zone, pour que les cours s'arretent pendant les
+     vacances (sinon on les affichait comme si de rien n'etait) */
+  function holiAskHtml() {
+    if (D.config.holiZone || !hasTT() || ui.holiLater) return '';
+    const z = (v, label) => '<button type="button" class="pl-pill" ' +
+      'data-act="holZone" data-v="' + esc(v) + '">' + label + '</button>';
+    return '<section class="pl-holi-ask">' +
+      '<h4>' + ICO.sun + t('Vacances scolaires', 'School holidays') + '</h4>' +
+      '<p>' + t('Choisis ta zone : pendant les vacances, tes cours ' +
+        'disparaissent tout seuls de ton planning.', 'Pick your zone: during ' +
+        'school holidays, your classes disappear from your plan by themselves.') +
+      '</p><div class="pl-pills">' + z('Zone A', 'Zone A') + z('Zone B', 'Zone B') +
+      z('Zone C', 'Zone C') + z('Corse', 'Corse') +
+      '<button type="button" class="pl-pill" data-act="holSettings">' +
+      t('Autre / outre-mer', 'Other') + '</button>' +
+      z('none', t('Pas en France', 'Not in France')) + '</div>' +
+      '<details class="pl-holi-help"><summary>' + t('Je ne connais pas ma zone',
+        "I don't know my zone") + '</summary><p><b>A</b> : Besançon, ' +
+      'Bordeaux, Clermont-Ferrand, Dijon, Grenoble, Limoges, Lyon, Poitiers' +
+      '<br><b>B</b> : Aix-Marseille, Amiens, Lille, Nancy-Metz, Nantes, ' +
+      'Nice, Normandie, Orléans-Tours, Reims, Rennes, Strasbourg' +
+      '<br><b>C</b> : Créteil, Montpellier, Paris, Toulouse, Versailles</p>' +
+      '</details><button type="button" class="pl-link" data-act="holLater">' +
+      t('Plus tard', 'Later') + '</button></section>';
+  }
+
   function dayHtml() {
     const date = ui.cursor;
     const k = dkey(date);
@@ -1770,13 +2035,15 @@
     const untimed = tasks.filter((x) => x.start == null);
     const all = timed.concat(untimed);
     const nClass = slots.filter((s) => s.type === 'school').length;
+    const hol = holidayOf(k);
 
-    return '<div class="pl-day">' +
+    return '<div class="pl-day">' + holiAskHtml() + (hol ? holiBanner(hol, k) : '') +
       '<div class="pl-day-head"><div>' + (isToday ? ''
         : '<span class="pl-day-kicker">' + (future ? t('À venir', 'Upcoming')
           : t('Passé', 'Past')) + '</span>') + '<h3>' + esc(cap(fmtLong(date))) +
       '</h3><p>' + (nClass ? nClass + ' ' + t('cours', nClass > 1 ? 'classes'
-        : 'class') : t('Pas de cours', 'No classes')) + ' · ' + all.length +
+        : 'class') : hol ? t('Vacances', 'Holidays') : t('Pas de cours',
+        'No classes')) + ' · ' + all.length +
       ' ' + (all.length > 1 ? t('tâches', 'tasks') : t('tâche', 'task')) +
       '</p></div><div class="pl-ring" style="--p:' + pct + '"><b>' + pct +
       '%</b></div></div>' +
@@ -1837,10 +2104,14 @@
       const tasks = tasksOn(d).filter((x) => !x.struck);
       const pr = progress(d);
       const pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
-      h += '<div class="pl-wcol' + (k === tk ? ' is-today' : '') + '">' +
+      const hol = holidayOf(k);
+      h += '<div class="pl-wcol' + (k === tk ? ' is-today' : '') +
+        (hol ? ' is-holi' : '') + '">' +
         '<button type="button" class="pl-wcol-head" data-act="openDay" ' +
-        'data-k="' + k + '"><span>' + names[i] + '</span><b>' + d.getDate() +
-        '</b><i class="pl-wbar"><i style="transform:scaleX(' + (pct / 100) +
+        'data-k="' + k + '"' + (hol ? ' title="' + esc(hol.title) + '"' : '') +
+        '><span>' + names[i] + '</span><b>' + d.getDate() +
+        '</b>' + (hol ? '<em>' + t('Vac.', 'Hol.') + '</em>' : '') +
+        '<i class="pl-wbar"><i style="transform:scaleX(' + (pct / 100) +
         ')"></i></i></button>' +
         (tasks.length ? '<button type="button" class="pl-wtasks" ' +
           'data-act="openDay" data-k="' + k + '">' + tasks.filter((x) => x.done)
@@ -1874,6 +2145,7 @@
       const pr = progress(d, slots);
       const pct = pr.total ? pr.done / pr.total : 0;
       cells += '<button type="button" class="pl-mcell' + (inM ? '' : ' is-out') +
+        (holidayOf(k) ? ' is-holi' : '') +
         (k === tk ? ' is-today' : '') + (k < tk ? ' is-past' : '') +
         '" data-act="openDay" data-k="' + k + '" aria-label="' +
         esc(fmtLong(d)) + '"><b>' + d.getDate() + '</b><span class="pl-dots">' +
@@ -1895,7 +2167,9 @@
     return '<div class="pl-month"><div class="pl-mhead">' +
       shortDays().map((n) => '<span>' + n + '</span>').join('') + '</div>' +
       '<div class="pl-mgrid">' + cells + '</div>' +
-      '<div class="pl-legend"><span><i class="d-cls"></i>' + t('Cours', 'Classes') +
+      '<div class="pl-legend">' + (holiOn() || D.config.holiCustom.length
+        ? '<span><i class="d-holi"></i>' + t('Vacances', 'Holidays') + '</span>'
+        : '') + '<span><i class="d-cls"></i>' + t('Cours', 'Classes') +
       '</span><span><i class="d-todo"></i>' + t('À faire', 'To do') +
       '</span><span><i class="d-done"></i>' + t('Fait', 'Done') + '</span></div>' +
       '</div><section class="pl-todo pl-up"><div class="pl-todo-head"><h4>' +
@@ -2153,7 +2427,14 @@
           en = toMin(f.elements.end.value);
           if (en <= s) en = s + 30;
         }
-        if (!cur && f.elements.weekly.checked && s != null) {
+        if (!cur && f.elements.weekly.checked && s != null &&
+            D.config.sportMode === 'fixed' && isPlainSport({ type: cat, title: title })) {
+          const fs = D.config.fixedSport[dow(fromKey(nk))];
+          fs.enabled = true;
+          fs.start = toHHMM(s);
+          fs.duration = Math.max(15, en - s);
+          applyRhythm('sport');
+        } else if (!cur && f.elements.weekly.checked && s != null) {
           if (!D.routine) D.routine = emptyWeek();
           const d = dow(fromKey(nk));
           D.routine[d].push({
@@ -2334,6 +2615,26 @@
   const sameSlot = (a, b) => a.type === b.type && a.title === b.title;
 
   function updateSlot(k, s, patch, scope) {
+    /* sport a heures fixes deplace pour toutes les semaines : c'est la
+       journee type qui change, pour que les deux restent d'accord */
+    if (s.src === 'routine' && (scope === 'all' || scope === 'week') &&
+        D.config.sportMode === 'fixed' && isPlainSport(s) &&
+        patch.type === 'sport' && patch.title === s.title &&
+        !(patch.items && patch.items.length) && !patch.ifThen) {
+      const d0 = dow(fromKey(k));
+      const st = toHHMM(patch.start);
+      const dur = Math.max(15, patch.end - patch.start);
+      D.config.fixedSport.forEach((fs, d) => {
+        if (d === d0 || (scope === 'all' && fs.enabled)) {
+          fs.enabled = true;
+          fs.start = st;
+          fs.duration = dur;
+        }
+      });
+      applyRhythm('sport');
+      render();
+      return;
+    }
     if (s.src === 'once') {
       const o = ovw(k);
       const it = o.add.find((x) => x.id === s.id);
@@ -2814,6 +3115,53 @@
         ui.screen = null;
         render();
         break;
+      case 'holZone':
+        D.config.holiZone = el.getAttribute('data-v');
+        save();
+        refreshHolidays(true);
+        render();
+        toast(D.config.holiZone === 'none'
+          ? t('Compris : pas de vacances scolaires.', 'Got it: no school holidays.')
+          : t('Vacances activées : tes cours se mettent en pause pendant les ' +
+            'vacances.', 'Holidays on: your classes pause during school ' +
+            'holidays.'));
+        break;
+      case 'holLater':
+        ui.holiLater = true;
+        render();
+        break;
+      case 'holSettings':
+        ui.screen = 'rhythm';
+        render();
+        setTimeout(() => {
+          const c = document.getElementById('pl-holi-card');
+          if (c) c.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
+        }, 60);
+        break;
+      case 'holAdd': {
+        const card = el.closest('.pl-card');
+        const v = (n) => (card.querySelector('[data-hol="' + n + '"]') || {}).value || '';
+        const hs = v('s');
+        const he = v('e') || hs;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(hs) || !/^\d{4}-\d{2}-\d{2}$/.test(he)) {
+          toast(t('Choisis les dates de début et de fin.', 'Pick a start and end date.'));
+          return;
+        }
+        D.config.holiCustom.push({
+          id: uid('hv'), s: hs < he ? hs : he, e: hs < he ? he : hs,
+          title: v('title').trim().slice(0, 60)
+        });
+        save();
+        render();
+        toast(t('Vacances ajoutées : pas de cours ces jours-là.',
+          'Break added: no classes on those days.'));
+        break;
+      }
+      case 'holDel':
+        D.config.holiCustom = D.config.holiCustom.filter((h) => h.id !== id);
+        save();
+        render();
+        break;
       case 'sportMode':
         if (D.config.sportMode === el.getAttribute('data-v')) return;
         D.config.sportMode = el.getAttribute('data-v');
@@ -2899,6 +3247,13 @@
       if (el.getAttribute('data-in') === 'ics') onICS(f);
       else onPhoto(f);
       el.value = '';
+      return;
+    }
+    if (el.getAttribute('data-cfg') === 'holiZone') {
+      D.config.holiZone = el.value;
+      save();
+      refreshHolidays(true);
+      render();
       return;
     }
     if (el.hasAttribute('data-cfg')) {
@@ -3153,9 +3508,20 @@
     if (b.onclick !== openPlanView) b.onclick = openPlanView;
   }
 
+  /* au lancement (et apres la synchro) : sport remis d'accord avec la
+     journee type, calendrier des vacances a jour. Ecrit sans changer la
+     date de modification, comme loadData. */
+  function repairOnLoad() {
+    try {
+      if (repairSport()) localStorage.setItem(STORAGE_KEY, JSON.stringify(D));
+    } catch (e) { /* on garde la semaine telle quelle */ }
+    refreshHolidays(false);
+  }
+
   /* appele par compte.js apres une fusion avec le cloud */
   window.planReload = function () {
     D = loadData();
+    repairOnLoad();
     const r = root();
     if (r && !r.classList.contains('hidden') && r.style.display !== 'none') render();
   };
@@ -3291,6 +3657,8 @@
     });
     setInterval(tickNow, 30000);
   }
+
+  repairOnLoad();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
