@@ -86,16 +86,55 @@ self.addEventListener('fetch', e => {
 /* fin de sw.js */
 /* ===== Rappels (notifications) : voir notif.js et la fonction
    serveur supabase/functions/push-rappels ===== */
+function kvGet(key) {
+  return new Promise(ok => {
+    try {
+      const r = indexedDB.open('justdo-sw', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('kv'); };
+      r.onsuccess = () => {
+        try {
+          const g = r.result.transaction('kv').objectStore('kv').get(key);
+          g.onsuccess = () => { ok(g.result || null); r.result.close(); };
+          g.onerror = () => { ok(null); r.result.close(); };
+        } catch (x) { ok(null); r.result.close(); }
+      };
+      r.onerror = () => ok(null);
+    } catch (x) { ok(null); }
+  });
+}
+
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Just do', {
-    body: d.body || '',
-    icon: 'logo-square.png',
-    badge: 'logo-square.png',
-    tag: d.tag || 'justdo',
-    data: { url: d.url || './' }
-  }));
+  const pomo = d.kind === 'focus' || d.kind === 'brk';
+  e.waitUntil((async () => {
+    let body = d.body || '';
+    if (d.kind === 'voeu') {
+      const v = await kvGet('voeu');                 /* l'objectif, gardé sur le téléphone */
+      if (v && v.text) body = '« ' + v.text + ' »\n' + body;
+    }
+    let visible = false;
+    if (pomo) {
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      visible = list.some(c => c.visibilityState === 'visible');
+    }
+    await self.registration.showNotification(d.title || 'Just do', {
+      body: body,
+      icon: 'logo-square.png',
+      badge: 'logo-square.png',
+      tag: d.tag || 'justdo',
+      data: { url: d.url || './' },
+      renotify: pomo,
+      requireInteraction: pomo && !visible,
+      silent: visible,                               /* app ouverte : sa sonnerie joue déjà */
+      vibrate: visible ? undefined : (pomo ? [300, 150, 300, 150, 600] : [120])
+    });
+    if (visible) {                                   /* on ne double pas : on l'efface tout de suite */
+      await new Promise(r => setTimeout(r, 2500));
+      const ns = await self.registration.getNotifications({ tag: d.tag || 'justdo' });
+      ns.forEach(n => n.close());
+    }
+  })());
 });
 
 self.addEventListener('notificationclick', e => {

@@ -188,7 +188,20 @@
       link: fixLink(r.link)
     };
   }
-  function saveSt() { store.set(KST, st); }
+  function saveSt() { store.set(KST, st); pushTimer(); }
+
+  /* Fin prevue envoyee au serveur : la notification « Pause ! » ou
+     « Au travail » arrive meme si l'app est fermee (rappels actives). */
+  var lastTimer = null;
+  function pushTimer() {
+    var N = window.JustDoNotif;
+    if (!N || !N.timer) return;
+    var on = !!(st.run && st.endAt);
+    var sig = on ? st.endAt + '|' + st.mode : '';
+    if (sig === lastTimer) return;
+    lastTimer = sig;
+    try { N.timer(on ? st.endAt + 3000 : null, st.mode === 'focus' ? 'focus' : 'brk'); } catch (e) {}
+  }
 
   /* Lien avec un creneau du Planifier : sert a ranger les minutes
      de focus par matiere (titre du creneau) */
@@ -209,8 +222,9 @@
 
   /* Sonnerie de fin : son choisi pour la fin du focus ou de la pause
      (sonneries.js : sons fabriques ou musique importee sur l'appareil) */
+  var quiet = false;
   function beep(wasFocus) {
-    if (!cfgP.sound || !window.JustDoSons) return;
+    if (quiet || !cfgP.sound || !window.JustDoSons) return;
     try {
       window.JustDoSons.play(wasFocus ? 'focus' : 'brk',
         wasFocus ? cfgP.sndF : cfgP.sndB, tr('sStop'));
@@ -220,7 +234,8 @@
   function syncClock() {
     if (!st.run || !st.endAt) return;
     var left = (st.endAt - Date.now()) / 1000;
-    if (left <= 0) complete(false);
+    /* retour dans l'app longtemps apres la fin : la notification a deja sonne */
+    if (left <= 0) { quiet = left < -20; complete(false); quiet = false; }
     else st.rem = left;
   }
 

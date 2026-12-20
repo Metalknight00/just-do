@@ -19,7 +19,8 @@
   const TX = {
     fr: {
       title: 'Rappels',
-      desc: 'Un rappel le soir si ta série est en danger, et ton bilan le dimanche. Rien d\'autre.',
+      desc: 'Ton objectif chaque jour, un rappel le soir si ta série est en danger, ton bilan le dimanche et la fin de ton minuteur Pomodoro, même app fermée.',
+      goal: 'Rappel de ton objectif', goalOff: 'Désactivé',
       on: 'Activés', off: 'Activer', turnOff: 'Désactiver',
       hour: 'Heure du rappel du soir',
       denied: 'Les notifications sont bloquées pour Just do. Autorise-les dans les réglages du navigateur, puis réessaie.',
@@ -34,7 +35,8 @@
     },
     en: {
       title: 'Reminders',
-      desc: 'One reminder in the evening if your streak is in danger, and your recap on Sunday. Nothing else.',
+      desc: 'Your goal every day, an evening reminder if your streak is in danger, your recap on Sunday and the end of your Pomodoro timer, even with the app closed.',
+      goal: 'Daily goal reminder', goalOff: 'Off',
       on: 'On', off: 'Turn on', turnOff: 'Turn off',
       hour: 'Evening reminder time',
       denied: 'Notifications are blocked for Just do. Allow them in your browser settings, then try again.',
@@ -114,6 +116,8 @@
   function ping() {
     const s = read();
     if (!s.on || !s.endpoint) return;
+    mirrorVoeu();
+    if (s.goalSent === undefined || s.goalSent !== goalOf(s)) sendGoal();
     clearTimeout(pingT);
     pingT = setTimeout(() => {
       const snap = snapshot();
@@ -123,6 +127,52 @@
         if (r.ok) { const c = read(); c.lastPing = sig; write(c); }
       }).catch(() => { /* hors ligne : on reessaiera */ });
     }, 1500);
+  }
+
+
+  /* ---------- v1.7.0 : objectif du jour + fin du minuteur ---------- */
+  const GOAL_DEF = 8;                                   /* 8 h par defaut */
+  const GOAL_HOURS = [6, 7, 8, 9, 10, 12, 14, 17, 18, 19, 20, 21];
+  const goalOf = (s) => (s.goal === undefined ? GOAL_DEF : s.goal);   /* null = desactive */
+  function goalOpts() {
+    const L = T(), g = goalOf(read());
+    return '<option value="off"' + (g === null ? ' selected' : '') + '>' + esc(L.goalOff) + '</option>' +
+      GOAL_HOURS.map((h) => '<option value="' + h + '"' + (h === g ? ' selected' : '') + '>' + h + ' h</option>').join('');
+  }
+  function sendGoal() {
+    const s = read();
+    if (!s.on || !s.endpoint) return;
+    const g = goalOf(s);
+    rpc('push_goal', { p_endpoint: s.endpoint, p_hour: g }).then((r) => {
+      if (r.ok) { const c = read(); c.goalSent = g; write(c); }
+    }).catch(() => { /* hors ligne : au prochain lancement */ });
+  }
+  /* Le texte de l'objectif ne part jamais sur le serveur : on le range ici
+     pour que le service worker l'ajoute lui-meme a la notification. */
+  function mirrorVoeu() {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem('justdo-voeu')); } catch (e) { v = null; }
+    const text = v && typeof v.text === 'string' ? v.text.slice(0, 160) : '';
+    if (!window.indexedDB) return;
+    const r = indexedDB.open('justdo-sw', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('kv'); };
+    r.onsuccess = () => {
+      try {
+        const tx = r.result.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put({ text: text, lang: lg() }, 'voeu');
+        tx.oncomplete = () => r.result.close();
+      } catch (e) { r.result.close(); }
+    };
+  }
+  /* minuteur Pomodoro : fin prevue (ms) ou null quand il s'arrete */
+  function timer(endMs, kind) {
+    const s = read();
+    if (!s.on || !s.endpoint) return;
+    rpc('push_timer', {
+      p_endpoint: s.endpoint,
+      p_end: endMs ? new Date(endMs).toISOString() : null,
+      p_kind: kind === 'focus' ? 'focus' : 'brk'
+    }).catch(() => { /* hors ligne */ });
   }
 
   function registration() {
@@ -140,7 +190,8 @@
     }).then((reg) => reg.pushManager.getSubscription().then((old) => old ||
       reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID) })))
       .then((sub) => save(sub, hour).then(() => {
-        write({ on: true, hour: hour, endpoint: sub.endpoint, lastPing: '' });
+        write({ on: true, hour: hour, endpoint: sub.endpoint, lastPing: '', goal: GOAL_DEF, goalSent: null });
+        sendGoal();
         if (window.jdTrack) window.jdTrack('rappels-actives', true);
         return L.done;
       }));
@@ -177,6 +228,7 @@
         (s.on ? 'st-toggle-btn is-on' : 'primary nt-go') + '">' + esc(s.on ? L.on : L.off) + '</button>') + '</div>' +
       (iosBlock ? '<div class="nt-ios"><b>' + esc(L.iosT) + '</b><p>' + esc(L.iosS) + '</p></div>' : '') +
       (insecure ? '<div class="nt-ios"><p>' + esc(GX[lg()].insecure.intro) + '</p></div>' : '') +
+      (s.on ? '<div class="nt-row"><label>' + esc(L.goal) + ' <select id="nt-goal">' + goalOpts() + '</select></label></div>' : '') +
       (s.on ? '<div class="nt-row"><label>' + esc(L.hour) + ' <select id="nt-hour">' + opts + '</select></label>' +
         '<button type="button" class="ghost" id="nt-test">' + esc(L.test) + '</button>' +
         '<button type="button" class="ghost" id="nt-off">' + esc(L.turnOff) + '</button></div>' : '') +
@@ -210,6 +262,15 @@
         write(s);
         registration().then((reg) => reg.pushManager.getSubscription())
           .then((sub) => (sub ? save(sub, h) : null)).catch(() => say(L.fail));
+      };
+    }
+    const gs = box.querySelector('#nt-goal');
+    if (gs) {
+      gs.onchange = () => {
+        const s = read();
+        s.goal = gs.value === 'off' ? null : +gs.value;
+        write(s);
+        sendGoal();
       };
     }
     const tb = box.querySelector('#nt-test');
@@ -398,7 +459,7 @@
   });
 
   window.JustDoNotif = {
-    cardHTML: cardHTML, bind: bind, on: () => !!read().on,
+    cardHTML: cardHTML, bind: bind, on: () => !!read().on, timer: timer,
     homeCardHTML: homeCardHTML, turnOn: turnOn, guide: guide
   };
 })();
