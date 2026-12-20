@@ -10,7 +10,8 @@
   var DEF = {
     a: 25, b: 50, short: 5, long: 15, every: 4,
     autoBreaks: false, autoPomos: false,
-    autoCheck: false, bottom: true, sound: true
+    autoCheck: false, bottom: true, sound: true,
+    sndF: 'cloche', sndB: 'levelup'
   };
 
   var P = {
@@ -42,6 +43,11 @@
       autoC: 'Cocher la tâche quand ses pomodoros sont atteints',
       bot: 'Déplacer les tâches cochées en bas',
       snd: 'Signal sonore en fin de session',
+      sons: 'Sonneries', sEndF: 'Fin du focus', sEndB: 'Fin de la pause',
+      mine: 'Ma musique', mineNew: 'Ma musique (importer)…', change: 'Changer de musique',
+      test: 'Écouter', sStop: 'Couper le son', prep: 'Préparation…',
+      eBig: 'Fichier trop lourd (25 Mo max).', eRead: 'Ce fichier ne peut pas être lu.',
+      mineNote: 'Ta musique reste sur cet appareil. Les 15 premières secondes jouent.',
       done: 'Fermer', chk: 'Cocher', close: 'Fermer',
       fromPlan: 'Planifier',
       fromList: 'De ta liste :'
@@ -74,6 +80,11 @@
       autoC: 'Auto-complete task when target is reached',
       bot: 'Move completed tasks to bottom',
       snd: 'Play sound when timer ends',
+      sons: 'Sounds', sEndF: 'End of focus', sEndB: 'End of break',
+      mine: 'My music', mineNew: 'My music (import)…', change: 'Change music',
+      test: 'Play', sStop: 'Stop sound', prep: 'Preparing…',
+      eBig: 'File too large (25 MB max).', eRead: 'This file cannot be read.',
+      mineNote: 'Your music stays on this device. The first 15 seconds play.',
       done: 'Close', chk: 'Check', close: 'Close',
       fromPlan: 'Planner',
       fromList: 'From your list:'
@@ -108,7 +119,9 @@
       autoPomos: !!r.autoPomos,
       autoCheck: !!r.autoCheck,
       bottom: r.bottom !== undefined ? !!r.bottom : DEF.bottom,
-      sound: r.sound !== undefined ? !!r.sound : DEF.sound
+      sound: r.sound !== undefined ? !!r.sound : DEF.sound,
+      sndF: typeof r.sndF === 'string' ? r.sndF.slice(0, 20) : DEF.sndF,
+      sndB: typeof r.sndB === 'string' ? r.sndB.slice(0, 20) : DEF.sndB
     };
   }
   function saveS() { store.set(KS, cfgP); }
@@ -194,35 +207,13 @@
     return pad(m) + ':' + pad(r);
   }
 
-  /* Un seul contexte audio, reutilise a chaque bip (evite la fuite) */
-  var audioCtx = null;
-  function getAudio() {
-    var Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    if (!audioCtx || audioCtx.state === 'closed') audioCtx = new Ctx();
-    if (audioCtx.state === 'suspended' && audioCtx.resume) {
-      try { audioCtx.resume().catch(function () {}); } catch (e) {}
-    }
-    return audioCtx;
-  }
-
-  function beep() {
-    if (!cfgP.sound) return;
+  /* Sonnerie de fin : son choisi pour la fin du focus ou de la pause
+     (sonneries.js : sons fabriques ou musique importee sur l'appareil) */
+  function beep(wasFocus) {
+    if (!cfgP.sound || !window.JustDoSons) return;
     try {
-      var ctx = getAudio();
-      if (!ctx) return;
-      [0, 0.22, 0.44].forEach(function (t0, i) {
-        var o = ctx.createOscillator();
-        var g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.value = i === 2 ? 784 : 587.33;
-        g.gain.setValueAtTime(0.0001, ctx.currentTime + t0);
-        g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + t0 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t0 + 0.18);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(ctx.currentTime + t0);
-        o.stop(ctx.currentTime + t0 + 0.19);
-      });
+      window.JustDoSons.play(wasFocus ? 'focus' : 'brk',
+        wasFocus ? cfgP.sndF : cfgP.sndB, tr('sStop'));
     } catch (e) {}
   }
 
@@ -251,6 +242,7 @@
   }
 
   function toggleRun() {
+    if (window.JustDoSons) window.JustDoSons.unlock();   /* geste : le son pourra jouer a la fin */
     syncClock();
     if (st.run) {
       st.rem = Math.max(1, Math.ceil((st.endAt - Date.now()) / 1000));
@@ -490,8 +482,8 @@
 
   function complete(silent) {
     stopLoop();
-    if (!silent) beep();
     var wasFocus = st.mode === 'focus';
+    if (!silent) beep(wasFocus);
     if (wasFocus) {
       if (!silent) logPomo(durSec('focus'));
       st.doneCount += 1;
@@ -792,9 +784,15 @@
           '<label class="set-row sw-row"><span>' + tr('bot') + '</span>' +
             '<input type="checkbox" id="ps-bt"' +
               (cfgP.bottom ? ' checked' : '') + '></label>' +
+          '<div class="set-sec">' + tr('sons') + '</div>' +
           '<label class="set-row sw-row"><span>' + tr('snd') + '</span>' +
             '<input type="checkbox" id="ps-sn"' +
               (cfgP.sound ? ' checked' : '') + '></label>' +
+          sndRow('F') + sndRow('B') +
+          '<p class="snd-note" id="ps-snd-note"' +
+            (cfgP.sndF === 'mine' || cfgP.sndB === 'mine' ? '' : ' hidden') + '>' +
+            tr('mineNote') + '</p>' +
+          '<input type="file" id="ps-file" accept="audio/*" hidden>' +
 
           '<div class="dlg-actions">' +
             '<button class="primary" id="p-dlg-ok">' + tr('done') + '</button>' +
@@ -805,6 +803,90 @@
     ui = null;
     paintTime();
     bind(root);
+  }
+
+  /* ligne « Fin du focus / Fin de la pause » : liste des sons + bouton Ecouter */
+  function slotOf(k) { return k === 'F' ? 'focus' : 'brk'; }
+  function mineLabel(k) {
+    var n = window.JustDoSons ? window.JustDoSons.name(slotOf(k)) : '';
+    return n ? tr('mine') + ' : ' + n : tr('mineNew');
+  }
+  function sndRow(k) {
+    var S = window.JustDoSons;
+    if (!S) return '';
+    var v = S.valid(cfgP['snd' + k], slotOf(k));
+    var opts = S.ORDER.map(function (id) {
+      return '<option value="' + id + '"' + (v === id ? ' selected' : '') + '>' +
+        escHTML(S.label(id, lg())) + '</option>';
+    }).join('') +
+      '<option value="mine"' + (v === 'mine' ? ' selected' : '') + '>' +
+        escHTML(mineLabel(k)) + '</option>';
+    return '<div class="set-row snd-row"><span>' + tr('sEnd' + k) + '</span>' +
+        '<select class="snd-sel" id="ps-snd' + k + '" data-k="' + k + '" data-prev="' + v + '">' +
+          opts + '</select>' +
+        '<button type="button" class="snd-test" data-k="' + k + '" aria-label="' +
+          tr('test') + '" title="' + tr('test') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+          '<path d="M8 5.5v13l10.5-6.5z"/></svg></button>' +
+      '</div>' +
+      '<button type="button" class="snd-chg" id="ps-chg' + k + '" data-k="' + k + '"' +
+        (v === 'mine' ? '' : ' hidden') + '>' + tr('change') + '</button>';
+  }
+
+  function bindSounds(root) {
+    var S = window.JustDoSons;
+    if (!S) return;
+    var file = $('#ps-file', root), note = $('#ps-snd-note', root), want = null;
+    function sel(k) { return $('#ps-snd' + k, root); }
+    function refresh() {
+      ['F', 'B'].forEach(function (k) {
+        var s = sel(k); if (!s) return;
+        s.querySelector('option[value="mine"]').textContent = mineLabel(k);
+        $('#ps-chg' + k, root).hidden = s.value !== 'mine';
+      });
+      var any = sel('F').value === 'mine' || sel('B').value === 'mine';
+      note.hidden = !any;
+      if (any) note.textContent = tr('mineNote');
+    }
+    function pick(k) { want = k; file.value = ''; file.click(); }
+    ['F', 'B'].forEach(function (k) {
+      var s = sel(k);
+      s.onchange = function () {
+        if (s.value === 'mine' && !S.name(slotOf(k))) { pick(k); return; }
+        s.dataset.prev = s.value;
+        refresh();
+      };
+      $('#ps-chg' + k, root).onclick = function () { pick(k); };
+    });
+    $$('.snd-test', root).forEach(function (b) {
+      b.onclick = function () {
+        S.unlock();
+        S.play(slotOf(b.dataset.k), sel(b.dataset.k).value, tr('sStop'));
+      };
+    });
+    file.addEventListener('cancel', function () {
+      if (!want) return;
+      var s = sel(want);
+      if (s.value === 'mine' && !S.name(slotOf(want))) s.value = s.dataset.prev;
+      want = null; refresh();
+    });
+    file.onchange = function () {
+      var k = want, f = file.files && file.files[0];
+      want = null;
+      if (!k || !f) return;
+      var s = sel(k), o = s.querySelector('option[value="mine"]');
+      o.textContent = tr('prep'); s.value = 'mine';
+      S.unlock();
+      S.importFile(slotOf(k), f).then(function () {
+        s.dataset.prev = 'mine';
+        refresh();
+      }).catch(function (e) {
+        if (!S.name(slotOf(k))) s.value = s.dataset.prev === 'mine' ? S.DEF[slotOf(k)] : s.dataset.prev;
+        refresh();
+        note.hidden = false;
+        note.textContent = e && e.message === 'big' ? tr('eBig') : tr('eRead');
+      });
+    };
+    S.loadNames().then(refresh);
   }
 
   function bind(root) {
@@ -943,7 +1025,9 @@
 
     var dlg = $('#pomo-dlg', root);
     $('#p-cfg-btn', root).onclick = function () { dlg.showModal(); };
+    bindSounds(root);
     $('#p-dlg-x', root).onclick = function () { dlg.close(); };
+    dlg.addEventListener('close', function () { if (window.JustDoSons) window.JustDoSons.stop(); });
     dlg.onclick = function (e) { if (e.target === dlg) dlg.close(); };
 
     $('#p-dlg-ok', root).onclick = function () {
@@ -957,6 +1041,11 @@
       cfgP.autoCheck = $('#ps-ac', root).checked;
       cfgP.bottom = $('#ps-bt', root).checked;
       cfgP.sound = $('#ps-sn', root).checked;
+      if ($('#ps-sndF', root)) {
+        cfgP.sndF = $('#ps-sndF', root).value;
+        cfgP.sndB = $('#ps-sndB', root).value;
+      }
+      if (window.JustDoSons) window.JustDoSons.stop();
       saveS();
       sortTasks(); saveT();
       if (!st.run) { st.rem = durSec(st.mode); saveSt(); }

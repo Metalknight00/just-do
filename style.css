@@ -1730,3 +1730,68 @@ transition: none !important;
   white-space: nowrap;
 }
 .pomo-from-b:hover { border-color: var(--acc); background: var(--acc-d); }
+
+/* ---------- Sonneries du Pomodoro (v1.7.0) ---------- */
+.snd-row { gap: 10px; }
+.snd-sel {
+max-width: 52%;
+padding: 9px 30px 9px 12px;
+background: var(--panel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23868696' stroke-width='2' d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center / 16px;
+border: 1px solid var(--line2);
+border-radius: var(--rad-s);
+font-size: 15px;
+-webkit-appearance: none;
+appearance: none;
+text-overflow: ellipsis;
+}
+.snd-test {
+flex: none;
+display: grid;
+place-items: center;
+width: 38px;
+height: 38px;
+border-radius: 50%;
+background: var(--acc-d);
+border: 1px solid transparent;
+color: var(--acc);
+cursor: pointer;
+transition: transform .15s, background .2s;
+}
+.snd-test svg { width: 16px; height: 16px; fill: currentColor; margin-left: 2px; }
+.snd-test:active { transform: scale(.9); }
+.snd-chg {
+display: block;
+margin: 2px 0 6px auto;
+padding: 6px 0;
+background: none;
+border: 0;
+color: var(--acc);
+font-size: 14px;
+cursor: pointer;
+}
+.snd-chg[hidden] { display: none; }
+.snd-note { margin: 8px 0 4px; font-size: 13px; line-height: 1.4; color: var(--mut); }
+#snd-stop {
+position: fixed;
+inset: auto;
+margin: 0;
+left: 50%;
+bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+z-index: 1200;
+display: flex;
+align-items: center;
+gap: 10px;
+padding: 12px 20px;
+border-radius: 99px;
+background: #f4f4f8;
+color: #0b0b12;
+border: 0;
+font-weight: 700;
+font-size: 15px;
+box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+transform: translateX(-50%);
+animation: sndIn .25s ease-out;
+cursor: pointer;
+}
+.snd-stop-ic { width: 12px; height: 12px; border-radius: 2px; background: currentColor; }
+@keyframes sndIn { from { opacity: 0; transform: translate(-50%, 12px); } }
