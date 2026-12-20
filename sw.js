@@ -3,7 +3,7 @@
    Réseau d'abord : on demande toujours le fichier au serveur,
    la copie du cache ne sert que hors ligne.
    ==================================================================== */
-const CACHE_NAME = 'justdo-cache-v1.7.0-test';
+const CACHE_NAME = 'justdo-cache-v1.7.0';
 const ASSETS = [
   './',
   './index.html',

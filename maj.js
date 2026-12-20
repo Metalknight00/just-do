@@ -13,37 +13,49 @@
 
   var NOTES = [
     {
-      v: '1.6.0',
+      v: '1.7.0',
       fr: {
-        title: 'Chaque jour gagné se fête',
+        title: 'Ton minuteur sonne comme tu veux, ta série se fête',
         items: [
+          'Sonneries : choisis un son pour la fin du focus et un autre pour ' +
+          'la fin de la pause, parmi 8 sons ou ta propre musique (ses 15 ' +
+          'premières secondes, elle reste sur ton téléphone). Focus, puis ' +
+          'Réglages, tout en bas.',
+          'Même app fermée, ton téléphone te prévient : « Pause ! » à la fin ' +
+          'd\'un focus, « Au travail ! » à la fin d\'une pause. Il faut avoir ' +
+          'activé les rappels (Paramètres, Rappels).',
+          'Chaque matin à 8 h, ton objectif te rappelle pourquoi tu le fais. ' +
+          'Tu changes l\'heure ou tu l\'arrêtes dans Paramètres, Rappels.',
           'Ta première action du jour allume la flamme : ta série monte sous ' +
-          'tes yeux, et ton vœu te rappelle pourquoi tu le fais. Les jokers, ' +
-          'les records et les paliers (7, 30, 100 jours…) ont leur propre message.',
-          'Fin d\'un pomodoro : une onde sur le cadran, un « +1 » et une ' +
-          'petite vibration.',
+          'tes yeux, avec un message pour les jokers, les records et les ' +
+          'paliers (7, 30, 100 jours…). La fin d\'un pomodoro fait une onde ' +
+          'sur le cadran.',
           'Vacances : choisis ta zone (A, B, C ou outre-mer) ou ajoute tes ' +
           'propres périodes. Pendant les vacances, Planifier n\'affiche plus ' +
           'tes cours ni tes trajets.',
-          'Corrigé : tes heures de sport suivent bien ta journée type.',
-          'Corrigé : le message « +1 vote » ne cache plus ta série en haut, et ' +
-          'les tableaux disent « Jours d\'affilée » pour ne plus la confondre ' +
-          'avec ta série.'
+          'Corrigé : tes heures de sport suivent bien ta journée type, et le ' +
+          'message « +1 vote » ne cache plus ta série en haut.'
         ]
       },
       en: {
-        title: 'Every day you win gets celebrated',
+        title: 'Your timer rings your way, your streak gets celebrated',
         items: [
+          'Sounds: pick one sound for the end of focus and another for the ' +
+          'end of a break, from 8 sounds or your own music (its first 15 ' +
+          'seconds, it stays on your phone). Focus, then Settings, at the bottom.',
+          'Even with the app closed, your phone lets you know: "Take a break!" ' +
+          'when a focus ends, "Back to work!" when a break ends. Reminders ' +
+          'must be on (Settings, Reminders).',
+          'Every morning at 8, your goal reminds you why you do it. Change ' +
+          'the time or turn it off in Settings, Reminders.',
           'Your first action of the day lights the flame: your streak goes up ' +
-          'before your eyes, and your vow reminds you why you do it. Jokers, ' +
-          'records and milestones (7, 30, 100 days…) get their own message.',
-          'End of a pomodoro: a wave on the dial, a "+1" and a short vibration.',
+          'before your eyes, with a message for jokers, records and ' +
+          'milestones (7, 30, 100 days…). The end of a pomodoro sends a wave ' +
+          'across the dial.',
           'Holidays: pick your zone (A, B, C or overseas) or add your own ' +
           'periods. During holidays, Plan no longer shows your classes or trips.',
-          'Fixed: your workout hours now follow your typical day.',
-          'Fixed: the "+1 vote" message no longer hides your streak at the ' +
-          'top, and the boards say "Days in a row" so it is not confused with ' +
-          'your streak.'
+          'Fixed: your workout hours follow your typical day, and the "+1 vote" ' +
+          'message no longer hides your streak at the top.'
         ]
       }
     },
