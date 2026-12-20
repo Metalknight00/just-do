@@ -1795,3 +1795,26 @@ cursor: pointer;
 }
 .snd-stop-ic { width: 12px; height: 12px; border-radius: 2px; background: currentColor; }
 @keyframes sndIn { from { opacity: 0; transform: translate(-50%, 12px); } }
+
+/* ---------- Exporter mes résultats (v1.7.1) ---------- */
+.export-btn {
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 10px;
+width: 100%;
+margin: 14px 0 4px;
+padding: 14px 18px;
+border-radius: var(--rad-s);
+background: var(--acc-d);
+border: 1px solid rgba(154, 164, 255, .28);
+color: var(--acc);
+font-weight: 700;
+font-size: 15px;
+cursor: pointer;
+transition: transform .15s, background .2s;
+}
+.export-btn[hidden] { display: none; }
+.export-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.export-btn:active { transform: scale(.98); }
+.pl-export-row { display: flex; justify-content: center; margin: 14px 0 6px; }

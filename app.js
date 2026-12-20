@@ -531,8 +531,9 @@ let cur = 'sleep', page = 0, filter = 'all';
 let periodW = small() ? 13 : 26;
 let editDate = null, entryVal = 0, entryCat = null, entryCats = [];
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
+let lastStats = [];   /* chiffres affichés, pour « Exporter mes résultats » */
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -1137,12 +1138,38 @@ function renderTracker() {
   renderStats();
   renderHeat();
   renderLegend();
+  renderExportBtn();
   if (pulseKey) {
     const c = $(`.cell[data-k="${pulseKey}"]`);
     if (c) c.classList.add('pulse');
     pulseKey = null;
   }
 }
+
+/* « Exporter mes résultats » : image 3:4 du suivi (export.js) */
+const EXP_COL = { sleep: '#7891ff', gym: '#ff6b6b', prod: '#2dd47b' };
+function renderExportBtn() {
+  const b = $('#export-btn');
+  if (!b) return;
+  b.hidden = !window.JustDoExport;
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5' +
+    'M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span>' +
+    escHTML(lang === 'en' ? 'Export my results' : 'Exporter mes résultats') + '</span>';
+}
+$('#export-btn').onclick = () => {
+  if (!window.JustDoExport) return;
+  const tr = TRACKERS[cur];
+  let sub = $('#range').textContent;
+  if (filter !== 'all' && tr.cats) {
+    const f = tr.cats.find(([id]) => id === filter);
+    if (f) sub = f[1][lang] + ' · ' + sub;
+  }
+  window.JustDoExport.tracker({
+    title: $('#page-title').textContent,
+    color: EXP_COL[cur] || safeColor(tr.color) || '#9aa4ff',
+    range: sub, stats: lastStats, heat: $('#heat')
+  });
+};
 
 function renderToolbar() {
   $('#period').innerHTML = [13, 26, 52].map((w, i) => {
@@ -1267,6 +1294,7 @@ function renderStats() {
     cards.push({ v: keys.length, f: int, l: t('logged') });
     cards.push({ v: avg, f: fmtH, l: t('avg') });
   }
+  lastStats = cards.map(c => ({ val: c.f(c.v), lab: c.l }));
   $('#stats').innerHTML = cards.map((c, i) =>
     `<div class="stat" style="--i:${i}">` +
     '<div class="s-val">0</div>' +

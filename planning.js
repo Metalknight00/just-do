@@ -39,6 +39,7 @@
   const svg = (d, extra) => '<svg viewBox="0 0 24 24" aria-hidden="true"' +
     (extra || '') + '>' + d + '</svg>';
   const ICO = {
+    share: svg('<path d="M12 3v12M7 8l5-5 5 5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>'),
     check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     strike: svg('<path d="M4 12h16M8 7c0-1.7 1.8-3 4-3s4 1.2 4 2.6' +
       'M16 17c0 1.7-1.8 3-4 3s-4-1.2-4-2.6"/>'),
@@ -1234,7 +1235,8 @@
           'Ideas and undated things go here.')) +
       '<p class="pl-fine pl-lnote">' + t('Une tâche sans heure non faite passe ' +
         'au lendemain.', 'An undone task without a time moves to the next day.') +
-      '</p>';
+      '</p>' + '<div class="pl-export-row">' +
+      btn('export', t('Exporter ma journée', 'Export my day'), ICO.share, 'pl-btn-ghost') + '</div>';
   }
 
   function quickAdd(form) {
@@ -1388,6 +1390,56 @@
         t('Ton emploi du temps devient une journée complète, du réveil au coucher.',
           'Your timetable becomes a full day, from waking up to bedtime.')) +
       '</div></section>';
+  }
+
+
+  /* ---------- « Exporter ma journée » : données pour export.js ---------- */
+  function exportDay() {
+    const list = D.mode === 'list';
+    const date = !list && D.view === 'day' ? ui.cursor : day0();
+    const k = dkey(date);
+    let lab = '';
+    try {
+      lab = date.toLocaleDateString(isEN() ? 'en-GB' : 'fr-FR',
+        { weekday: 'long', day: 'numeric', month: 'long' });
+      lab = lab.charAt(0).toUpperCase() + lab.slice(1);
+    } catch (e) { lab = k; }
+    const items = [];
+    if (list) {
+      carryOver();
+      const a = (D.agenda[k] || []).filter((x) => !x.struck);
+      a.filter((x) => x.top).concat(a.filter((x) => !x.top)).forEach((x) => {
+        items.push({ time: '', title: x.title, color: TYPE_COL.task || '#9aa4ff',
+          done: !!x.done, top: !!x.top });
+      });
+      const n = items.filter((x) => x.done).length;
+      return { key: k, title: t('Ma journée', 'My day'), date: lab,
+        done: n, total: items.length, items: items };
+    }
+    const timed = [];
+    slotsOn(date).forEach((s) => {
+      if (s.gen && isWakeSlot(s)) return;
+      const u = unitsOf(s);
+      const sub = [];
+      if (s.type !== 'school') sub.push(typeLabel(s.type));
+      if (s.room) sub.push(s.room);
+      if (s.items && s.items.length) sub.push(u.filter((x) => isDone(k, x)).length + '/' + u.length);
+      timed.push({ start: s.start, time: toHHMM(s.start) + (s.end > s.start ? '–' + toHHMM(s.end) : ''),
+        title: s.title || typeLabel(s.type), sub: sub.join(' · '), color: colOf(s),
+        done: u.length ? u.every((x) => isDone(k, x)) : null });
+    });
+    const loose = [];
+    tasksOn(date).forEach((x) => {
+      if (x.struck) return;
+      const it = { start: x.start, time: x.start != null ? toHHMM(x.start) : '',
+        title: x.title, sub: typeLabel('task'), color: colOf(Object.assign({ type: 'task' }, x)),
+        done: !!x.done };
+      (x.start != null ? timed : loose).push(it);
+    });
+    timed.sort((a, b) => a.start - b.start);
+    const pr = progress(date);
+    return { key: k, title: t('Ma journée', 'My day'), date: lab,
+      done: pr.done, total: pr.total, items: timed.concat(loose) };
   }
 
   function render() {
@@ -1760,6 +1812,7 @@
         dayHtml()) + '</div>' +
       '<div class="pl-tools">' +
       btn('addTask', t('Ajouter une tâche', 'Add a task'), ICO.plus, 'pl-btn-primary') +
+      btn('export', t('Exporter ma journée', 'Export my day'), ICO.share, 'pl-btn-ghost') +
       '<p class="pl-tools-lab">' + t('Réglages', 'Settings') + '</p>' +
       btn('rhythm', t('Ma journée type', 'My typical day'), ICO.tune, 'pl-btn-ghost') +
       btn('editTT', t('Emploi du temps', 'Timetable'), ICO.cal, 'pl-btn-ghost') +
@@ -2965,6 +3018,10 @@
     const k = el.getAttribute('data-k');
     const id = el.getAttribute('data-id');
     switch (a) {
+      case 'export': {
+        if (window.JustDoExport) window.JustDoExport.day(exportDay());
+        return;
+      }
       case 'view': {
         const v = el.getAttribute('data-v');
         if (v === D.view) return;
