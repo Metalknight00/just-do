@@ -13,6 +13,41 @@
 
   var NOTES = [
     {
+      v: '1.6.0',
+      fr: {
+        title: 'Chaque jour gagné se fête',
+        items: [
+          'Ta première action du jour allume la flamme : ta série monte sous ' +
+          'tes yeux, et ton vœu te rappelle pourquoi tu le fais. Les jokers, ' +
+          'les records et les paliers (7, 30, 100 jours…) ont leur propre message.',
+          'Fin d\'un pomodoro : une onde sur le cadran, un « +1 » et une ' +
+          'petite vibration.',
+          'Vacances : choisis ta zone (A, B, C ou outre-mer) ou ajoute tes ' +
+          'propres périodes. Pendant les vacances, Planifier n\'affiche plus ' +
+          'tes cours ni tes trajets.',
+          'Corrigé : tes heures de sport suivent bien ta journée type.',
+          'Corrigé : le message « +1 vote » ne cache plus ta série en haut, et ' +
+          'les tableaux disent « Jours d\'affilée » pour ne plus la confondre ' +
+          'avec ta série.'
+        ]
+      },
+      en: {
+        title: 'Every day you win gets celebrated',
+        items: [
+          'Your first action of the day lights the flame: your streak goes up ' +
+          'before your eyes, and your vow reminds you why you do it. Jokers, ' +
+          'records and milestones (7, 30, 100 days…) get their own message.',
+          'End of a pomodoro: a wave on the dial, a "+1" and a short vibration.',
+          'Holidays: pick your zone (A, B, C or overseas) or add your own ' +
+          'periods. During holidays, Plan no longer shows your classes or trips.',
+          'Fixed: your workout hours now follow your typical day.',
+          'Fixed: the "+1 vote" message no longer hides your streak at the ' +
+          'top, and the boards say "Days in a row" so it is not confused with ' +
+          'your streak.'
+        ]
+      }
+    },
+    {
       v: '1.5.1',
       fr: {
         title: 'Une liste ou un planning : à toi de choisir',
