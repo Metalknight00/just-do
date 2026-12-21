@@ -1519,8 +1519,8 @@
       '<p class="pl-or">' + t('ou', 'or') + '</p>' +
       '<button type="button" class="pl-big pl-big-grid" data-act="manual">' + ICO.grid +
       '<span><b>' + t('Construire avec des blocs', 'Build it with blocks') + '</b><small>' +
-      t('Choisis une matière, touche les cases · 1 minute',
-        'Pick a subject, tap the cells · 1 minute') + '</small></span></button>' +
+      t('Touche tes heures de cours · 1 minute',
+        'Tap your class hours · 1 minute') + '</small></span></button>' +
       '</div>' +
       '<label class="pl-big">' + ICO.img + '<span><b>' +
       t('Importer une image', 'Import an image') + '</b><small>' +
@@ -1582,7 +1582,8 @@
       : dr.source === 'ics'
         ? t('Importé depuis ton fichier. Corrige si besoin.',
           'Imported from your file. Fix anything if needed.')
-        : t('Ta semaine en une minute.', 'Your week in a minute.');
+        : t('Seuls tes horaires comptent : marque quand tu as cours.',
+          'Only your hours matter: mark when you have class.');
   }
 
   function reviewGridHtml() {

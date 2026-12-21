@@ -17,10 +17,10 @@
       fr: {
         title: 'Ton emploi du temps en une minute, ton focus sans distraction',
         items: [
-          'Emploi du temps en blocs : choisis une matière, puis touche ou glisse ' +
-          'sur les cases. Glisse une matière jusqu\'à une case, garde le doigt ' +
-          'appuyé sur un cours pour le déplacer. Gomme, Annuler, semaines A/B et ' +
-          'tes vrais horaires (8 h 00 – 8 h 55…). Planifier, Emploi du temps.',
+          'Emploi du temps en une minute : touche ou glisse sur tes heures de ' +
+          'cours, pas besoin des matières. Garde le doigt appuyé sur un cours ' +
+          'pour le déplacer. Gomme, Annuler, semaines A/B et tes vrais horaires ' +
+          '(8 h 00 – 8 h 55…). Planifier, Emploi du temps.',
           'Mode moine : pendant le focus, l\'écran reste allumé et chaque sortie ' +
           'de l\'app est comptée. Zéro sortie = focus parfait.',
           'Ambiance : pluie, vagues ou bruit brun pendant ton focus, fabriqués ' +
@@ -38,9 +38,9 @@
       en: {
         title: 'Your timetable in a minute, your focus distraction-free',
         items: [
-          'Timetable blocks: pick a subject, then tap or swipe over the cells. ' +
-          'Drag a subject onto a cell, long-press a class to move it. Eraser, ' +
-          'Undo, A/B weeks and your real class times. Plan, Timetable.',
+          'Timetable in a minute: tap or swipe over your class hours, no need ' +
+          'for subjects. Long-press a class to move it. Eraser, Undo, A/B weeks ' +
+          'and your real class times. Plan, Timetable.',
           'Monk mode: during focus the screen stays on and every exit from the ' +
           'app is counted. Zero exits = perfect focus.',
           'Ambience: rain, waves or brown noise during your focus, made by the ' +

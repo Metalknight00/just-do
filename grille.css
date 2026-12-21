@@ -6,7 +6,7 @@
 .gr-pal {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(2, auto);
+  grid-template-rows: auto;
   gap: 7px;
   justify-content: start;
   overflow-x: auto;

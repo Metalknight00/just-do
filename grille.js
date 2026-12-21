@@ -88,12 +88,16 @@
     const hist = st.hist || (st.hist = []);
     const SUBJ = o.isEN() ? SUBJ_EN : SUBJ_FR;
     const colorOf = (name) => {
+      if (name === 'Cours' || name === 'Class') return '#6fa8ff';
       const f = SUBJ.find((x) => x[0].toLowerCase() === String(name).toLowerCase());
       if (f) return f[1];
       const ex = cls().find((c) => c.subject === name && c.color);
       return ex ? ex.color : o.subjectColor(name);
     };
     const hhmm = (m) => o.toHHMM(m).replace(':', 'h');
+    /* Seule la disponibilité compte : un seul bloc « Cours », choisi d'office */
+    const COURS = t('Cours', 'Class');
+    if (!st.brush) st.brush = COURS;
 
     /* ---------- Règles des semaines A/B ---------- */
     const vis = (c) => !st.week || !c.week || c.week === st.week;
@@ -251,27 +255,23 @@
     };
 
     function paletteHtml() {
-      const used = {};
-      cls().forEach((c) => { if (c.subject) used[c.subject] = (used[c.subject] || 0) + 1; });
-      const names = Object.keys(used).sort((a, b) => used[b] - used[a]);
-      (st.custom || []).forEach((n) => { if (names.indexOf(n) < 0) names.push(n); });
-      SUBJ.forEach((x) => { if (names.indexOf(x[0]) < 0) names.push(x[0]); });
+      const names = [COURS];
       return '<button type="button" class="gr-chip gr-erase' + (st.brush === ERASE ? ' on' : '') +
         '" data-gb="' + ERASE + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12' +
         'M5.5 14.5l7-7 6 6-5.5 5.5H9z"/><path d="M9.5 10.5l6 6"/></svg>' + t('Gomme', 'Eraser') +
         '</button>' + names.map((n) => '<button type="button" class="gr-chip' +
           (st.brush === n ? ' on' : '') + '" data-gb="' + o.esc(n) + '" style="--c:' +
           o.esc(colorOf(n)) + '"><i></i>' + o.esc(n) + '</button>').join('') +
-        '<button type="button" class="gr-chip gr-more" data-gx="other">+ ' +
-        t('Autre', 'Other') + '</button>';
+        '';
     }
 
     function hintText() {
       if (st.brush === ERASE) return t('Gomme : touche ou glisse sur les cours à effacer.',
         'Eraser: tap or swipe over the classes to remove.');
-      if (st.brush) return '<b style="color:' + o.esc(colorOf(st.brush)) + '">' +
-        o.esc(st.brush) + '</b> : ' + t('touche ou glisse sur les cases. Touche un cours ' +
-          'pour l\'enlever.', 'tap or swipe over the cells. Tap a class to remove it.');
+      if (st.brush) return t('Touche ou glisse sur tes heures de cours (les matières ne ' +
+        'comptent pas, seulement quand tu es occupé). Touche un cours pour l\'enlever.',
+        'Tap or swipe over your class hours (subjects don\'t matter, only when you\'re ' +
+        'busy). Tap a class to remove it.');
       return t('Choisis une matière, puis touche ou glisse sur les cases. ' +
         'Appui long sur un cours pour le déplacer.', 'Pick a subject, then tap or swipe ' +
         'over the cells. Long-press a class to move it.');
@@ -376,7 +376,7 @@
     }
 
     function setBrush(b) {
-      st.brush = st.brush === b ? null : b;
+      st.brush = st.brush === b && b === ERASE ? COURS : b;
       o.vib(6);
       draw();
       const on = pal.querySelector('.gr-chip.on');
