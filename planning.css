@@ -1681,3 +1681,9 @@ html.perf-mode .pl-task-t { transition: none; }
   border-color: rgba(79, 209, 161, .2);
 }
 .d-holi { background: #4fd1a1; border-radius: 2px !important; }
+
+
+/* ---------- 13. Grille de l'emploi du temps (v1.8.0, styles : grille.css) ---------- */
+.gr-wait { min-height: 560px; }
+.pl-big-grid { border-color: var(--pg-l); background: linear-gradient(180deg, rgba(212, 175, 90, .1), rgba(212, 175, 90, .03)); }
+.pl-big-grid > svg { color: var(--pg); }

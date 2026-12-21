@@ -53,6 +53,9 @@
     file: svg('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M9.5 13h7' +
       'M9.5 16.5h7"/>'),
     pen: svg('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>'),
+    grid: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/>' +
+      '<path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/>' +
+      '<rect x="9.9" y="9.9" width="4.2" height="4.2" rx="1" fill="currentColor" stroke="none"/>'),
     play: svg('<path d="M8 5.5v13l10.5-6.5z"/>'),
     bell: svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/>' +
       '<path d="M10 20.5a2 2 0 0 0 4 0"/>'),
@@ -342,6 +345,11 @@
         source: p.timetable.source || 'manual',
         updated: Number(p.timetable.updated) || Date.now()
       };
+      const per = Array.isArray(p.timetable.periods) ? p.timetable.periods
+        .map((x) => ({ s: Number(x && x.s), e: Number(x && x.e) }))
+        .filter((x) => isFinite(x.s) && isFinite(x.e) && x.e > x.s && x.s >= 0 && x.e <= 1440)
+        .slice(0, 16) : [];
+      if (per.length) o.timetable.periods = per;
     }
     if (Array.isArray(p.routine)) {
       o.routine = emptyWeek().map((_, d) =>
@@ -438,7 +446,10 @@
     draft: null,         /* emploi du temps en cours de verification */
     scan: null,          /* { pct, msg, err } pendant la lecture photo */
     lastView: null,
-    dir: 'u'
+    dir: 'u',
+    /* grille de l'emploi du temps (grille.js) : matière choisie, semaine
+       A/B, samedi, vue grille ou liste, matières ajoutées, historique */
+    grid: { brush: null, week: '', sat: false, view: 'grid', custom: [], hist: [] }
   };
 
   const hasTT = () => !!(D.timetable && D.timetable.classes.length);
@@ -1465,6 +1476,7 @@
       if (q) q.focus({ preventScroll: true });
     }
     if (sc === 'rhythm') bindRhythm(r);
+    if (sc === 'review' && ui.grid.view !== 'list') mountGrid(r);
     if (sc === 'board') afterBoard(r);
     ui.lastView = sc === 'board' ? D.view : sc;
   }
@@ -1493,9 +1505,9 @@
       '<div class="pl-hero-glow" aria-hidden="true"></div>' +
       '<div class="pl-hero-ico">' + ICO.cal + '</div>' +
       '<h3>' + t('Donne ton emploi du temps', 'Give us your timetable') + '</h3>' +
-      '<p>' + t("Prends-le en photo : l'app repère tes cours. Tu vérifies, " +
-        "et c'est parti.", 'Snap a photo: the app finds your classes. ' +
-        'You check them, and you are set.') + '</p>' +
+      '<p>' + t("Prends-le en photo, ou construis-le en touchant les cases. " +
+        "Tu vérifies, et c'est parti.", 'Snap a photo, or build it by tapping ' +
+        'the cells. You check it, and you are set.') + '</p>' +
       '<div class="pl-hero-acts">' +
       '<label class="pl-shoot"><span class="pl-shoot-ico">' + ICO.cam +
       '</span><span class="pl-shoot-txt"><b>' +
@@ -1505,6 +1517,11 @@
       '<input type="file" accept="image/*" capture="environment" ' +
       'data-in="photo" hidden></label>' +
       '<p class="pl-or">' + t('ou', 'or') + '</p>' +
+      '<button type="button" class="pl-big pl-big-grid" data-act="manual">' + ICO.grid +
+      '<span><b>' + t('Construire avec des blocs', 'Build it with blocks') + '</b><small>' +
+      t('Choisis une matière, touche les cases · 1 minute',
+        'Pick a subject, tap the cells · 1 minute') + '</small></span></button>' +
+      '</div>' +
       '<label class="pl-big">' + ICO.img + '<span><b>' +
       t('Importer une image', 'Import an image') + '</b><small>' +
       t('Capture, PDF converti...', 'Screenshot, scan...') + '</small></span>' +
@@ -1514,10 +1531,6 @@
       t('Export Pronote / ENT', 'School calendar export') + '</small></span>' +
       '<input type="file" accept=".ics,text/calendar" data-in="ics" hidden>' +
       '</label>' +
-      '<button type="button" class="pl-big" data-act="manual">' + ICO.pen +
-      '<span><b>' + t('Saisir à la main', 'Enter by hand') + '</b><small>' +
-      t('2 minutes', '2 minutes') + '</small></span></button>' +
-      '</div>' +
       '<button type="button" class="pl-link" data-act="noclass">' +
       t("Je n'ai pas cours / passer cette étape",
         "I have no classes / skip this step") + '</button>' +
@@ -1552,8 +1565,103 @@
       '</section>';
   }
 
-  /* ---------- Verification / edition de l'emploi du temps ---------- */
+  /* ---------- Verification / edition de l'emploi du temps ----------
+     Par defaut : la grille (grille.js, chargee a la demande), ou l'on
+     pose ses matieres en touchant ou en glissant sur les cases.
+     Vue liste : l'ancien ecran, colonne par jour. */
+  const nCours = (n) => n + ' ' + (n > 1 ? t('cours', 'classes') : t('cours', 'class'));
   function reviewHtml() {
+    return ui.grid.view === 'list' ? reviewListHtml() : reviewGridHtml();
+  }
+
+  function reviewSrc(dr) {
+    return dr.source === 'photo'
+      ? t('Lu sur ta photo : vérifie et corrige directement dans la grille. Les cours ' +
+        'en pointillés sont incertains.', 'Read from your photo: check and fix it right ' +
+        'in the grid. Dashed classes are uncertain.')
+      : dr.source === 'ics'
+        ? t('Importé depuis ton fichier. Corrige si besoin.',
+          'Imported from your file. Fix anything if needed.')
+        : t('Ta semaine en une minute.', 'Your week in a minute.');
+  }
+
+  function reviewGridHtml() {
+    const dr = ui.draft || { classes: [] };
+    const n = dr.classes.length;
+    return headHtml(t('Ton emploi du temps', 'Your timetable'), reviewSrc(dr),
+      (hasRoutine() ? btn('cancelReview', t('Annuler', 'Cancel'), '', '') : '') +
+      btn('saveReview', n ? t("C'est bon", 'Looks good') : t('Continuer', 'Continue'),
+        ICO.check, 'pl-btn-primary pl-rv-ok')) +
+      '<div class="gr-host"><div class="gr-wait" aria-hidden="true"></div></div>' +
+      '<div class="gr-foot"><b class="gr-count">' + nCours(n) + '</b>' +
+      '<button type="button" class="pl-link gr-clear" data-act="clearDraft"' +
+      (n ? '' : ' hidden') + '>' + t('Tout effacer', 'Clear all') + '</button>' +
+      '<label class="pl-link">' + t('Remplir avec une photo', 'Fill from a photo') +
+      '<input type="file" accept="image/*" data-in="photo" hidden></label>' +
+      '<label class="pl-link">' + t('Importer .ics', 'Import .ics') +
+      '<input type="file" accept=".ics,text/calendar" data-in="ics" hidden></label>' +
+      '<button type="button" class="pl-link" data-act="gridView" data-v="list">' +
+      t('Voir en liste', 'List view') + '</button></div>';
+  }
+
+  /* la grille a change : compteur, bouton et « Tout effacer » a jour */
+  function gridChanged() {
+    const r = root();
+    if (!r || !ui.draft) return;
+    const n = ui.draft.classes.length;
+    const c = r.querySelector('.gr-count');
+    if (c) c.textContent = nCours(n);
+    const cl = r.querySelector('.gr-clear');
+    if (cl) cl.hidden = !n;
+    const ok = r.querySelector('.pl-rv-ok span');
+    if (ok) ok.textContent = n ? t("C'est bon", 'Looks good') : t('Continuer', 'Continue');
+  }
+
+  let grLoading = null;
+  function loadGrille() {
+    if (window.JustDoGrille) return Promise.resolve(window.JustDoGrille);
+    if (grLoading) return grLoading;
+    const css = new Promise((res) => {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = 'grille.css?v=1.8.0';
+      l.onload = res;
+      l.onerror = res;
+      document.head.appendChild(l);
+    });
+    const js = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'grille.js?v=1.8.0';
+      s.onload = () => (window.JustDoGrille ? res(window.JustDoGrille) : rej(new Error('grille')));
+      s.onerror = () => rej(new Error('grille'));
+      document.head.appendChild(s);
+    });
+    grLoading = Promise.all([js, css]).then((a) => a[0]);
+    grLoading.catch(() => { grLoading = null; });
+    return grLoading;
+  }
+
+  function mountGrid(r) {
+    const host = r.querySelector('.gr-host');
+    if (!host || !ui.draft) return;
+    const go = (G) => {
+      if (!host.isConnected || !ui.draft) return;
+      G.mount(host, {
+        draft: ui.draft, state: ui.grid, t: t, isEN: isEN, subjectColor: subjectColor,
+        shortDays: shortDays, toHHMM: toHHMM, toMin: toMin, esc: esc, uid: uid,
+        vib: vib, openDlg: openDlg, openClass: (id) => openClass(id), onChange: gridChanged
+      });
+    };
+    if (window.JustDoGrille) { go(window.JustDoGrille); return; }
+    const ld = loadGrille();
+    if (window.JustDoLoader) window.JustDoLoader.track(ld);
+    ld.then(go).catch(() => {
+      ui.grid.view = 'list';
+      render();
+    });
+  }
+
+  function reviewListHtml() {
     const dr = ui.draft || { classes: [] };
     const names = shortDays();
     const n = dr.classes.length;
@@ -1599,6 +1707,8 @@
       '<input type="file" accept="image/*" data-in="photo" hidden></label>' +
       '<label class="pl-link">' + t('Importer .ics', 'Import .ics') +
       '<input type="file" accept=".ics,text/calendar" data-in="ics" hidden></label>' +
+      '<button type="button" class="pl-link" data-act="gridView" data-v="grid">' +
+      t('Voir en grille', 'Grid view') + '</button>' +
       '</div><div class="pl-rv" data-noswipe style="--cols:' + days + '">' +
       cols + '</div>';
   }
@@ -2896,13 +3006,17 @@
     return edtLoading;
   }
 
-  function startDraft(classes, source) {
+  function startDraft(classes, source, periods) {
     ui.draft = {
       source: source,
       classes: (classes || []).map((c) => Object.assign({
         id: uid('c'), color: subjectColor(c.subject)
       }, c))
     };
+    /* photo ou fichier : les lignes de la grille suivent les nouveaux cours */
+    if (periods && periods.length) ui.draft.periods = periods.map((x) => ({ s: x.s, e: x.e }));
+    ui.grid.hist = [];
+    ui.grid.brush = null;
     ui.screen = 'review';
     render();
     window.scrollTo(0, 0);
@@ -2977,6 +3091,9 @@
     D.timetable = classes.length
       ? { classes: classes, source: ui.draft.source || 'manual', updated: Date.now() }
       : null;
+    if (D.timetable && Array.isArray(ui.draft.periods) && ui.draft.periods.length) {
+      D.timetable.periods = ui.draft.periods.map((x) => ({ s: x.s, e: x.e }));
+    }
     const first = !hasRoutine();
     ui.draft = null;
     if (first) {
@@ -3129,6 +3246,11 @@
           source: D.timetable ? D.timetable.source : 'manual',
           classes: D.timetable ? D.timetable.classes.map((c) => Object.assign({}, c)) : []
         };
+        if (D.timetable && D.timetable.periods) {
+          ui.draft.periods = D.timetable.periods.map((x) => ({ s: x.s, e: x.e }));
+        }
+        ui.grid.hist = [];
+        ui.grid.brush = null;
         ui.screen = 'review';
         render();
         window.scrollTo(0, 0);
@@ -3144,7 +3266,15 @@
         render();
         toast(t('Plages de concentration replacées.', 'Focus blocks re-suggested.'));
         break;
-      case 'manual': startDraft(ui.draft ? ui.draft.classes : [], 'manual'); break;
+      case 'manual':
+        ui.grid.view = 'grid';
+        startDraft(ui.draft ? ui.draft.classes : [], 'manual',
+          ui.draft ? ui.draft.periods : null);
+        break;
+      case 'gridView':
+        ui.grid.view = el.getAttribute('data-v') === 'list' ? 'list' : 'grid';
+        render();
+        break;
       case 'noclass':
         D.timetable = null;
         ui.screen = 'rhythm';
@@ -3159,7 +3289,11 @@
       case 'editClass': openClass(id); break;
       case 'addClass': openClass(null, parseInt(el.getAttribute('data-day'), 10)); break;
       case 'clearDraft':
-        if (ui.draft) ui.draft.classes = [];
+        if (ui.draft) {
+          /* « Annuler » de la grille peut tout remettre */
+          ui.grid.hist.push(JSON.stringify({ c: ui.draft.classes, p: ui.draft.periods || [] }));
+          ui.draft.classes = [];
+        }
         render();
         break;
       case 'saveReview': saveReview(); break;
