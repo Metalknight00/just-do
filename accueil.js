@@ -426,6 +426,7 @@
       '<div class="home-hero">' +
       '<div class="home-hello">' + esc(greeting(lang)) + '</div>' +
       '<div class="home-date">' + esc(date) + '</div>' +
+      '<div id="hm-cd-slot" class="cd-row"></div>' +
       '</div>' +
       '<div id="hm-now-slot" class="hm-slot"></div>' +
       featBlock +
@@ -433,6 +434,7 @@
       block(L.s1, track) +
       block(L.s2, work) +
       block(L.s3, more);
+    if (window.JustDoRebours) window.JustDoRebours.paint();
     paintLive(true);
   }
 

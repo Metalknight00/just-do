@@ -28,7 +28,9 @@
     'justdo-rank-max',
     'justdo-discipline-plan',
     'justdo-serie',
-    'justdo-lang'
+    'justdo-lang',
+    'justdo-countdown',
+    'justdo-focus-parfait'
   ];
 
   var TX = {
@@ -384,6 +386,19 @@
     if (okW(cW) && (!okW(lW) || (cW.at || 0) > (lW.at || 0))) {
       writeJSON('justdo-voeu', cW);
     }
+
+    /* Comptes a rebours (rebours.js) : { list, at } ; le plus recent gagne */
+    var lC = localSnap['justdo-countdown'];
+    var cC = cloudSnap['justdo-countdown'];
+    if (cC && typeof cC === 'object' && Array.isArray(cC.list) &&
+      (!lC || !Array.isArray(lC.list) || (cC.at || 0) > (lC.at || 0))) {
+      writeJSON('justdo-countdown', cC);
+    }
+
+    /* Focus parfaits (focus.js) : un compteur, on garde le plus grand */
+    var lP = Number(localSnap['justdo-focus-parfait']) || 0;
+    var cP = Number(cloudSnap['justdo-focus-parfait']) || 0;
+    if (cP > lP) writeJSON('justdo-focus-parfait', cP);
 
     return JSON.stringify(collectSnapshot()) !== before;
   }
