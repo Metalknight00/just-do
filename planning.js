@@ -3108,6 +3108,7 @@
     save();
     render();
     window.scrollTo(0, 0);
+    if (window.JustDoSucces) setTimeout(window.JustDoSucces.check, 400);
   }
 
 

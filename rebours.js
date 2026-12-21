@@ -113,6 +113,7 @@
       else all.push({ id: 'cd' + Date.now().toString(36), name: name, date: date });
       save(all);
       paint();
+      if (window.JustDoSucces) setTimeout(window.JustDoSucces.check, 300);
       try { if (navigator.vibrate) navigator.vibrate(8); } catch (er) { /* */ }
       dlg.close();
     };

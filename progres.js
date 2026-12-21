@@ -105,10 +105,12 @@
     const L = T();
     const pend = window.JustDoBilan && window.JustDoBilan.pending && window.JustDoBilan.pending();
     slot.innerHTML = '<div class="pg">' + serieHTML(L) + voeuHTML(L) + rankHTML(L) +
+      '<div id="pg-succes"></div>' +
       '<div class="pg-rows">' +
       rowHTML('bilan', ICO_BILAN, '#e5383b', L.bilan, L.bilanSub, pend ? L.bilanNew : '') +
 
       '</div></div>';
+    if (window.JustDoSucces) window.JustDoSucces.paint();
   }
 
   function onClick(e) {

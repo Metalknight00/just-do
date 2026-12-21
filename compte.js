@@ -30,7 +30,8 @@
     'justdo-serie',
     'justdo-lang',
     'justdo-countdown',
-    'justdo-focus-parfait'
+    'justdo-focus-parfait',
+    'justdo-succes'
   ];
 
   var TX = {
@@ -399,6 +400,17 @@
     var lP = Number(localSnap['justdo-focus-parfait']) || 0;
     var cP = Number(cloudSnap['justdo-focus-parfait']) || 0;
     if (cP > lP) writeJSON('justdo-focus-parfait', cP);
+
+    /* Succes (succes.js) : { id: date } ; on reunit, la date la plus ancienne reste */
+    var lS = localSnap['justdo-succes'];
+    var cS = cloudSnap['justdo-succes'];
+    if (cS && typeof cS === 'object' && !Array.isArray(cS)) {
+      var mS = Object.assign({}, lS && typeof lS === 'object' ? lS : {});
+      Object.keys(cS).forEach(function (k) {
+        if (typeof cS[k] === 'string' && (!mS[k] || cS[k] < mS[k])) mS[k] = cS[k];
+      });
+      writeJSON('justdo-succes', mS);
+    }
 
     return JSON.stringify(collectSnapshot()) !== before;
   }
