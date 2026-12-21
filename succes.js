@@ -104,7 +104,7 @@
 
   /* ---------- Débloquer (et l'annoncer une fois) ---------- */
   let checking = false;
-  function check() {
+  function check(list) {
     if (checking) return;
     checking = true;
     try {
@@ -112,12 +112,16 @@
       const got = Object.assign({}, had || {});
       const fresh = [];
       const today = new Date().toISOString().slice(0, 10);
-      LIST().forEach((a) => {
+      (Array.isArray(list) ? list : LIST()).forEach((a) => {
         if (a.val >= a.goal && !got[a.id]) { got[a.id] = today; fresh.push(a); }
       });
       if (fresh.length || !had) localStorage.setItem(K, JSON.stringify(got));
       /* première fois : on range sans fêter tout ce qui était déjà fait */
-      if (had && fresh.length) announce(fresh[fresh.length - 1], fresh.length);
+      if (had && fresh.length) {
+        const a = fresh[fresh.length - 1], n = fresh.length;
+        if (window.JustDoAfter) window.JustDoAfter(() => announce(a, n), 1700);
+        else announce(a, n);
+      }
     } catch (e) { /* */ }
     checking = false;
   }
@@ -145,9 +149,8 @@
       esc(a.desc) + '"><span class="sc-hex">' + svg(on ? a.ico : I.lock) + '</span><b>' +
       esc(a.name) + '</b><small>' + (on ? esc(a.desc) : a.val + ' / ' + a.goal) + '</small></div>';
   }
-  function html() {
+  function html(L) {
     const got = get(K, {}) || {};
-    const L = LIST();
     const n = L.filter((a) => got[a.id] || a.val >= a.goal).length;
     const next = L.filter((a) => !(got[a.id] || a.val >= a.goal))
       .sort((a, b) => b.val / b.goal - a.val / a.goal).slice(0, 3);
@@ -167,8 +170,9 @@
   function paint() {
     const slot = document.getElementById('pg-succes');
     if (!slot) return;
-    check();
-    slot.innerHTML = html();
+    const L = LIST();
+    check(L);
+    slot.innerHTML = html(L);
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('#pg-succes [data-sc]');
@@ -177,12 +181,12 @@
     paint();
   });
 
-  const later = () => setTimeout(check, 120);
+  const later = () => setTimeout(() => check(), 120);
   document.addEventListener('justdo:action', later);
   document.addEventListener('justdo:entry', later);
   document.addEventListener('justdo:voeu', later);
-  document.addEventListener('justdo:pomo', (e) => { if (e.detail && e.detail.type === 'done') setTimeout(check, 900); });
-  setTimeout(check, 3000);
+  document.addEventListener('justdo:pomo', (e) => { if (e.detail && e.detail.type === 'done') setTimeout(() => check(), 900); });
+  setTimeout(() => check(), 3000);
 
-  window.JustDoSucces = { paint: paint, list: LIST, check: check };
+  window.JustDoSucces = { paint: paint, list: LIST, check: () => check() };
 })();

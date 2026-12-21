@@ -533,7 +533,7 @@ let editDate = null, entryVal = 0, entryCat = null, entryCats = [];
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 let lastStats = [];   /* chiffres affichés, pour « Exporter mes résultats » */
 
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.8.0';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -609,6 +609,7 @@ function renderSettings() {
     '</div>' +
     '</div>' +
     '<p class="st-links">' +
+    `<a href="#" id="st-keys">${escHTML(L('Raccourcis', 'Shortcuts'))}</a>` +
     `<a href="tuto.html?lang=${lang}">${escHTML(L('Tuto Planifier', 'Plan tutorial'))}</a>` +
     `<a href="trailer.html?lang=${lang}">${escHTML(L('Bande-annonce', 'Trailer'))}</a>` +
     `<a href="pub.html?lang=${lang}">${escHTML(L('Pub « Break the cycle »', 'Ad "Break the cycle"'))}</a>` +
@@ -619,6 +620,13 @@ function renderSettings() {
 
   bindBackup(box);
   if (NT) NT.bind(box, renderSettings);
+  const kBtn = $('#st-keys', box);
+  if (kBtn) {
+    kBtn.onclick = (e) => {
+      e.preventDefault();
+      if (window.JustDoRaccourcis) window.JustDoRaccourcis.help();
+    };
+  }
   const pBtn = $('#st-perf-btn', box);
   if (pBtn) {
     pBtn.onclick = () => {

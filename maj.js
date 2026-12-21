@@ -13,6 +13,49 @@
 
   var NOTES = [
     {
+      v: '1.8.0',
+      fr: {
+        title: 'Ton emploi du temps en une minute, ton focus sans distraction',
+        items: [
+          'Emploi du temps en blocs : choisis une matière, puis touche ou glisse ' +
+          'sur les cases. Glisse une matière jusqu\'à une case, garde le doigt ' +
+          'appuyé sur un cours pour le déplacer. Gomme, Annuler, semaines A/B et ' +
+          'tes vrais horaires (8 h 00 – 8 h 55…). Planifier, Emploi du temps.',
+          'Mode moine : pendant le focus, l\'écran reste allumé et chaque sortie ' +
+          'de l\'app est comptée. Zéro sortie = focus parfait.',
+          'Ambiance : pluie, vagues ou bruit brun pendant ton focus, fabriqués ' +
+          'par l\'app (marche même sans internet).',
+          'Compte à rebours : « J-178 · Bac de français » en haut de l\'accueil, ' +
+          'chaque jour. Jusqu\'à 3 dates (examen, contrôle, vacances).',
+          '21 succès à débloquer dans Progrès : séries, focus, nuits, sport, ' +
+          'tâches… Les prochains sont à portée de main.',
+          'Raccourcis : garde le doigt appuyé sur l\'icône de Just do pour lancer ' +
+          'un focus ou noter ta journée en un geste. Sur ordinateur : touche ?.',
+          'Plus fluide : la barre du haut tient sur une ligne, et les boutons du ' +
+          'Pomodoro aussi.'
+        ]
+      },
+      en: {
+        title: 'Your timetable in a minute, your focus distraction-free',
+        items: [
+          'Timetable blocks: pick a subject, then tap or swipe over the cells. ' +
+          'Drag a subject onto a cell, long-press a class to move it. Eraser, ' +
+          'Undo, A/B weeks and your real class times. Plan, Timetable.',
+          'Monk mode: during focus the screen stays on and every exit from the ' +
+          'app is counted. Zero exits = perfect focus.',
+          'Ambience: rain, waves or brown noise during your focus, made by the ' +
+          'app (works offline).',
+          'Countdown: "178 days · Final exams" at the top of the home screen, ' +
+          'every day. Up to 3 dates.',
+          '21 achievements to unlock in Progress: streaks, focus, nights, ' +
+          'workouts, tasks… The next ones are within reach.',
+          'Shortcuts: long-press the Just do icon to start a focus or log your ' +
+          'day in one move. On a computer: press ?.',
+          'Smoother: the top bar fits on one line, and so do the Pomodoro buttons.'
+        ]
+      }
+    },
+    {
       v: '1.7.0',
       fr: {
         title: 'Ton minuteur sonne comme tu veux, ta série se fête',

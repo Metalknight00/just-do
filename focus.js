@@ -197,7 +197,7 @@
     if (!r.out) {
       const n = (get(KPERF, 0) | 0) + 1;
       set(KPERF, n);
-      celebrate(n);
+      window.JustDoAfter(() => celebrate(n), 1700);
     } else {
       toast(t('Focus terminé avec ', 'Focus done with ') + r.out +
         (r.out > 1 ? t(' sorties', ' exits') : t(' sortie', ' exit')) +
@@ -307,6 +307,20 @@
     syncMoine();
     paintOut();
   });
+
+  /* Une fête à la fois : attendre que la fête de la série (serie.js, qui
+     démarre 1,25 s après un pomodoro) et les autres écrans pleins soient
+     partis avant d'en montrer un autre */
+  window.JustDoAfter = function (fn, first) {
+    const t0 = Date.now();
+    const busy = () => !!(document.getElementById('fete-ov') ||
+      document.querySelector('.fx-perfect') ||
+      Date.now() - (window.__jdFeteAt || 0) < 500);
+    setTimeout(function tick() {
+      if (busy() && Date.now() - t0 < 20000) setTimeout(tick, 350);
+      else fn();
+    }, first || 0);
+  };
 
   window.JustDoFocus = {
     decorate: decorate,
