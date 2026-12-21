@@ -858,7 +858,12 @@ function paintStreak() {
   const txt = lang === 'en'
     ? `${n}-day streak`
     : `${n} ${n > 1 ? 'jours' : 'jour'} de série`;
+  /* sur telephone, la barre tient sur une ligne : le nombre et la flamme
+     remplacent la phrase (ui.css) */
   const html = '<span class="db-t">' + txt + '</span>' +
+    '<span class="db-n" aria-hidden="true">' + n + '<svg viewBox="0 0 24 24">' +
+    '<path d="M12 2.5c.6 3.6 4.9 5.6 4.9 10.6A4.9 4.9 0 0 1 12 18a4.9 4.9 0 0 1-4.9-4.9' +
+    'c0-2.5 1.4-3.9 2.5-5 .2 1.7 1 2.8 2.1 3.3C11.4 8.7 11.2 5.3 12 2.5z"/></svg></span>' +
     (j ? '<span class="db-j" aria-label="jokers">' + '<i></i>'.repeat(j) + '</span>' : '');
   if (html !== lastBadge) { lastBadge = html; b.innerHTML = html; }
   b.classList.toggle('db-off', !on && n > 0);

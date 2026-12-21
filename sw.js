@@ -130,6 +130,11 @@ self.addEventListener('push', e => {
       silent: visible,                               /* app ouverte : sa sonnerie joue déjà */
       vibrate: visible ? undefined : (pomo ? [300, 150, 300, 150, 600] : [120])
     });
+    /* pastille sur l'icône : la journée n'est pas encore gagnée (l'app
+       l'efface à la première action du jour) */
+    if (!pomo && self.navigator && self.navigator.setAppBadge) {
+      try { await self.navigator.setAppBadge(1); } catch (x) { /* non supporté */ }
+    }
     if (visible) {                                   /* on ne double pas : on l'efface tout de suite */
       await new Promise(r => setTimeout(r, 2500));
       const ns = await self.registration.getNotifications({ tag: d.tag || 'justdo' });

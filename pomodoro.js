@@ -256,6 +256,19 @@
     if (tickId) { clearInterval(tickId); tickId = null; }
   }
 
+  /* Signal pour focus.js (ambiance sonore, mode moine) */
+  function emit(type, extra) {
+    var d = { type: type, mode: st.mode, run: !!st.run };
+    if (extra) Object.keys(extra).forEach(function (k) { d[k] = extra[k]; });
+    setTimeout(function () {
+      document.dispatchEvent(new CustomEvent('justdo:pomo', { detail: d }));
+    }, 0);
+  }
+  window.JustDoPomo = {
+    get: function () { return { run: !!st.run, mode: st.mode, endAt: st.endAt }; },
+    toggle: function () { toggleRun(); }
+  };
+
   function toggleRun() {
     if (window.JustDoSons) window.JustDoSons.unlock();   /* geste : le son pourra jouer a la fin */
     syncClock();
@@ -272,6 +285,7 @@
     }
     saveSt();
     render();
+    emit(st.run ? 'start' : 'pause');
   }
 
   function resetTimer() {
@@ -281,6 +295,7 @@
     st.rem = durSec(st.mode);
     saveSt();
     render();
+    emit('reset');
   }
 
   function switchMode(mode) {
@@ -291,6 +306,7 @@
     st.rem = durSec(mode);
     saveSt();
     render();
+    emit('mode');
   }
 
   function switchPreset(pr) {
@@ -525,6 +541,7 @@
     saveSt();
     if (st.run) startLoop();
     render();
+    emit('done', { wasFocus: wasFocus, silent: !!silent });
     /* fin d'un focus : le cadran fait une onde et affiche +1 */
     if (wasFocus && !silent) {
       var dial = document.querySelector('#pomo-view .pomo-dial') || document.querySelector('.pomo-dial');
@@ -702,10 +719,14 @@
           '<div class="pomo-bar"><i id="pb" style="transform:scaleX(0)"></i></div>' +
 
           '<div class="pomo-ctl">' +
-            '<button class="ghost" id="p-reset">' + tr('reset') + '</button>' +
+            '<button class="ghost pomo-ico" id="p-reset" aria-label="' + tr('reset') +
+              '" title="' + tr('reset') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+              '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4.2h4.2"/></svg></button>' +
             '<button class="pomo-go" id="p-toggle">' +
               (st.run ? tr('pause') : tr('start')) + '</button>' +
-            '<button class="ghost" id="p-skip">' + tr('skip') + '</button>' +
+            '<button class="ghost pomo-ico" id="p-skip" aria-label="' + tr('skip') +
+              '" title="' + tr('skip') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+              '<path d="M6 5.5l9 6.5-9 6.5z"/><path d="M18.5 5.5v13"/></svg></button>' +
           '</div>' +
 
           '<div class="pomo-cur">' +
@@ -905,6 +926,7 @@
   }
 
   function bind(root) {
+    if (window.JustDoFocus) window.JustDoFocus.decorate(root);
     $$('[data-m]', root).forEach(function (b) {
       b.onclick = function () { switchMode(b.dataset.m); };
     });

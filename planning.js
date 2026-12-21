@@ -3719,6 +3719,16 @@
 
   /* lecture seule pour l'accueil : resume du jour */
   window.JustDoPlan = {
+    /* raccourcis (raccourcis.js) : ajouter une tâche tout de suite */
+    addTask: function () {
+      if (D.mode === 'list') {
+        ui.screen = null;
+        ui.focusQuick = true;
+        render();
+        return;
+      }
+      if (hasRoutine()) openTask(todayKey(), null);
+    },
     /* Focus : tache finie la-bas, cochee ici (ref = « date|id ») */
     checkRef: function (ref) {
       const p = String(ref || '').split('|');
