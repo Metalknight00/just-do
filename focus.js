@@ -1,9 +1,8 @@
 /* ==========================================================================
-   Just do - focus.js (v1.8.0) : les outils du Pomodoro
-   1. Ambiance : pluie, vagues ou bruit brun pendant le focus. Sons
-      fabriqués par le code (aucun fichier, marchent hors ligne), coupés en
-      douceur à la pause. Un toucher sur le bouton passe à la suivante et
-      en fait écouter 2 secondes.
+   Just do - focus.js (v1.9.1) : les outils du Pomodoro
+   1. Ambiance : de vrais enregistrements (pluie, vagues, riviere, foret,
+      feu, cafe ; licence CC0, sources dans sons/SOURCES.txt) et un bruit brun.
+      Telecharges a la premiere ecoute, puis disponibles hors ligne (sw.js).
    2. Mode moine : pendant le focus, l'écran reste allumé et chaque sortie
       de l'app est comptée. Zéro sortie = « Focus parfait » (compteur).
       Facultatif : qui verrouille son téléphone pour travailler ne le met pas.
@@ -16,7 +15,6 @@
   const KMON = 'justdo-moine';
   const KRUN = 'justdo-moine-run';
   const KPERF = 'justdo-focus-parfait';
-  const ORDER = ['', 'pluie', 'vagues', 'brun'];
 
   const en = () => (localStorage.getItem('justdo-lang') || 'fr') === 'en';
   const t = (fr, e) => (en() ? e : fr);
@@ -29,116 +27,189 @@
   const pomo = () => (window.JustDoPomo ? window.JustDoPomo.get() : { run: false, mode: 'focus' });
   const focusOn = () => { const p = pomo(); return p.run && p.mode === 'focus'; };
 
-  const NAMES = {
-    '': () => t('Aucune', 'None'),
-    pluie: () => t('Pluie', 'Rain'),
-    vagues: () => t('Vagues', 'Waves'),
-    brun: () => t('Bruit brun', 'Brown noise')
+  /* ===================== 1. Ambiance =====================
+     Chaque son = un fichier de 90 s, avec 3 s de fondu deja faites au debut
+     et a la fin. Deux lecteurs se relaient : le second demarre quand le
+     premier entre dans son fondu, donc la boucle ne s'entend pas. De vrais
+     lecteurs <audio> : le son continue ecran verrouille. */
+  const XF = 3;
+  const P = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
+  const SONS = {
+    pluie: { fr: 'Pluie', en: 'Rain', c: '#7ea6ff',
+      i: '<path d="M7 14a4.2 4.2 0 0 1 .3-8.4 5.3 5.3 0 0 1 10 1.6A3.5 3.5 0 0 1 17.5 14"/><path d="M8.5 17l-1 3M12.5 16l-1.4 4.4M16.5 17l-1 3"/>' },
+    vagues: { fr: 'Vagues', en: 'Waves', c: '#4cc3e8',
+      i: '<path d="M2 8c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2M2 13c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2M2 18c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2"/>' },
+    riviere: { fr: 'Rivière', en: 'River', c: '#4fd1a1',
+      i: '<path d="M9 3c-3 3 3 5 0 9s2 6-1 9M16 3c-3 3 3 5 0 9s2 6-1 9"/>' },
+    foret: { fr: 'Forêt', en: 'Forest', c: '#7fd06a',
+      i: '<path d="M12 3l5 6h-2.5l4 5H15l3.5 4.5h-13L9 14H5.5l4-5H7z"/><path d="M12 18.5V22"/>' },
+    feu: { fr: 'Feu de bois', en: 'Fireplace', c: '#ff9a4d',
+      i: '<path d="M12 21c3.9 0 6.5-2.5 6.5-6.2 0-3.3-2.2-5.3-3.5-6.9-.3 1.5-1 2.6-2.1 3.2.2-3.3-1.2-6.2-4.1-8 .2 3-1.4 4.8-2.5 6.5-.8 1.3-.8 3-.8 5.2C5.5 18.5 8.1 21 12 21z"/>' },
+    cafe: { fr: 'Café', en: 'Café', c: '#e0b07a',
+      i: '<path d="M4 10h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 11.5h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5c-1 1.2 1 2 0 3.5M12.5 3.5c-1 1.2 1 2 0 3.5"/>' },
+    brun: { fr: 'Bruit brun', en: 'Brown noise', c: '#b99cff',
+      i: '<path d="M3 12h1.5M7 8v8M10.5 5v14M14 8.5v7M17.5 6.5v11M21 12h-.5"/>' }
   };
+  const ORDER = Object.keys(SONS);
+  const nameOf = (k) => (SONS[k] ? t(SONS[k].fr, SONS[k].en) : t('Ambiance', 'Ambience'));
+  const choix = () => { const k = get(KAMB, ''); return SONS[k] ? k : ''; };
 
-  /* ===================== 1. Ambiance ===================== */
-  let ctx = null, bus = null, src = null, lfo = null, cur = '', stopT = 0;
-  const bufs = {};
+  /* un silence tres court : l'iPhone n'autorise un lecteur que s'il a deja
+     joue pendant un toucher */
+  const MUET = 'data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YRAAAACAgICAgICAgICAgICAgICA';
+  const urls = {};
+  let els = null, now = 0, cur = '', want = '', fadeT = 0, listen = false, halted = false;
 
-  function audio() {
-    const C = window.AudioContext || window.webkitAudioContext;
-    if (!C) return null;
-    if (!ctx || ctx.state === 'closed') {
-      ctx = new C();
-      bus = ctx.createGain();
-      bus.gain.value = 0;
-      bus.connect(ctx.destination);
-    }
-    if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
-    return ctx;
+  function players() {
+    if (els) return els;
+    els = [new Audio(), new Audio()];
+    els.forEach((el, i) => {
+      el.preload = 'auto';
+      el.addEventListener('timeupdate', () => {
+        if (i === now && cur && el.duration > XF * 2 && el.currentTime >= el.duration - XF) relay(i);
+      });
+      /* secours : si le relais n'a pas pu se faire, le meme lecteur repart */
+      el.addEventListener('ended', () => { if (i === now && cur) relay(i, true); });
+    });
+    return els;
   }
-
-  /* 8 s de bruit, raccord en fondu : la boucle ne s'entend pas */
-  function noise(kind) {
-    if (bufs[kind]) return bufs[kind];
-    const c = ctx, sr = c.sampleRate, len = sr * 8, X = Math.floor(sr * 0.5);
-    const b = c.createBuffer(2, len, sr);
-    for (let ch = 0; ch < 2; ch++) {
-      const raw = new Float32Array(len + X);
-      let l = 0, b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-      for (let i = 0; i < len + X; i++) {
-        const w = Math.random() * 2 - 1;
-        if (kind === 'brun' || kind === 'vagues') {
-          l = (l + 0.02 * w) / 1.02;
-          raw[i] = l * 3.2;
-        } else {
-          /* bruit rose (Paul Kellet) pour la pluie */
-          b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759;
-          b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856;
-          b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
-          raw[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
-          b6 = w * 0.115926;
-        }
-      }
-      const d = b.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = raw[i];
-      for (let i = 0; i < X; i++) {
-        const k = i / X;
-        d[i] = raw[i] * k + raw[len + i] * (1 - k);
-      }
-    }
-    bufs[kind] = b;
-    return b;
+  function relay(i, late) {
+    const nx = els[1 - i];
+    now = 1 - i;
+    nx.volume = els[i].volume;
+    nx.currentTime = 0;
+    nx.play().catch(() => {
+      if (!cur) return;
+      now = i;
+      if (late) { els[i].currentTime = 0; els[i].play().catch(() => {}); }
+    });
   }
-
-  function startAmb(kind, preview) {
-    if (!kind) { stopAmb(); return; }
-    const c = audio();
-    if (!c) return;
-    clearTimeout(stopT);
-    if (cur !== kind || !src) {
-      killSrc();
-      cur = kind;
-      src = c.createBufferSource();
-      src.buffer = noise(kind);
-      src.loop = true;
-      let node = src;
-      if (kind === 'pluie') {
-        const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 450;
-        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500;
-        node.connect(hp); hp.connect(lp); node = lp;
-      } else if (kind === 'vagues') {
-        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
-        const g = c.createGain(); g.gain.value = 0.55;
-        lfo = c.createOscillator(); lfo.frequency.value = 0.085;
-        const depth = c.createGain(); depth.gain.value = 0.42;
-        lfo.connect(depth); depth.connect(g.gain); lfo.start();
-        node.connect(lp); lp.connect(g); node = g;
-      } else {
-        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
-        node.connect(lp); node = lp;
-      }
-      node.connect(bus);
-      src.start();
-    }
-    const now = c.currentTime;
-    bus.gain.cancelScheduledValues(now);
-    bus.gain.setValueAtTime(bus.gain.value, now);
-    bus.gain.linearRampToValueAtTime(kind === 'pluie' ? 0.32 : 0.42, now + 1.2);
-    if (preview) stopT = setTimeout(() => { if (!focusOn()) stopAmb(); }, 2200);
+  function unlock() {
+    players().forEach((el) => {
+      if (el.dataset.ok) return;
+      el.dataset.ok = '1';
+      el.src = MUET;
+      el.play().catch(() => { delete el.dataset.ok; });
+    });
   }
-  function killSrc() {
-    try { if (src) src.stop(); } catch (e) { /* */ }
-    try { if (lfo) lfo.stop(); } catch (e) { /* */ }
-    src = null; lfo = null;
+  function load(k) {
+    if (urls[k]) return Promise.resolve(urls[k]);
+    return fetch('sons/' + k + '.mp3').then((r) => {
+      if (!r.ok) throw new Error('son');
+      return r.blob();
+    }).then((b) => (urls[k] = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' }))));
+  }
+  /* fondu de volume (sans effet sur iPhone, ou seul le bouton du telephone
+     regle le volume : le fondu du fichier suffit) */
+  function fade(to, ms, done) {
+    clearInterval(fadeT);
+    const from = els[now].volume, t0 = Date.now();
+    fadeT = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / ms);
+      els.forEach((el) => { el.volume = from + (to - from) * k; });
+      if (k === 1) { clearInterval(fadeT); if (done) done(); }
+    }, 40);
+  }
+  function startAmb(k) {
+    if (!SONS[k]) { stopAmb(); return Promise.resolve(false); }
+    players();
+    want = k;
+    halted = false;
+    if (cur === k && !els[now].paused) { fade(1, 400); return Promise.resolve(true); }
+    return load(k).then((u) => {
+      if (want !== k) return false;            /* un autre choix, ou un arret, entre-temps */
+      clearInterval(fadeT);
+      els.forEach((el) => { el.pause(); el.src = u; el.volume = 0; });
+      cur = k;
+      now = 0;
+      return els[0].play().then(() => { fade(1, 900); media(k); return true; });
+    }).catch((e) => {
+      if (want !== k) return false;
+      cur = '';
+      els.forEach((el) => el.pause());
+      if (e && e.name === 'NotAllowedError') {
+        /* page rechargee en plein focus : le son repart au premier toucher */
+        document.addEventListener('pointerup', () => { unlock(); syncAmb(); }, { once: true });
+      } else if (e && e.name !== 'AbortError') {
+        toast(t('Pas de connexion : ce son se télécharge la première fois, puis il marche partout.',
+          'No connection: this sound downloads the first time, then works anywhere.'));
+      }
+      return false;
+    });
   }
   function stopAmb() {
-    clearTimeout(stopT);
-    if (!ctx || !src) return;
-    const now = ctx.currentTime;
-    bus.gain.cancelScheduledValues(now);
-    bus.gain.setValueAtTime(bus.gain.value, now);
-    bus.gain.linearRampToValueAtTime(0, now + 0.9);
-    stopT = setTimeout(() => { killSrc(); cur = ''; }, 1000);
+    want = '';
+    if (!els || !cur) return;
+    cur = '';
+    fade(0, 700, () => { if (!cur) els.forEach((el) => el.pause()); });
+    media('');
   }
   function syncAmb() {
-    const k = get(KAMB, '');
-    if (k && focusOn()) startAmb(k); else stopAmb();
+    const k = choix();
+    if (k && focusOn()) { if (!halted) startAmb(k); } else if (!listen) { halted = false; stopAmb(); }
+  }
+  /* ecran verrouille : le nom du son, et pause / lecture */
+  function media(k) {
+    const ms = navigator.mediaSession;
+    if (!ms || !window.MediaMetadata) return;
+    try {
+      ms.metadata = k ? new MediaMetadata({ title: nameOf(k), artist: 'Just do',
+        artwork: [{ src: 'logo-square.png', sizes: '512x512', type: 'image/png' }] }) : null;
+      ms.setActionHandler('pause', k ? () => { halted = true; els.forEach((el) => el.pause()); } : null);
+      ms.setActionHandler('play', k ? () => { halted = false; els[now].play().catch(() => {}); } : null);
+    } catch (e) { /* non supporte */ }
+  }
+  /* un appel a pu couper le son : il reprend au retour dans l'app */
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && cur && !halted && els[now].paused) els[now].play().catch(() => {});
+  });
+
+  /* Fenetre de choix : toucher un son l'ecoute et le choisit */
+  function picker(onPick) {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'amb-dlg';
+    const opt = (k) => '<button type="button" role="radio" class="amb-o" data-k="' + k + '"' +
+      (k ? ' style="--c:' + SONS[k].c + '"' : '') + '>' +
+      P(k ? SONS[k].i : '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>') +
+      '<span>' + (k ? nameOf(k) : t('Aucune', 'None')) + '</span>' +
+      '<i class="amb-eq" aria-hidden="true"><b></b><b></b><b></b></i></button>';
+    dlg.innerHTML = '<div class="dlg-in"><div class="dlg-head"><h3>' + t('Ambiance', 'Ambience') +
+      '</h3></div><div class="amb-g" role="radiogroup" aria-label="' + t('Ambiance sonore', 'Ambient sound') + '">' +
+      [''].concat(ORDER).map(opt).join('') + '</div><p class="amb-p">' +
+      t('Touche pour écouter. Le son démarre avec ton focus et s\'arrête à la pause.',
+        'Tap to listen. The sound starts with your focus and stops at the break.') + '</p>' +
+      '<div class="dlg-actions"><span class="sp"></span><button type="button" class="primary" data-x>OK</button></div></div>';
+    const paint = (busy) => dlg.querySelectorAll('.amb-o').forEach((b) => {
+      const on = b.dataset.k === choix();
+      b.classList.toggle('on', on);
+      b.classList.toggle('busy', on && !!busy);
+      b.classList.toggle('play', on && !busy && !!cur && cur === b.dataset.k);
+      b.setAttribute('aria-checked', on);
+    });
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg || e.target.closest('[data-x]')) { dlg.close(); return; }
+      const b = e.target.closest('.amb-o');
+      if (!b) return;
+      const k = b.dataset.k;
+      set(KAMB, k);
+      vib(6);
+      unlock();
+      if (k) {
+        paint(cur !== k);
+        startAmb(k).then(() => { if (want === k || !want) paint(false); });
+      } else { stopAmb(); paint(false); }
+      onPick(k);
+    });
+    dlg.addEventListener('close', () => {
+      listen = false;
+      syncAmb();
+      setTimeout(() => dlg.remove(), 50);
+    });
+    document.body.appendChild(dlg);
+    listen = true;
+    paint(false);
+    dlg.showModal();
+    dlg.querySelector('.amb-o.on').focus();
   }
 
   /* ===================== 2. Mode moine ===================== */
@@ -227,14 +298,14 @@
   function decorate(root) {
     const card = root.querySelector('.pomo-card');
     if (!card || card.querySelector('.fx-row')) return;
-    const amb = get(KAMB, '');
+    const amb = choix();
     const mo = moine();
     const row = document.createElement('div');
     row.className = 'fx-row';
     row.innerHTML =
       '<button type="button" class="fx-pill' + (amb ? ' on' : '') + '" data-fx="amb" ' +
       'aria-label="' + t('Ambiance sonore', 'Ambient sound') + '">' + ICO.amb +
-      '<span>' + (amb ? NAMES[amb]() : t('Ambiance', 'Ambience')) + '</span></button>' +
+      '<span>' + nameOf(amb) + '</span></button>' +
       '<button type="button" class="fx-pill' + (mo ? ' on' : '') + '" data-fx="moine" ' +
       'aria-pressed="' + mo + '">' + ICO.lock + '<span>' + t('Mode moine', 'Monk mode') +
       '</span></button>' +
@@ -245,12 +316,10 @@
       const b = e.target.closest('[data-fx]');
       if (!b) return;
       if (b.getAttribute('data-fx') === 'amb') {
-        const k = ORDER[(ORDER.indexOf(get(KAMB, '')) + 1) % ORDER.length];
-        set(KAMB, k);
-        b.classList.toggle('on', !!k);
-        b.querySelector('span').textContent = k ? NAMES[k]() : t('Ambiance', 'Ambience');
-        if (k) startAmb(k, !focusOn()); else stopAmb();
-        vib(6);
+        picker((k) => {
+          b.classList.toggle('on', !!k);
+          b.querySelector('span').textContent = nameOf(k);
+        });
       } else {
         const on = !moine();
         set(KMON, on);
@@ -289,6 +358,7 @@
 
   document.addEventListener('justdo:pomo', (e) => {
     const d = e.detail || {};
+    if (choix() && focusOn()) unlock();
     syncAmb();
     if (d.type === 'done') finish(d);
     else if (d.type === 'reset' || d.type === 'mode') { set(KRUN, null); wake(false); }
@@ -318,5 +388,5 @@
   /* le Pomodoro a pu s'afficher avant ce fichier */
   const pv = document.getElementById('pomo-view');
   if (pv) decorate(pv);
-  if (focusOn()) { syncMoine(); }
+  if (focusOn()) { syncMoine(); syncAmb(); }
 })();

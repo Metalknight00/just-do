@@ -514,7 +514,7 @@
 }
 .hm-done:active { background: rgba(255, 255, 255, .04); }
 .hm-slot > .hm-done:first-child { margin-top: 0; }
-.still .hm-log-c, .still .hm-bilan { animation: none; }
+.still .hm-log-c, .still .hm-bilan, .still .home-app { animation: none; }
 .hm-log-g {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -649,25 +649,51 @@ html.perf-mode .home-feat:hover .home-arrow {
 
 /* fin de accueil.css */
 /* ===== Transition de page depuis l'accueil (View Transitions) =====
-   La tuile touchee devient la page : le navigateur interpole taille et
-   position. Barres du haut et du bas figees pendant ce temps. */
+   Une fenetre part de l'icone et grandit jusqu'a l'ecran (--vt-a pose par
+   accueil.js). Dedans : un panneau de la couleur de l'icone, qui s'efface
+   sur la page. L'accueil recule derriere. Barres du haut et du bas figees.
+   Que du transform et de l'opacity : rien a redessiner. */
 html.vt-prep #tabbar { view-transition-name: jd-tabbar; }
 html.vt-prep .topbar { view-transition-name: jd-top; }
-html.vt-run main > section { animation: none !important; }
-::view-transition-group(jd-page) {
-  animation-duration: .46s;
-  animation-timing-function: cubic-bezier(.22, 1, .36, 1);
+html.vt-run main > section:not(.hidden) { min-height: 86vh; }
+.vt-dot { position: fixed; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; view-transition-name: jd-page; }
+::view-transition-group(jd-tabbar), ::view-transition-group(jd-top) { z-index: 3; }
+::view-transition-group(jd-page) { animation: none; }
+::view-transition-group(jd-ico) { z-index: 2; animation: none; }
+::view-transition-image-pair(jd-page) {
+  clip-path: var(--vt-b);
+  transform-origin: var(--vt-o);
+  animation: vtOpen .42s cubic-bezier(.3, .8, .2, 1) both;
 }
-::view-transition-old(jd-page),
-::view-transition-new(jd-page) {
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
+::view-transition-old(jd-page), ::view-transition-new(jd-page) { mix-blend-mode: normal; }
+::view-transition-old(jd-page) {
+  width: 100%; height: 100%;
+  object-fit: none;
+  background: color-mix(in srgb, var(--vt-c, #9aa4ff) 24%, #0b0b13);
+  animation: vtOut .24s .18s ease-out both;
 }
-::view-transition-old(jd-page) { animation: vtOut .22s ease-out both; }
-::view-transition-new(jd-page) { animation: vtIn .34s .06s ease-out both; }
-::view-transition-old(root) { animation: vtFade .26s ease-out both; }
-::view-transition-new(root) { animation: vtFade .3s .08s ease-in reverse both; }
-@keyframes vtOut { to { opacity: 0; } }
+::view-transition-new(jd-page) { animation: vtIn .2s .1s ease-out both; }
+::view-transition-old(jd-ico) { animation: vtIco .24s ease-out both; }
+::view-transition-old(root) { animation: vtBack .28s ease-out both; }
+::view-transition-new(root) { animation: vtIn .26s .08s ease-out both; }
+@keyframes vtOpen { from { transform: var(--vt-a); opacity: 0; } 22% { opacity: 1; } }
 @keyframes vtIn { from { opacity: 0; } }
-@keyframes vtFade { to { opacity: 0; } }
+@keyframes vtOut { to { opacity: 0; } }
+@keyframes vtIco { to { opacity: 0; transform: scale(1.7); } }
+@keyframes vtBack { to { opacity: 0; transform: scale(.95); } }
+
+/* ===== Suivi : icones des tableaux et leurs 7 derniers jours ===== */
+.home-sec-t small { order: 2; font: inherit; letter-spacing: .02em; text-transform: none; font-weight: 550; opacity: .8; }
+.home-sec-t::after { order: 1; }
+.hm-wk-t { font-size: 12.5px; font-weight: 600; color: color-mix(in srgb, var(--tc) 55%, #fff); white-space: nowrap; }
+.hm-wk { display: flex; gap: 3px; margin-top: 5px; }
+.hm-wk i { width: 9px; height: 9px; border-radius: 3px; border-width: 1px !important; box-shadow: none !important; }
+.hm-wk .now { outline: 1.5px solid rgba(255, 255, 255, .5); outline-offset: 1px; }
+@media (min-width: 701px) { .home-grid.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .home-grid.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 6px; }
+  .g4 .home-ico { width: 58px; height: 58px; }
+  .hm-wk-t { font-size: 11px; }
+  .hm-wk { gap: 2.5px; margin-top: 4px; }
+  .hm-wk i { width: 8px; height: 8px; border-radius: 2.5px; }
+}

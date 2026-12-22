@@ -16,7 +16,7 @@
 
   const TXT = {
     fr: {
-      s3: 'Plus',
+      s1: 'Suivi', s1s: '7 derniers jours', s3: 'Plus',
       custom: 'Ton tableau',
       add: 'Crée le tien',
       addLab: 'Nouveau tableau',
@@ -69,7 +69,7 @@
       what: { sleep: 'mon sommeil', gym: 'ma séance', prod: 'mon travail' }
     },
     en: {
-      s3: 'More',
+      s1: 'Tracking', s1s: 'last 7 days', s3: 'More',
       custom: 'Your tracker',
       add: 'Create your own',
       addLab: 'New tracker',
@@ -411,6 +411,29 @@
     if (!r.act.size) return '';
     return card('back', L.backT, L.backS + (r.best >= 3 ? L.backR.replace('{n}', r.best) : ''), true);
   }
+  /* ---------- Suivi : une icone par tableau ----------
+     L'icone ouvre le tableau (progression complete, export en image) ;
+     dessous, le chiffre et les cases des 7 derniers jours. */
+  function trackHTML(L) {
+    const c = app.custom();
+    let i = 0;
+    const tile = (k, color) => {
+      const w = app.week(k);
+      return '<button type="button" class="home-app trk" data-home="' + k + '" style="--tc:' +
+        okColor(color) + ';--i:' + (i++) + '" aria-label="' + esc(w.name + ', ' + L.s1s + ' : ' + w.text) + '">' +
+        '<span class="home-ico">' + svg(app.icon(k)) + '</span>' +
+        '<span class="home-tx"><span class="home-lab">' + esc(w.name) + '</span>' +
+        '<span class="hm-wk-t">' + esc(w.text) + '</span>' +
+        '<span class="hm-wk">' + w.days.map(d => '<i class="' + d.c + (d.today ? ' now' : '') +
+          (d.s ? '" style="' + esc(d.s) : '') + '"></i>').join('') + '</span></span></button>';
+    };
+    const add = { go: 'add', label: L.addLab, sub: L.add, color: COL.add, ico: ICO_PLUS, add: true };
+    const list = ['sleep', 'gym', 'prod'].map(k => tile(k, COL[k])).join('') +
+      (c ? tile('custom', c.color) : tileHTML(add, i++));
+    return '<div class="home-sec"><div class="home-sec-t">' + esc(L.s1) + '<small>' + esc(L.s1s) +
+      '</small></div><div class="home-grid g4">' + list + '</div></div>';
+  }
+
   function lowHTML(L) {
     const nt = window.JustDoNotif && window.JustDoNotif.homeCardHTML();
     return bilanBanner(L) + (nt || '');
@@ -429,6 +452,8 @@
      l'entree de la page */
   let lastNow = '';
   let lastLog = '';
+  let lastTrk = '';
+  let lastLow = '';
   let lastTop = '';
   let lastFact = null;
   function paintLive(force) {
@@ -462,13 +487,40 @@
     }
     const lb = sec.querySelector('#hm-log-slot');
     if (lb) {
-      const h = logHTML(L) + lowHTML(L);
+      const h = logHTML(L);
       if (force || h !== lastLog) {
         lastLog = h;
         const was = force ? null : rects(lb);
         lb.classList.toggle('still', !force);
         lb.innerHTML = h;
         if (was) slide(lb, was);
+      }
+    }
+    const tk = sec.querySelector('#hm-trk-slot');
+    if (tk) {
+      const h = trackHTML(L);
+      if (force || h !== lastTrk) {
+        lastTrk = h;
+        const old = force ? null : [...tk.querySelectorAll('.hm-wk .now')].map(e => e.className + e.style.cssText);
+        tk.classList.toggle('still', !force);
+        tk.innerHTML = h;
+        /* la case du jour qui vient d'etre remplie s'allume */
+        if (old && !calm()) {
+          tk.querySelectorAll('.hm-wk .now').forEach((e, j) => {
+            if (old[j] === e.className + e.style.cssText || typeof e.animate !== 'function') return;
+            e.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.9)', opacity: 1, offset: .55 },
+              { transform: 'none', opacity: 1 }], { duration: 620, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+          });
+        }
+      }
+    }
+    const lo = sec.querySelector('#hm-low-slot');
+    if (lo) {
+      const h = lowHTML(L);
+      if (force || h !== lastLow) {
+        lastLow = h;
+        lo.classList.toggle('still', !force);
+        lo.innerHTML = h;
       }
     }
   }
@@ -529,33 +581,20 @@
       color: COL.plan, ico: app.icon('plan')
     };
 
-    /* Seulement ce qui n'est pas deja dans la barre du bas ou plus haut
-       dans la page : avant, sommeil, sport, productivite, pomodoro et
-       progres y etaient en double. */
-    const more = [std('board'), std('meth')];
-    if (c) {
-      more.push({
-        go: 'custom', label: c.name, sub: L.custom,
-        color: c.color, ico: app.icon('custom')
-      });
-    } else {
-      more.push({
-        go: 'add', label: L.addLab, sub: L.add,
-        color: COL.add, ico: ICO_PLUS, add: true
-      });
-    }
-    more.push(std('settings'));
+    /* Pomodoro et Progres sont dans la barre du bas ; les tableaux ont
+       leur propre section (trackHTML) */
+    const more = [std('board'), std('meth'), std('settings')];
     more.push({
       go: 'discord', label: L.discordLab, sub: L.discord,
       color: COL.discord, ico: app.icon('discord'), ext: true
     });
 
-    let i = 0;
-    const featBlock = hasNow ? '' : featHTML(feat, i++);
+    let i = 4;
+    const featBlock = hasNow ? '' : featHTML(feat, 0);
     const block = (title, list) =>
       '<div class="home-sec">' +
       '<div class="home-sec-t">' + esc(title) + '</div>' +
-      '<div class="home-grid">' +
+      '<div class="home-grid g4">' +
       list.map(o => tileHTML(o, i++)).join('') +
       '</div></div>';
 
@@ -575,14 +614,19 @@
       '<div id="hm-now-slot" class="hm-slot"></div>' +
       featBlock +
       '<div id="hm-log-slot" class="hm-slot"></div>' +
+      '<div id="hm-trk-slot" class="hm-slot"></div>' +
+      '<div id="hm-low-slot" class="hm-slot"></div>' +
       block(L.s3, more);
     if (window.JustDoRebours) window.JustDoRebours.paint();
     paintLive(true);
   }
 
-  /* Transition de page : la tuile touchee s'agrandit jusqu'a devenir la
-     page (View Transitions). Sans support, ou en mode calme, on change
-     de page normalement. */
+  /* Transition de page : une fenetre part de l'icone et grandit jusqu'a
+     l'ecran (View Transitions), comme une app sur un telephone. Zoom
+     egal en largeur et en hauteur : rien n'est etire, donc le mouvement
+     est le meme pour toutes les icones, page courte ou longue. Seulement
+     transform et opacity (carte graphique). Sans support, ou en mode
+     calme, on change de page normalement. */
   const calm = () => document.documentElement.classList.contains('perf-mode') ||
     !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function morph(from, run) {
@@ -591,21 +635,46 @@
       return;
     }
     const root = document.documentElement;
-    from.style.viewTransitionName = 'jd-page';
+    const ico = from.querySelector('.home-ico');
+    const a = (ico || from).getBoundingClientRect();
+    const tint = getComputedStyle(from).getPropertyValue(from.classList.contains('hm-now') ? '--c' : '--tc').trim();
+    if (ico) ico.style.viewTransitionName = 'jd-ico';
+    /* un point invisible devient le panneau de couleur de la fenetre */
+    const dot = document.createElement('i');
+    dot.className = 'vt-dot';
+    document.body.appendChild(dot);
     root.classList.add('vt-prep');
     let to = null;
     const vt = document.startViewTransition(() => {
-      from.style.viewTransitionName = '';
+      if (ico) ico.style.viewTransitionName = '';
+      dot.remove();
       root.classList.add('vt-run');
       run();
       to = main.querySelector(':scope > section:not(.hidden)');
-      if (to) to.style.viewTransitionName = 'jd-page';
+      if (!to) return;
+      /* pas d'entree « normale » en plus, ni pendant ni apres : elle se
+         rejouait a la fin. setView l'efface quand on quitte la page. */
+      to.style.animation = 'none';
+      to.style.viewTransitionName = 'jd-page';
+      const b = to.getBoundingClientRect();
+      const st = root.style;
+      /* la fenetre = la partie visible de la page, posee sur l'icone */
+      const h = Math.min(b.bottom, window.innerHeight) - b.top;
+      const k = Math.max(.12, a.width / b.width);
+      st.setProperty('--vt-a', 'translate(' + Math.round(a.left + a.width / 2 - b.left - b.width / 2) + 'px,' +
+        Math.round(a.top + a.height / 2 - b.top - h / 2) + 'px) scale(' + k.toFixed(3) + ')');
+      st.setProperty('--vt-o', '50% ' + Math.round(h / 2) + 'px');
+      st.setProperty('--vt-b', 'inset(0px 0px ' + Math.max(0, Math.round(b.height - h)) + 'px 0px round 26px)');
+      st.setProperty('--vt-c', tint || '#9aa4ff');
     });
-    vt.finished.finally(() => {
+    const end = () => {
       root.classList.remove('vt-run', 'vt-prep');
+      ['--vt-a', '--vt-b', '--vt-c', '--vt-o'].forEach(k => root.style.removeProperty(k));
       if (to) to.style.viewTransitionName = '';
-      from.style.viewTransitionName = '';
-    });
+      if (ico) ico.style.viewTransitionName = '';
+      dot.remove();
+    };
+    vt.finished.then(end, end);
   }
 
   function go(k, from) {

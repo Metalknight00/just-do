@@ -50,9 +50,9 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
 <link rel="stylesheet" href="compte.css?v=1.4.0">
 <link rel="stylesheet" href="ui.css?v=1.9.0">
 <link rel="stylesheet" href="planning.css?v=1.9.0">
-<link rel="stylesheet" href="accueil.css?v=1.9.0">
+<link rel="stylesheet" href="accueil.css?v=1.9.1">
 <link rel="stylesheet" href="voeu.css?v=1.9.0">
-<link rel="stylesheet" href="orga.css?v=1.9.0">
+<link rel="stylesheet" href="orga.css?v=1.9.1">
 <link rel="stylesheet" href="maj.css?v=1.5.1">
 <link rel="stylesheet" href="bilan.css?v=1.4.0">
 <link rel="stylesheet" href="classement.css?v=1.4.0">
@@ -125,7 +125,7 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
       </div>
     </nav>
 
-    <div class="ver">v1.9.0</div>
+    <div class="ver">v1.9.1</div>
   </aside>
 
   <main>
@@ -140,6 +140,7 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
       <button type="button" data-fs="pomo"></button>
       <button type="button" data-fs="meth"></button>
     </div>
+    <div id="habit-sw" class="habit-sw hidden" role="tablist"></div>
 
     <section id="habit-view">
       <div class="toolbar">
@@ -149,12 +150,12 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
           <span id="range"></span>
           <button id="next" class="ghost sq">›</button>
         </div>
+        <button id="export-btn" type="button" class="export-btn" hidden></button>
       </div>
       <div id="filters" class="chips"></div>
       <div id="stats" class="stats"></div>
       <div class="card"><div id="heat"></div></div>
       <div id="legend" class="legend"></div>
-      <button id="export-btn" type="button" class="export-btn" hidden></button>
       <div id="info" class="info hidden"></div>
     </section>
 
@@ -233,10 +234,10 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
 <script src="loader.js?v=1.4.0"></script>
 <script src="serie.js?v=1.9.0"></script>
 <script src="export.js?v=1.7.1"></script>
-<script src="app.js?v=1.9.0"></script>
+<script src="app.js?v=1.9.1"></script>
 <script src="sonneries.js?v=1.7.0"></script>
 <script src="pomodoro.js?v=1.9.0"></script>
-<script src="focus.js?v=1.9.0"></script>
+<script src="focus.js?v=1.9.1"></script>
 <script src="methodes.js?v=1.4.0"></script>
 <script src="classement.js?v=1.4.0"></script>
 <script src="progres.js?v=1.9.0"></script>
@@ -244,10 +245,10 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
 <script src="compte.js?v=1.9.0"></script>
 <script src="planning.js?v=1.9.0"></script>
 <script src="bilan.js?v=1.9.0"></script>
-<script src="accueil.js?v=1.9.0"></script>
+<script src="accueil.js?v=1.9.1"></script>
 <script src="rebours.js?v=1.8.0"></script>
 <script src="succes.js?v=1.9.0"></script>
-<script src="maj.js?v=1.8.0"></script>
+<script src="maj.js?v=1.9.1"></script>
 <script src="mesure.js?v=1.4.0"></script>
 <script src="notif.js?v=1.9.0"></script>
 <script src="depart.js?v=1.9.0"></script>
@@ -258,7 +259,7 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js?v=1.9.0')
+    navigator.serviceWorker.register('sw.js?v=1.9.1')
       .catch(() => {});
   });
 }

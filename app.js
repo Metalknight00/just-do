@@ -215,6 +215,7 @@ const I18N = {
       'sommeil). À ton âge, viser 8 à 10 h par nuit est ' +
       "recommandé. Ce n'est pas un avis médical.",
     tabHome: 'Aujourd\'hui',
+    wkNone: 'rien encore', perNight: '/ nuit',
     tabHabit: 'Suivi', tabPomo: 'Focus', tabProg: 'Progrès',
     tabMeth: 'Méthodes', tabMenu: 'Menu',
     trkNew: '+ Nouveau tableau', trkSoon: 'Bientôt plus',
@@ -309,6 +310,7 @@ const I18N = {
       '8 to 10 hours a night is recommended. ' +
       'This is not medical advice.',
     tabHome: 'Today',
+    wkNone: 'nothing yet', perNight: '/ night',
     tabHabit: 'Track', tabPomo: 'Focus', tabProg: 'Progress',
     tabMeth: 'Methods', tabMenu: 'Menu',
     trkNew: '+ New tracker', trkSoon: 'More soon',
@@ -610,7 +612,7 @@ let editDate = null, entryVal = 0, entryCat = null, entryCats = [];
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 let lastStats = [];   /* chiffres affichés, pour « Exporter mes résultats » */
 
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -1079,6 +1081,39 @@ $$('#focus-sw [data-fs]').forEach(b => {
   b.onclick = () => setView(b.dataset.fs);
 });
 
+/* Suivi : tous les tableaux restent a un toucher (avant, l'onglet
+   n'ouvrait que le dernier, sans moyen de passer aux autres) */
+const TRK_COL = { sleep: '#7891ff', gym: '#ff6b6b', prod: '#2dd47b' };
+function paintHabitSw(v) {
+  const box = $('#habit-sw');
+  if (!box) return;
+  box.classList.toggle('hidden', !TRACKERS[v]);
+  if (!TRACKERS[v]) return;
+  const ks = Object.keys(TRACKERS);
+  const sig = [lang, ks.join(), cfg.custom ? cfg.custom.name + cfg.custom.color : ''].join('|');
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+    box.innerHTML = ks.map(k =>
+      `<button type="button" role="tab" data-hs="${k}" style="--tc:` +
+      `${TRK_COL[k] || safeColor(cfg.custom && cfg.custom.color)}">${svg(icoOf(k))}` +
+      `<span>${escHTML(TRACKERS[k].name[lang])}</span></button>`).join('') +
+      (cfg.custom ? '' : '<button type="button" class="add" data-hs="+" aria-label="' +
+        `${escHTML(t('trkNew'))}">${svg('<path d="M12 5v14M5 12h14"/>')}</button>`);
+  }
+  $$('#habit-sw [data-hs]').forEach(b => {
+    const on = b.dataset.hs === v;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on);
+  });
+}
+$('#habit-sw').onclick = e => {
+  const b = e.target.closest('[data-hs]');
+  if (!b) return;
+  if (b.dataset.hs === '+') openCustom(true);
+  else if (b.dataset.hs !== curView) setView(b.dataset.hs);
+};
+
 function openGroupOf(v) {
   const b = $(`.nav-item[data-view="${v}"]`);
   const g = b && b.closest('.grp');
@@ -1209,11 +1244,15 @@ function setView(v) {
     fsw.classList.toggle('hidden', !inFocus);
     $$('#focus-sw [data-fs]').forEach(b => b.classList.toggle('on', b.dataset.fs === v));
   }
+  paintHabitSw(v);
   Object.keys(all).forEach(k => {
     const el = $(all[k].el);
-    if (el) el.classList.toggle('hidden', k !== v);
+    if (!el) return;
+    if (k !== v) el.style.animation = '';
+    el.classList.toggle('hidden', k !== v);
   });
   $('#habit-view').classList.toggle('hidden', !!ex);
+  if (ex) $('#habit-view').style.animation = '';
   $('#fab').classList.toggle('hidden', !!ex);
 
   const runView = () => {
@@ -1272,7 +1311,8 @@ function renderExportBtn() {
   b.hidden = !window.JustDoExport;
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5' +
     'M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span>' +
-    escHTML(lang === 'en' ? 'Export my results' : 'Exporter mes résultats') + '</span>';
+    escHTML(lang === 'en' ? 'Share' : 'Partager') + '</span>';
+  b.setAttribute('aria-label', lang === 'en' ? 'Share my progress as an image' : 'Partager ma progression en image');
 }
 $('#export-btn').onclick = () => {
   if (!window.JustDoExport) return;
@@ -1297,10 +1337,12 @@ function renderToolbar() {
   }).join('');
   const first = addDays(start, page * periodW * 7);
   const last = addDays(first, periodW * 7 - 1);
-  const f = d => d.toLocaleDateString(locale(), {
-    day: 'numeric', month: 'short', year: 'numeric'
-  });
-  $('#range').textContent = `${f(first)} – ${f(last)}`;
+  /* dates courtes : le bouton Partager tient sur la meme ligne */
+  const an = periodW === 52;
+  const f = (d, y) => d.toLocaleDateString(locale(), an
+    ? { month: 'short', year: 'numeric' }
+    : y ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+  $('#range').textContent = `${f(first)} – ${f(last, true)}`;
   $('#prev').disabled = page <= 0;
   $('#next').disabled = (page + 1) * periodW * 7 > todayIdx();
 }
@@ -1458,7 +1500,7 @@ function countUp(el, to, f) {
 /* Classe et style d'une case remplie */
 function cellOf(tr, rc) {
   if (tr.kind === 'hours') return ['c-' + tr.rate(rc.value), ''];
-  if (cur === 'gym') {
+  if (tr === TRACKERS.gym) {
     const cols = catsOf(rc).map(sessionColor).filter(Boolean);
     if (!cols.length) return ['c-x dot', ''];
     if (cols.length === 1) return ['c-s dot', `--cc:${cols[0]};`];
@@ -2255,7 +2297,28 @@ window.justdoApp = {
     if (!r) return null;
     return { text: valueText(TRACKERS[v], r), rate: TRACKERS[v].rate(r.value) };
   },
-  trackers: () => Object.keys(TRACKERS)
+  trackers: () => Object.keys(TRACKERS),
+  /* Les 7 derniers jours d'un tableau, dans les couleurs de ses cases,
+     et le chiffre qui les resume (icones de l'accueil) */
+  week: v => {
+    const tr = TRACKERS[v], rec = data[v] || {};
+    if (!tr) return null;
+    const days = [];
+    let n = 0, sum = 0;
+    for (let i = 6; i >= 0; i--) {
+      const r = rec[iso(addDays(today0(), -i))];
+      const c = r ? cellOf(tr, r) : ['c-n', ''];
+      if (r) { n += v === 'gym' ? sessCount(r) : 1; sum += Number(r.value) || 0; }
+      days.push({ c: c[0].replace(' dot', ''), s: c[1], today: !i });
+    }
+    const one = n === 1;
+    const text = !n ? t('wkNone')
+      : v === 'gym' ? `${n} ${t(one ? 'sess1' : 'sessN')}`
+        : v === 'sleep' ? `${fmtH(Math.round(sum / n * 12) / 12)} ${t('perNight')}`
+          : tr.kind === 'hours' ? fmtH(sum)
+            : `${n} ${t(one ? 'dayOne' : 'days')}`;
+    return { days: days, text: text, name: tr.name[lang] };
+  }
 };
 
 /* ===== Langue + fonctions console ===== */

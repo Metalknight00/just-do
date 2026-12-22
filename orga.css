@@ -61,6 +61,46 @@
 }
 .focus-sw button.on { background: var(--acc-d); color: var(--txt); }
 
+/* ---------- Onglet Suivi : un tableau par icone ---------- */
+.habit-sw { display: flex; gap: 8px; margin: 0 0 14px; }
+.habit-sw.hidden { display: none; }
+.habit-sw button {
+  --tc: var(--acc);
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  min-height: 58px; padding: 8px 4px 7px; border-radius: 16px; cursor: pointer;
+  background: rgba(255, 255, 255, .03); border: 1px solid var(--edge);
+  color: var(--mut); font: inherit; font-size: 12px; font-weight: 650;
+  transition: background .2s, border-color .2s, color .2s, transform .15s;
+}
+.habit-sw button:active { transform: scale(.95); }
+.habit-sw svg {
+  width: 20px; height: 20px; fill: none; stroke: var(--tc); stroke-width: 1.9;
+  stroke-linecap: round; stroke-linejoin: round; opacity: .65; transition: opacity .2s;
+}
+.habit-sw span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.habit-sw .on {
+  color: var(--txt); background: color-mix(in srgb, var(--tc) 16%, transparent);
+  border-color: color-mix(in srgb, var(--tc) 55%, transparent);
+}
+.habit-sw .on svg { opacity: 1; }
+.habit-sw .add { flex: 0 0 48px; border-style: dashed; }
+@media (min-width: 900px) {
+  .habit-sw { max-width: 560px; }
+  .habit-sw button { flex-direction: row; min-height: 44px; gap: 8px; font-size: 13.5px; }
+}
+
+/* partager sa progression : en haut du tableau, jamais sous le bouton + */
+#export-btn {
+  width: auto; margin: 0 0 0 auto; padding: 0 14px; min-height: 36px; gap: 7px;
+  border-radius: 999px; font-size: 13px; white-space: nowrap;
+}
+#export-btn svg { width: 15px; height: 15px; }
+@media (max-width: 385px) {
+  #habit-view .toolbar { column-gap: 6px; }
+  #habit-view .pager { gap: 4px; }
+  #export-btn { padding: 0 10px; gap: 5px; }
+}
+
 /* ---------- Progres ---------- */
 .pg { display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; }
 .pg-card {
@@ -449,6 +489,39 @@ html.perf-mode .mjt-i { animation: none !important; }
   background: rgba(154, 164, 255, .12);
   color: #dfe2ff;
 }
+/* fenetre de choix de l'ambiance */
+.amb-dlg { width: min(430px, 100%); }
+.amb-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.amb-o {
+  --c: #9aa4b2;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  min-height: 82px; padding: 10px 4px 9px; border-radius: 16px; cursor: pointer;
+  background: rgba(255, 255, 255, .03); border: 1px solid var(--edge);
+  color: var(--mut); font: inherit; font-size: 12px; font-weight: 650; line-height: 1.2;
+  transition: background .2s, border-color .2s, color .2s, transform .15s;
+}
+.amb-o:active { transform: scale(.95); }
+.amb-o svg {
+  width: 26px; height: 26px; fill: none; stroke: var(--c); stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.amb-o.on {
+  color: var(--txt); background: color-mix(in srgb, var(--c) 17%, transparent);
+  border-color: color-mix(in srgb, var(--c) 60%, transparent);
+}
+.amb-eq { position: absolute; top: 8px; right: 8px; display: none; align-items: flex-end; gap: 2px; height: 11px; }
+.amb-eq b { width: 2.5px; height: 100%; border-radius: 2px; background: var(--c); transform: scaleY(.35); transform-origin: bottom; }
+.amb-o.play .amb-eq { display: flex; }
+.amb-o.play .amb-eq b { animation: ambEq .9s ease-in-out infinite alternate; }
+.amb-o.play .amb-eq b:nth-child(2) { animation-duration: .62s; }
+.amb-o.play .amb-eq b:nth-child(3) { animation-duration: .76s; }
+.amb-o.busy svg { animation: ambWait .6s ease-in-out infinite alternate; }
+@keyframes ambEq { to { transform: none; } }
+@keyframes ambWait { to { opacity: .35; } }
+.amb-p { margin: 14px 2px 0; font-size: 13px; line-height: 1.45; color: var(--mut); }
+.amb-dlg .dlg-actions { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .amb-o * { animation: none !important; } .amb-eq b { transform: scaleY(.7); } }
+html.perf-mode .amb-o * { animation: none !important; }
 .fx-out {
   padding: 3px 9px;
   border-radius: 999px;

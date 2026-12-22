@@ -1,0 +1,16 @@
+Sons d'ambiance du Pomodoro (focus.js)
+
+Vrais enregistrements publiés sur freesound.org sous licence CC0 (domaine
+public : utilisation libre, même dans une app). Licence vérifiée sur la page
+de chaque son le 22/12/2026. Extraits de 90 s, graves coupés, niveau égalisé,
+fondus de 3 s au début et à la fin.
+
+pluie.mp3    bassimat     https://freesound.org/people/bassimat/sounds/833924/
+vagues.mp3   straget      https://freesound.org/people/straget/sounds/412308/
+riviere.mp3  askeseverin  https://freesound.org/people/askeseverin/sounds/376202/
+foret.mp3    bajko        https://freesound.org/people/bajko/sounds/385280/
+feu.mp3      visionear    https://freesound.org/people/visionear/sounds/501417/
+cafe.mp3     waweee       https://freesound.org/people/waweee/sounds/370973/
+brun.mp3     bruit brun calculé (ffmpeg anoisesrc), pas un enregistrement
+
+Merci à eux.

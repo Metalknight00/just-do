@@ -23,8 +23,8 @@
           '(8 h 00 – 8 h 55…). Planifier, Emploi du temps.',
           'Mode moine : pendant le focus, l\'écran reste allumé et chaque sortie ' +
           'de l\'app est comptée. Zéro sortie = focus parfait.',
-          'Ambiance : pluie, vagues ou bruit brun pendant ton focus, fabriqués ' +
-          'par l\'app (marche même sans internet).',
+          'Ambiance : pluie, vagues, rivière, forêt, feu de bois ou café pendant ' +
+          'ton focus. De vrais enregistrements, même écran verrouillé.',
           'Compte à rebours : « J-178 · Bac de français » en haut de l\'accueil, ' +
           'chaque jour. Jusqu\'à 3 dates (examen, contrôle, vacances).',
           '21 succès à débloquer dans Progrès : séries, focus, nuits, sport, ' +
@@ -43,8 +43,8 @@
           'and your real class times. Plan, Timetable.',
           'Monk mode: during focus the screen stays on and every exit from the ' +
           'app is counted. Zero exits = perfect focus.',
-          'Ambience: rain, waves or brown noise during your focus, made by the ' +
-          'app (works offline).',
+          'Ambience: rain, waves, river, forest, fireplace or café during your ' +
+          'focus. Real recordings, even with the screen locked.',
           'Countdown: "178 days · Final exams" at the top of the home screen, ' +
           'every day. Up to 3 dates.',
           '21 achievements to unlock in Progress: streaks, focus, nights, ' +

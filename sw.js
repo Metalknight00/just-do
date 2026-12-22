@@ -3,7 +3,7 @@
    Réseau d'abord : on demande toujours le fichier au serveur,
    la copie du cache ne sert que hors ligne.
    ==================================================================== */
-const CACHE_NAME = 'justdo-cache-v1.9.0';
+const CACHE_NAME = 'justdo-cache-v1.9.1';
 const ASSETS = [
   './',
   './index.html',
@@ -62,10 +62,14 @@ self.addEventListener('install', e => {
   );
 });
 
+/* sons d'ambiance (focus.js) : gardes a part, jamais retelecharges a
+   chaque version. Changer un son = changer ce nom. */
+const CACHE_SONS = 'justdo-sons-1';
+
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys => Promise.all(
-      keys.map(k => (k !== CACHE_NAME ? caches.delete(k) : null))
+      keys.map(k => (k !== CACHE_NAME && k !== CACHE_SONS ? caches.delete(k) : null))
     )).then(() => self.clients.claim())
   );
 });
@@ -77,6 +81,14 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin) return;
   /* les videos (pub) ne passent pas par le cache : trop lourdes */
   if (/\.mp4$/i.test(url.pathname)) return;
+  if (/\/sons\/[a-z]+\.mp3$/.test(url.pathname)) {
+    e.respondWith(caches.open(CACHE_SONS).then(c => c.match(req).then(hit => hit ||
+      fetch(req).then(res => {
+        if (res.status === 200) c.put(req, res.clone());
+        return res;
+      }))));
+    return;
+  }
   e.respondWith(
     fetch(req, { cache: 'no-cache' })
       .then(res => {
