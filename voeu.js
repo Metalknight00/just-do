@@ -1,7 +1,8 @@
 /* ==========================================================================
    Just do - Le voeu
    1. Une seule fois : « C'est quoi ton but ? Qui veux-tu devenir ? ».
-      « Plus tard » la repose au prochain lancement, jusqu'a une reponse.
+      « Plus tard » la repose le lendemain, puis 3 jours apres, puis une
+      fois par semaine, jusqu'a une reponse (avant : a chaque ouverture).
    2. Ensuite, de temps en temps, le voeu s'affiche en plein ecran :
       au lancement ou au retour dans l'app, une chance sur deux, jamais
       moins de 3 h apres le dernier, apres un delai au hasard (8 a 60 s).
@@ -14,6 +15,7 @@
 
   var K = 'justdo-voeu';            /* { text, at } (synchronise avec le compte) */
   var K_LAST = 'justdo-voeu-last';  /* dernier affichage du rappel */
+  var K_LATER = 'justdo-voeu-tard'; /* { n, at } : « Plus tard » touche n fois */
   var GAP = 3 * 3600 * 1000;
   var CHANCE = 0.5;
   var MAXLEN = 300;
@@ -23,6 +25,8 @@
       q1: 'C\'est quoi ton but ?', q2: 'Qui veux-tu devenir ?',
       sub: 'Écris-le pour toi. Just do te le rappellera de temps en temps.',
       ph: 'Je veux devenir…', save: 'C\'est mon vœu', later: 'Plus tard',
+      ideas: ['Avoir mon bac avec mention', 'Finir ce que je commence',
+        'Ne plus réviser la veille', 'Être en forme et bien dormir'],
       cancel: 'Annuler', kicker: 'Ton vœu', tap: 'Touche pour continuer',
       change: 'changer mon vœu', vote: '+1 vote pour ton vœu',
       votes: '{n} votes cette semaine pour la personne que tu veux devenir',
@@ -33,6 +37,8 @@
       q1: 'What is your goal?', q2: 'Who do you want to become?',
       sub: 'Write it for yourself. Just do will remind you of it now and then.',
       ph: 'I want to become…', save: 'This is my vow', later: 'Later',
+      ideas: ['Pass my exams with honors', 'Finish what I start',
+        'Stop cramming the night before', 'Be fit and sleep well'],
       cancel: 'Cancel', kicker: 'Your vow', tap: 'Tap to continue',
       change: 'change my vow', vote: '+1 vote for your vow',
       votes: '{n} votes this week for the person you want to become',
@@ -104,6 +110,16 @@
     if (e.key === 'Escape' && ov && ov.classList.contains('voeu-show')) close();
   }
 
+  function waits() {
+    try { var v = JSON.parse(localStorage.getItem(K_LATER)); return v && v.n ? v : { n: 0, at: 0 }; }
+    catch (e) { return { n: 0, at: 0 }; }
+  }
+  /* « Plus tard » veut dire plus tard : 1 jour, 3 jours, puis 7 */
+  function askAgain() {
+    var w = waits();
+    return !w.n || Date.now() - w.at > [1, 3, 7][Math.min(w.n, 3) - 1] * 864e5 - 4 * 36e5;
+  }
+
   /* ---------- 1. La question ---------- */
   var afterAsk = null;
   function ask(editing, done) {
@@ -118,6 +134,10 @@
         '<p class="voeu-sub">' + esc(L.sub) + '</p>' +
         '<textarea class="voeu-in" rows="4" maxlength="' + MAXLEN + '" placeholder="' +
           esc(L.ph) + '">' + esc(cur ? cur.text : '') + '</textarea>' +
+        /* pas d'idee ? on en touche une, et on la change a sa facon */
+        (cur ? '' : '<div class="voeu-ideas">' + L.ideas.map(function (x) {
+          return '<button type="button" data-idea>' + esc(x) + '</button>';
+        }).join('') + '</div>') +
         '<div class="voeu-acts">' +
           '<button type="button" class="ghost" data-later>' +
             esc(editing ? L.cancel : L.later) + '</button>' +
@@ -129,7 +149,19 @@
     var sync = function () { save.disabled = !ta.value.trim(); };
     ta.addEventListener('input', sync);
     sync();
+    Array.prototype.forEach.call(o.querySelectorAll('[data-idea]'), function (b) {
+      b.onclick = function () {
+        ta.value = b.textContent;
+        sync();
+        ta.focus();
+      };
+    });
     o.querySelector('[data-later]').onclick = function () {
+      if (!cur) {
+        try {
+          localStorage.setItem(K_LATER, JSON.stringify({ n: waits().n + 1, at: Date.now() }));
+        } catch (x) { /* plein */ }
+      }
       close();
       var cb = afterAsk;
       afterAsk = null;
@@ -203,7 +235,7 @@
     whenReady(function () {
       if (window.JustDoDepart && window.JustDoDepart.pending()) return;
       if (!getVoeu()) {
-        setTimeout(function () { if (canShow() && !getVoeu()) ask(false); }, 1200);
+        if (askAgain()) setTimeout(function () { if (canShow() && !getVoeu()) ask(false); }, 1200);
       } else if (force) {
         remind();
       } else {

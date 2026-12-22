@@ -25,7 +25,7 @@ try { if (localStorage.getItem('justdo-perf') === 'true') document.documentEleme
 html{background:#010103}
 #boot{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;align-content:center;gap:22px;
 background:#000;transition:opacity .45s ease,visibility .45s;animation:bsAuto .45s 10s forwards}
-#boot.out{opacity:0;visibility:hidden}
+#boot.out{opacity:0;visibility:hidden;pointer-events:none}
 #boot .o-spin{width:min(52vw,220px);aspect-ratio:1;will-change:transform;animation:oSpin 3.6s linear infinite}
 #boot img{display:block;width:100%;height:100%;animation:bsIn .7s cubic-bezier(.22,1,.36,1) both}
 #boot b{color:#e5383b;font:700 23px/1.1 Georgia,"Times New Roman",Times,serif;letter-spacing:.03em;
@@ -68,7 +68,7 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
     <button class="primary" data-lang="fr">Français</button>
     <button class="primary" data-lang="en">English</button>
   </div>
-  <small>Ce choix est définitif · This choice is final</small>
+  <small>Tu pourras changer dans Paramètres · You can change it in Settings</small>
 </div>
 
 <div id="app" class="hidden">

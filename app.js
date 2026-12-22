@@ -28,6 +28,7 @@ const today0 = () => {
 const addDays = (d, n) =>
   new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const diffDays = (a, b) => Math.round((a - b) / 86400000);
+const monday = d => addDays(d, -((d.getDay() + 6) % 7));
 const ESC = {
   '&': '&amp;', '<': '&lt;', '>': '&gt;',
   '"': '&quot;', "'": '&#39;'
@@ -234,15 +235,17 @@ const I18N = {
       'Une activité supprimée laisse ses anciennes cases en gris.',
     sessNone: 'Crée une activité pour pouvoir la choisir.',
     sessMulti: 'Tu peux en choisir plusieurs.',
+    weeksRow: 'Semaines d\'affilée', bestWeek: 'Meilleure semaine',
+    sess1: 'séance', sessN: 'séances',
+    fabEdit: 'Modifier aujourd\'hui',
     sessAdd: '+ Ajouter', sessAddPh: 'Foot, danse, vélo…',
     dayY: 'Hier', dayT: 'Aujourd\'hui', bedAt: 'Couché', upAt: 'Levé',
     focusOf: 'Focus : ', entDel: 'Supprimé.', undo: 'Annuler',
     oldSession: 'Ancienne activité',
     perfTitle: 'Mode performance',
     perfDesc:
-      'Coupe les effets de flou (backdrop-filter), les ombres ' +
-      'lourdes et les animations secondaires pour une fluidité ' +
-      'maximale sur mobile et ordinateur.',
+      'À activer si l\'app rame ou fait chauffer ton téléphone : ' +
+      'moins d\'effets, la même app.',
     perfOn: 'Activé',
     perfOff: 'Désactivé',
     dcTitle: 'Communauté Discord',
@@ -326,15 +329,17 @@ const I18N = {
       'A deleted activity leaves its old squares in grey.',
     sessNone: 'Create an activity to be able to pick it.',
     sessMulti: 'You can pick several.',
+    weeksRow: 'Weeks in a row', bestWeek: 'Best week',
+    sess1: 'workout', sessN: 'workouts',
+    fabEdit: 'Edit today',
     sessAdd: '+ Add', sessAddPh: 'Football, dance, cycling…',
     dayY: 'Yesterday', dayT: 'Today', bedAt: 'In bed', upAt: 'Up',
     focusOf: 'Focus: ', entDel: 'Deleted.', undo: 'Undo',
     oldSession: 'Old activity',
     perfTitle: 'Performance mode',
     perfDesc:
-      'Disables heavy blur effects (backdrop-filter), complex ' +
-      'shadows and secondary animations for maximum smoothness ' +
-      'across the entire app.',
+      'Turn it on if the app lags or heats up your phone: ' +
+      'fewer effects, same app.',
     perfOn: 'Enabled',
     perfOff: 'Disabled',
     dcTitle: 'Discord community',
@@ -401,7 +406,7 @@ const TRACKERS = {
       ['r', { fr: '< 6 h ou > 11 h',
         en: '< 6 h or > 11 h' }]
     ],
-    empty: { fr: 'Sommeil destructeur', en: 'Destructive sleep' }
+    empty: { fr: 'Pas noté', en: 'Not logged' }
   },
   gym: {
     name: { fr: 'Sport', en: 'Workout' },
@@ -578,52 +583,50 @@ const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
 /* ===== Vue Paramètres (Performance, Discord, Tutos) ===== */
+/* Installer l'app : seulement ce qui sert a CE telephone. Deja installee :
+   rien. Sur ordinateur : les deux guides, replies. */
+const UA = navigator.userAgent;
+const isIOS = /iphone|ipad|ipod/i.test(UA) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /android/i.test(UA);
+const isInstalled = () => navigator.standalone === true ||
+  (!!window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+function installHTML() {
+  if (isInstalled()) return '';
+  const guide = (p, btn) => '<div class="st-card">' +
+    `<span class="st-tag">${escHTML(t(p + 'Tag'))}</span>` +
+    `<div class="st-title">${escHTML(t(p + 'Title'))}</div>` +
+    (btn && deferredPrompt ? '' : '<ol class="st-steps">' + [1, 2, 3, 4].map(n =>
+      `<li class="st-step"><span class="st-num">${n}</span>` +
+      `<span>${escHTML(t(p + 'S' + n))}</span></li>`).join('') + '</ol>') +
+    (btn && deferredPrompt ? '<button type="button" id="st-install-android" ' +
+      `class="primary st-install-btn">${escHTML(t('andBtn'))}</button>` : '') + '</div>';
+  const head = `<h3 class="st-h">${escHTML(L('Installer l\'app', 'Install the app'))}</h3>`;
+  if (isIOS) return head + guide('ios');
+  if (isAndroid) return head + guide('and', true);
+  return `<details class="st-more"><summary>${escHTML(L(
+    'Installer sur ton téléphone', 'Install on your phone'))}</summary>` +
+    `<div class="st-grid">${guide('and', true)}${guide('ios')}</div></details>`;
+}
+
 function renderSettings() {
   const box = $('#settings-view');
   if (!box) return;
   const on = perfMode;
-  const hideBtn = deferredPrompt ? '' : ' hidden';
   const NT = window.JustDoNotif;
   box.innerHTML =
     '<div class="st-stack">' +
-    `<h3 class="st-h">${escHTML(L('Rappels et installation', 'Reminders and install'))}</h3>` +
+    `<h3 class="st-h">${escHTML(L('Rappels', 'Reminders'))}</h3>` +
     (NT ? NT.cardHTML() : '') +
-    '<div class="st-grid">' +
-    '<div class="st-card">' +
-    `<span class="st-tag">${escHTML(t('andTag'))}</span>` +
-    `<div class="st-title">${escHTML(t('andTitle'))}</div>` +
-    '<ol class="st-steps">' +
-    '<li class="st-step"><span class="st-num">1</span>' +
-    `<span>${escHTML(t('andS1'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">2</span>' +
-    `<span>${escHTML(t('andS2'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">3</span>' +
-    `<span>${escHTML(t('andS3'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">4</span>' +
-    `<span>${escHTML(t('andS4'))}</span></li>` +
-    '</ol>' +
-    '<button type="button" id="st-install-android" ' +
-    `class="primary st-install-btn${hideBtn}">` +
-    `${escHTML(t('andBtn'))}</button>` +
-    '</div>' +
-    '<div class="st-card">' +
-    `<span class="st-tag">${escHTML(t('iosTag'))}</span>` +
-    `<div class="st-title">${escHTML(t('iosTitle'))}</div>` +
-    '<ol class="st-steps">' +
-    '<li class="st-step"><span class="st-num">1</span>' +
-    `<span>${escHTML(t('iosS1'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">2</span>' +
-    `<span>${escHTML(t('iosS2'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">3</span>' +
-    `<span>${escHTML(t('iosS3'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">4</span>' +
-    `<span>${escHTML(t('iosS4'))}</span></li>` +
-    '</ol>' +
-    '</div>' +
-    '</div>' +
+    installHTML() +
     `<h3 class="st-h">${escHTML(L('Tes données', 'Your data'))}</h3>` +
     backupCardHTML() +
     `<h3 class="st-h">${escHTML(L('Affichage', 'Display'))}</h3>` +
+    '<div class="st-card">' +
+    `<div class="st-perf-row"><div class="st-title">${escHTML(L('Langue', 'Language'))}</div>` +
+    '<div class="st-lang" id="st-lang">' + [['fr', 'Français'], ['en', 'English']].map(x =>
+      `<button type="button" data-l="${x[0]}" class="${lang === x[0] ? 'on' : ''}" ` +
+      `aria-pressed="${lang === x[0]}">${x[1]}</button>`).join('') + '</div></div></div>' +
     '<div class="st-card">' +
     '<div class="st-perf-row">' +
     '<div>' +
@@ -660,6 +663,14 @@ function renderSettings() {
 
   bindBackup(box);
   if (NT) NT.bind(box, renderSettings);
+  /* la langue touche tous les ecrans : l'app se relance, ici meme */
+  $('#st-lang', box).onclick = e => {
+    const b = e.target.closest('[data-l]');
+    if (!b || b.dataset.l === lang) return;
+    localStorage.setItem('justdo-lang', b.dataset.l);
+    location.hash = 'settings';
+    location.reload();
+  };
   const kBtn = $('#st-keys', box);
   if (kBtn) {
     kBtn.onclick = (e) => {
@@ -740,7 +751,7 @@ function bindBackup(box) {
         }
       }
       const file = JSON.stringify({
-        app: 'justdo', version: '1.2.0', date: new Date().toISOString(),
+        app: 'justdo', version: APP_VERSION, date: new Date().toISOString(),
         data: out
       }, null, 1);
       const url = URL.createObjectURL(
@@ -828,6 +839,20 @@ const extras = () =>
 const isView = v =>
   typeof v === 'string' && (!!TRACKERS[v] || !!extras()[v]);
 
+/* Le tableau commence un lundi, et jamais après une donnée : « Hier » noté
+   le premier jour, ou un compte retrouvé sur un nouveau téléphone, restent
+   visibles. La date enregistrée ne change pas. */
+function setStart() {
+  let s = (localStorage.getItem('justdo-start') || '').replace(/"/g, '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) s = iso(today0());
+  const old = iso(addDays(today0(), -1100));
+  Object.keys(TRACKERS).concat('custom').forEach(v => {
+    Object.keys(data[v] || {}).forEach(k => {
+      if (k < s && k >= old && /^\d{4}-\d{2}-\d{2}$/.test(k)) s = k;
+    });
+  });
+  start = monday(parseISO(s));
+}
 const todayIdx = () => diffDays(today0(), start);
 const defaultPage = () =>
   Math.max(0, Math.floor(todayIdx() / (periodW * 7)));
@@ -853,7 +878,7 @@ function startApp() {
     s = iso(today0());
     localStorage.setItem('justdo-start', s);
   }
-  start = parseISO(s);
+  setStart();
 
   const ti = iso(today0());
   let firstToday = false;
@@ -1114,6 +1139,11 @@ document.addEventListener('justdo:planmode', () => {
 });
 
 function setView(v) {
+  /* les rangs s'ouvrent par leur bouton ; un ecran inconnu ne casse rien */
+  if (!isView(v)) {
+    if (v === 'rank') { const c = $('#rk-chip'); if (c) c.click(); return; }
+    v = 'home';
+  }
   paintStreak();
   const wasOpen = $('#drawer').classList.contains('open');
   const prevView = curView;
@@ -1192,6 +1222,10 @@ function renderTracker() {
   renderHeat();
   renderLegend();
   renderExportBtn();
+  /* déjà noté aujourd'hui : le bouton se fait discret */
+  const did = !!data[cur][iso(today0())];
+  $('#fab').textContent = t(did ? 'fabEdit' : 'fab');
+  $('#fab').classList.toggle('quiet', did);
   if (pulseKey) {
     const c = $(`.cell[data-k="${pulseKey}"]`);
     if (c) c.classList.add('pulse');
@@ -1324,15 +1358,34 @@ function renderStats() {
     return `${n} ${t(one ? 'dayOne' : 'days')}`;
   };
   const int = v => String(Math.round(v));
-  const cards = [
+  /* sport : chaque activite du jour compte comme une seance (sauf
+     quand on filtre sur une seule activite) */
+  const n = k => (cur === 'gym' && filter === 'all' ? sessCount(rec[k]) : 1);
+  let cards = [
     { v: streak, f: days, l: t('streak') },
     { v: best, f: days, l: t('best') }
   ];
+  if (cur === 'gym') {
+    /* le sport se compte en semaines : les jours de repos en font partie */
+    const wk = {};
+    keys.forEach(k => {
+      const m = iso(monday(parseISO(k)));
+      wk[m] = (wk[m] || 0) + n(k);
+    });
+    let w = monday(today0()), row = 0;
+    if (!wk[iso(w)]) w = addDays(w, -7);
+    while (wk[iso(w)]) { row++; w = addDays(w, -7); }
+    const of = (a, b) => v => {
+      const x = Math.round(v);
+      return `${x} ${t(x === 1 || (lang === 'fr' && x === 0) ? a : b)}`;
+    };
+    cards = [
+      { v: row, f: int, l: t('weeksRow') },
+      { v: Math.max(0, ...Object.values(wk)), f: of('sess1', 'sessN'), l: t('bestWeek') }
+    ];
+  }
   if (tr.kind === 'binary') {
     const from = iso(addDays(today0(), -6));
-    /* sport : chaque activite du jour compte comme une seance (sauf
-       quand on filtre sur une seule activite) */
-    const n = k => (cur === 'gym' && filter === 'all' ? sessCount(rec[k]) : 1);
     const sum = ks => ks.reduce((a, k) => a + n(k), 0);
     cards.push({
       v: sum(keys), f: int, l: t(tr.cnt || 'sessions')
@@ -1391,7 +1444,7 @@ function cellOf(tr, rc) {
 
 function renderHeat() {
   const W = periodW, base = page * W * 7;
-  const ti = todayIdx(), sd = start.getDay();
+  const ti = todayIdx();
   const tr = TRACKERS[cur], rec = data[cur];
   const en = animHeat ? ' enter' : '';
   animHeat = false;
@@ -1412,7 +1465,7 @@ function renderHeat() {
     }
   }
   for (let r = 0; r < 7; r++) {
-    const name = DAYS[lang][(sd + r) % 7];
+    const name = DAYS[lang][(1 + r) % 7];
     h += `<span class="hm-day" style="grid-column:1;` +
       `grid-row:${r + 2}">${name}</span>`;
   }
@@ -1795,6 +1848,7 @@ $('#e-save').onclick = () => {
     data[cur][editDate] = { value: entryVal, cat: entryCat };
   }
   saveData();
+  if (parseISO(editDate) < start) { setStart(); page = defaultPage(); }
   document.dispatchEvent(new CustomEvent('justdo:entry',
     { detail: { tracker: cur, date: editDate } }));
   pulseKey = editDate;
@@ -2161,7 +2215,7 @@ window.resetAll = function () {
 window.demo = function (n = 120) {
   const tr = TRACKERS[cur], s = addDays(today0(), -n), rec = {};
   localStorage.setItem('justdo-start', iso(s));
-  start = s;
+  setStart();
   const top = tr.goal ? tr.goal * 1.4 : 4;
   for (let i = 0; i <= n; i++) {
     if (Math.random() < 0.2) continue;

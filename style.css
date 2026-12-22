@@ -929,6 +929,14 @@ box-shadow:
 transition: transform .22s var(--ease);
 }
 .fab:hover { transform: translateY(-2.5px) scale(1.02); }
+/* déjà noté : même place, moins voyant */
+.fab.quiet {
+background: rgba(22, 22, 32, .97);
+border: 1px solid var(--line2);
+color: #cdd0de;
+font-weight: 600;
+box-shadow: 0 10px 26px rgba(0, 0, 0, .6);
+}
 
 
 /* Fenêtres modales */
@@ -1698,6 +1706,8 @@ transform: translateX(18px);
 right: 16px;
 bottom: calc(78px + env(safe-area-inset-bottom, 0px));
   }
+/* place sous « Exporter mes résultats » : le bouton flottant ne le couvre plus */
+#habit-view { padding-bottom: 70px; }
 .pomo-card { padding: 20px 16px; }
 .card { padding: 14px; }
 #heat { --cmin: 20px; --lw: 26px; }

@@ -172,6 +172,34 @@ html.perf-mode .st-card {
   color: var(--txt);
 }
 
+.st-lang {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line2);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .03);
+}
+.st-lang button {
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 10px;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 600;
+}
+.st-lang button.on { background: var(--acc-d); color: #fff; }
+.st-more summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 4px;
+  color: #c6cbf5;
+  font-weight: 650;
+  cursor: pointer;
+}
+.st-more[open] summary { margin-bottom: 10px; }
 .st-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
