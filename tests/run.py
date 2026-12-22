@@ -4,11 +4,13 @@
 #   python tests/run.py compte rappels  seulement t_compte.py et t_rappels.py
 #   python tests/run.py --reseau        ajoute les tests qui utilisent Internet
 #   python tests/run.py --en-ligne      verifie le site publie (apres un push)
+#   python tests/run.py -j 1            un test a la fois (6 au plus par defaut)
 #
-# Le lanceur sert lui-meme le site sur un port libre, et l'ancienne
-# version 1.3.0 (tiree de l'historique git) pour le test de reprise d'un
+# Le lanceur sert lui-meme le site sur un port libre, et d'anciennes
+# versions (tirees de l'historique git) pour les tests de reprise d'un
 # ancien planning. Il renvoie 0 si tout passe, 1 sinon.
 import argparse
+import concurrent.futures
 import functools
 import glob
 import http.server
@@ -25,7 +27,11 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-OLD_COMMIT = 'ec6cd49'  # version 1.3.0
+# anciennes versions : etiquette du test -> (version, commit, variable)
+ANCIENNES = {
+    'version-1.3.0': ('1.3.0', 'ec6cd49', 'JUSTDO_OLD_URL'),
+    'version-1.7.0': ('1.7.0', 'e5c41d1', 'JUSTDO_V170_URL'),
+}
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -45,22 +51,29 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Serveur(http.server.ThreadingHTTPServer):
+    request_queue_size = 128   # plusieurs Chrome a la fois
+
+    def handle_error(self, request, client_address):
+        pass   # page quittee pendant un telechargement : normal
+
+
 def serve(folder):
-    srv = http.server.ThreadingHTTPServer(
+    srv = Serveur(
         ('127.0.0.1', 0), functools.partial(Handler, directory=folder))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, srv.server_address[1]
 
 
-def old_copy():
-    """Copie de la 1.3.0 tiree de l'historique git (None si impossible)."""
+def old_copy(version, commit):
+    """Copie d'une version tiree de l'historique git (None si impossible)."""
     try:
         tar = subprocess.run(
-            ['git', '-C', ROOT, 'archive', '--format=tar', OLD_COMMIT],
+            ['git', '-C', ROOT, 'archive', '--format=tar', commit],
             capture_output=True, check=True, timeout=120).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    d = tempfile.mkdtemp(prefix='justdo-v130-')
+    d = tempfile.mkdtemp(prefix='justdo-v%s-' % version.replace('.', ''))
     kw = {'filter': 'data'} if hasattr(tarfile, 'data_filter') else {}
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(d, **kw)
@@ -70,10 +83,13 @@ def old_copy():
 def tags(path):
     with open(path, encoding='utf-8') as f:
         head = f.readline()
-    return set(re.findall(r'@([\w-]+)', head)) if head.startswith('#') else set()
+    return set(re.findall(r'@([\w.-]+)', head)) if head.startswith('#') else set()
 
 
 def main():
+    for f in (sys.stdout, sys.stderr):
+        if hasattr(f, 'reconfigure'):
+            f.reconfigure(encoding='utf-8', errors='replace')
     ap = argparse.ArgumentParser(description='Tests de Just do')
     ap.add_argument('noms', nargs='*', help='tests a lancer (ex. : compte)')
     ap.add_argument('--reseau', action='store_true',
@@ -81,6 +97,9 @@ def main():
     ap.add_argument('--en-ligne', action='store_true',
                     help='verifie le site publie (apres publication)')
     ap.add_argument('-v', action='store_true', help='affiche tout le detail')
+    ap.add_argument('-j', type=int, metavar='N',
+                    default=max(1, min(6, (os.cpu_count() or 2) // 2)),
+                    help='tests lances en meme temps (4 par defaut)')
     a = ap.parse_args()
 
     tous = sorted(glob.glob(os.path.join(HERE, 't_*.py')))
@@ -103,57 +122,82 @@ def main():
     srv, port = serve(ROOT)
     env = dict(os.environ, PYTHONIOENCODING='utf-8',
                JUSTDO_URL='http://localhost:%d/' % port)
-    vieux = None
-    if any('ancienne-version' in tags(p) for p in voulus):
-        vieux = old_copy()
-        if vieux:
-            _, vport = serve(vieux)
-            env['JUSTDO_OLD_URL'] = 'http://127.0.0.1:%d/' % vport
+    vieux = {}
+    for tag, (version, commit, var) in ANCIENNES.items():
+        if any(tag in tags(p) for p in voulus):
+            d = old_copy(version, commit)
+            if d:
+                vieux[tag] = d
+                _, vport = serve(d)
+                env[var] = 'http://127.0.0.1:%d/' % vport
 
     print('Site servi sur http://localhost:%d/  (%d test%s)\n'
           % (port, len(voulus), 's' if len(voulus) > 1 else ''))
     rates = []
+
+    def lance(p):
+        """Un test, dans son propre programme et son propre Chrome."""
+        t0 = time.time()
+        try:
+            res = subprocess.run([sys.executable, '-u', p], cwd=HERE,
+                                 env=env, capture_output=True,
+                                 text=True, encoding='utf-8',
+                                 errors='replace', timeout=900)
+            out, code = res.stdout + res.stderr, res.returncode
+        except subprocess.TimeoutExpired as e:
+            out = e.stdout or ''
+            if isinstance(out, bytes):
+                out = out.decode('utf-8', 'replace')
+            out, code = out + '\nTEMPS DEPASSE', 1
+        return p, out, code, time.time() - t0
+
+    def montre(p, out, code, duree):
+        nom = os.path.basename(p)[:-3]
+        m = re.search(r'(\d+) OK, (\d+) FAIL', out)
+        if code == 0:
+            print('OK     %-18s %s, %ds' % (
+                nom, ('%s controles' % m.group(1)) if m else 'pas de bilan', duree))
+            if a.v:
+                print(out)
+        else:
+            rates.append(nom)
+            print('ECHEC  %-18s %ds' % (nom, duree))
+            lignes = [l for l in out.splitlines() if l.startswith(
+                ('  FAIL', 'Page errors', '  EXCEPTION', '  CONSOLE',
+                 '  LOG', 'Traceback', '  File', 'RuntimeError',
+                 'TEMPS'))] if not a.v else out.splitlines()
+            for l in (lignes or out.splitlines()[-15:]):
+                print('       ' + l)
+        sys.stdout.flush()
+
     try:
+        prets = []
         for p in voulus:
-            nom = os.path.basename(p)[:-3]
-            if 'ancienne-version' in tags(p) and not vieux:
-                print('SAUTE  %s : version 1.3.0 introuvable (git ou '
-                      'historique absent)' % nom)
-                continue
-            t0 = time.time()
-            try:
-                res = subprocess.run([sys.executable, '-u', p], cwd=HERE,
-                                     env=env, capture_output=True,
-                                     text=True, encoding='utf-8',
-                                     errors='replace', timeout=900)
-                out, code = res.stdout + res.stderr, res.returncode
-            except subprocess.TimeoutExpired as e:
-                out, code = (e.stdout or '') + '\nTEMPS DEPASSE', 1
-                if isinstance(out, bytes):
-                    out = out.decode('utf-8', 'replace')
-            m = re.search(r'(\d+) OK, (\d+) FAIL', out)
-            bilan = ('%s controles' % m.group(1)) if m else 'pas de bilan'
-            if code == 0:
-                print('OK     %-18s %s, %ds' % (nom, bilan, time.time() - t0))
-                if a.v:
-                    print(out)
+            manque = [t for t in ANCIENNES if t in tags(p) and t not in vieux]
+            if manque:
+                print('SAUTE  %s : %s introuvable (git ou historique absent)'
+                      % (os.path.basename(p)[:-3], manque[0]))
             else:
-                rates.append(nom)
-                print('ECHEC  %-18s %ds' % (nom, time.time() - t0))
-                lignes = [l for l in out.splitlines() if l.startswith(
-                    ('  FAIL', 'Page errors', '  EXCEPTION', '  CONSOLE',
-                     '  LOG', 'Traceback', '  File', 'RuntimeError',
-                     'TEMPS'))] if not a.v else out.splitlines()
-                for l in (lignes or out.splitlines()[-15:]):
-                    print('       ' + l)
+                prets.append(p)
+        # @seul : ce test mesure des durees, il passe apres les autres
+        # (les plus gros fichiers d'abord : ce sont a peu pres les plus longs)
+        ensemble = sorted((p for p in prets if 'seul' not in tags(p)),
+                          key=os.path.getsize, reverse=True)
+        with concurrent.futures.ThreadPoolExecutor(max(1, a.j)) as ex:
+            for f in concurrent.futures.as_completed(
+                    [ex.submit(lance, p) for p in ensemble]):
+                montre(*f.result())
+        for p in prets:
+            if p not in ensemble:
+                montre(*lance(p))
     finally:
         srv.shutdown()
-        if vieux:
-            shutil.rmtree(vieux, ignore_errors=True)
+        for d in vieux.values():
+            shutil.rmtree(d, ignore_errors=True)
 
     print('\nCaptures d\'ecran : ' + os.path.join(HERE, 'captures'))
     if rates:
-        print('A corriger : ' + ', '.join(rates))
+        print('A corriger : ' + ', '.join(sorted(rates)))
         return 1
     print('Tout est bon.')
     return 0

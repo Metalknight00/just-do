@@ -307,7 +307,8 @@ try:
     ct = text(b, 'body')
     for h in ['Classement (facultatif)', 'Classement entre amis (facultatif)',
               'Rappels (facultatifs)',
-              'Pas de mesure d\'audience', 'Bilan de la semaine']:
+              'Pas de mesure d\'audience', 'Images à partager', 'Sonneries',
+              'Vacances scolaires']:
         r.check('section « %s »' % h, h in ct)
     r.check('pas de contact ni d\'adresse e-mail', 'mailto:' not in
             b.ev("document.documentElement.outerHTML") and '@' not in ct)

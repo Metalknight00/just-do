@@ -11,8 +11,8 @@ Python : rien à installer en plus.
 - Python 3.8 ou plus récent.
 - Google Chrome ou Microsoft Edge. Le chemin est trouvé tout seul ; sinon,
   indique-le dans la variable `CHROME`.
-- Git, pour le test de reprise d'un ancien planning (il récupère la
-  version 1.3.0 dans l'historique du projet).
+- Git, pour les tests de reprise d'un ancien planning (ils récupèrent les
+  versions 1.3.0 et 1.7.0 dans l'historique du projet).
 
 ## Lancer les tests
 
@@ -22,9 +22,10 @@ Depuis le dossier du projet :
 python tests/run.py
 ```
 
-Le lanceur sert le site lui-même sur un port libre et lance tous les tests
-locaux, l'un après l'autre. Il affiche `OK` ou `ECHEC` pour chacun, puis
-`Tout est bon.` quand tout passe.
+Le lanceur sert le site lui-même sur un port libre et lance les tests locaux
+plusieurs à la fois (6 au plus, selon l'ordinateur) : moins de trois minutes
+en tout. Il affiche `OK` ou `ECHEC` pour chacun, puis `Tout est bon.` quand
+tout passe.
 
 D'autres façons de le lancer :
 
@@ -34,6 +35,7 @@ D'autres façons de le lancer :
 | `python tests/run.py --reseau` | ajoute la lecture d'une photo (télécharge le lecteur depuis jsDelivr) |
 | `python tests/run.py --en-ligne` | vérifie le site publié, **après** un push (compte environ une minute de mise en ligne) |
 | `python tests/run.py -v` | affiche le détail de chaque vérification |
+| `python tests/run.py -j 1` | un test à la fois (ordinateur lent) |
 
 Les captures d'écran sont enregistrées dans `tests/captures/` (dossier
 ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
@@ -47,9 +49,15 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_barre_haut.py` | la barre du haut touche les bords de l'écran à toutes les largeurs |
 | `t_nouveau.py` | nouvel utilisateur (choix de la langue), pop-up des nouveautés en français et en anglais |
 | `t_ancien_planning.py` | un planning fait avec la 1.3.0 est repris sans rien perdre |
+| `t_reprise_170.py` | un planning fait avec la 1.7.0 s'ouvre à l'identique ; rien de ce qui a été retiré ne revient quand la journée type change |
 | `t_synchro.py` | fusion des copies du planning entre deux appareils |
+| `t_deux_appareils.py` | deux appareils ouverts en même temps : les changements arrivent sans recharger la page, rien n'est touché pendant une saisie, avec un faux serveur |
 | `t_compte.py` | « Mot de passe oublié ? », lien reçu par e-mail, lien expiré, suppression du compte |
 | `t_rappels.py` | rappels au début des créneaux, notifications, bouton « Lancer un Pomodoro » |
+| `t_rappels_push.py` | rappels du planning quand l'appli est fermée : activation, liste envoyée au serveur (avec et sans compte), réglages, refus, Opera, notification reçue par le service worker et clics |
+| `t_liste.py` | mode Liste : ajout rapide, les 3 importantes, plus tard, report au lendemain, lien avec le Pomodoro, retour au planning, téléphone, anglais |
+| `t_vacances.py` | vacances scolaires : zones, calendrier intégré et officiel, période ajoutée à la main, pas de rappel de cours ces jours-là |
+| `t_nouveautes_180.py` | plusieurs sports le même jour, fête de la série, export en image, sonneries et musique de l'appareil |
 | `t_methodes.py` | méthodes de révision et ressources de chaque matière |
 | `t_nouveautes.py` | nouveautés de la 1.6.0 : premier lancement guidé, vœu (« Plus tard » retenu), 4 onglets, série unique et jokers, Progrès, bilan de la semaine, « Si… alors… », Focus, export vers l'agenda, page pub, confidentialité, aucune mesure d'audience |
 | `t_lancement.py` | lancement avec un compte : un seul écran de chargement (le serpent), même quand la synchro recharge la page, Cloud lent, serveur injoignable, sans compte |
@@ -60,16 +68,18 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 
 ## Données et comptes
 
-Les tests ne touchent jamais au vrai Cloud : les appels à Supabase sont
-bloqués, et `t_compte.py`, `t_classement_rappels.py`, `t_amis.py` et `t_lancement.py` les
-remplacent par un faux serveur dans la page. Les tests qui ne portent pas
-sur le premier lancement le marquent comme déjà fait (`DEPART_FAIT` dans
-`outils.py`).
+Les tests ne touchent jamais au vrai Cloud : les appels à Supabase et au
+calendrier des vacances sont bloqués. Les tests du compte, des rappels, du
+classement, des amis, du lancement et des deux appareils les remplacent par
+un faux serveur dans la page (`MOCK_JS` dans `outils.py`). Les tests qui ne
+portent pas sur le premier lancement ni sur la fête de la série les marquent
+comme déjà vus (`DEPART_FAIT` et `FETE_VUE`).
 Aucun vrai compte n'est créé et aucun e-mail n'est envoyé. Chaque test
 utilise un profil Chrome neuf, supprimé à la fin.
 
-`t_rappels.py` fixe l'heure de la page à 15 h et simule les
-notifications : rien ne s'affiche à l'écran.
+Les tests des rappels fixent l'heure de la page à 15 h et simulent les
+notifications (`HORLOGE`, et `horloge_le` pour choisir aussi la date) : rien
+ne s'affiche à l'écran.
 
 ## Écrire un nouveau test
 
@@ -77,4 +87,6 @@ Copie un fichier `t_*.py` existant. Les outils communs sont dans
 `outils.py` (adresse du site, version, faux Supabase…) et le pilote de
 Chrome dans `cdp.py`. Un test se termine par `sys.exit(1)` s'il a vu une
 erreur. Sur la première ligne, `# @reseau` marque un test qui utilise
-Internet, et `# @ancienne-version` un test qui a besoin de la 1.3.0.
+Internet, `# @version-1.3.0` ou `# @version-1.7.0` un test qui a besoin de
+cette ancienne version, et `# @seul` un test qui mesure des durées : il passe
+après les autres.

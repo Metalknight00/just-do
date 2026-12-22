@@ -139,9 +139,11 @@ class Browser:
             if pages:
                 break
             time.sleep(0.1)
+        self.port = port
         self.ws = WS(pages[0]['webSocketDebuggerUrl'])
         self.mid = 0
         self.errors = []
+        self.sw_regs = []   # service workers (apres ServiceWorker.enable)
         for m in ('Runtime.enable', 'Log.enable', 'Page.enable'):
             self.call(m)
 
@@ -164,6 +166,8 @@ class Browser:
             if e.get('level') == 'error':
                 self.errors.append('LOG ' + e.get('text', '') + ' ' +
                                    e.get('url', ''))
+        elif meth == 'ServiceWorker.workerRegistrationUpdated':
+            self.sw_regs += p.get('registrations', [])
 
     def call(self, method, params=None):
         self.mid += 1
@@ -177,6 +181,20 @@ class Browser:
                     raise RuntimeError('%s: %s' % (method, m['error']))
                 return m.get('result', {})
             self._event(m)
+
+    def worker(self, name, timeout=8):
+        """Service worker dont l'adresse contient « name » : un objet avec
+        ev(), pour executer du code dans le worker."""
+        end = time.time() + timeout
+        while time.time() < end:
+            ts = json.load(urllib.request.urlopen(
+                'http://127.0.0.1:%d/json' % self.port))
+            for t in ts:
+                if t.get('type') == 'service_worker' and name in t['url'] and \
+                        t['url'].startswith('http'):
+                    return Worker(t['webSocketDebuggerUrl'])
+            time.sleep(0.2)
+        raise RuntimeError('service worker introuvable : ' + name)
 
     def ev(self, expr):
         r = self.call('Runtime.evaluate', {
@@ -263,6 +281,30 @@ class Browser:
             self.proc.kill()
         if self.tmp:
             shutil.rmtree(self.profile, ignore_errors=True)
+
+
+class Worker:
+    """Service worker pilote par sa propre connexion (Browser.worker)."""
+
+    def __init__(self, url):
+        self.ws = WS(url)
+        self.mid = 0
+
+    def ev(self, expr):
+        self.mid += 1
+        self.ws.send(json.dumps({'id': self.mid, 'method': 'Runtime.evaluate',
+                                 'params': {'expression': expr,
+                                            'awaitPromise': True,
+                                            'returnByValue': True}}))
+        while True:
+            m = json.loads(self.ws.recv())
+            if m.get('id') != self.mid:
+                continue
+            r = m.get('result', {})
+            if 'error' in m or 'exceptionDetails' in r:
+                raise RuntimeError('worker : ' + json.dumps(
+                    m.get('error') or r['exceptionDetails'])[:800])
+            return r.get('result', {}).get('value')
 
 
 class Report:

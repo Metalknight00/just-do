@@ -1,4 +1,4 @@
-# @ancienne-version
+# @version-1.3.0
 # Un planning cree avec la vraie version 1.3.0 (coche, plage renommee, plage
 # retiree pour un jour) puis ouvert par la version actuelle : tout est repris.
 # Le lanceur (run.py) sert la 1.3.0 a part, tiree de l'historique git.
@@ -83,8 +83,14 @@ try:
     n_new = [len(d) for d in (new.get('routine') or [])]
     r.check('toutes les plages reprises (7 jours)', n_old == n_new,
             '%s / %s' % (n_old, n_new))
+    # en semaine, la 2e plage de la 1.3.0 est un creneau de cours : il est
+    # repris dans l'emploi du temps
+    cours = [c for c in (new.get('timetable') or {}).get('classes', [])
+             if c['day'] == DOW]
     r.check('plage renommee conservee', any(
-        s.get('title') == 'Révision SVT' for s in new['routine'][DOW]))
+        s.get('title') == 'Révision SVT' for s in new['routine'][DOW]) or any(
+        c.get('subject') == 'Révision SVT' for c in cours),
+        [s['title'] for s in new['routine'][DOW]] + [c['subject'] for c in cours])
     r.check('plage retiree aujourd\'hui conservee', removed in (
         (new.get('overrides', {}).get(TODAY) or {}).get('skip') or []))
     r.check('coche conservee', bool(new.get('done', {}).get(TODAY)))

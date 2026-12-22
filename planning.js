@@ -222,10 +222,26 @@
   const isWakeSlot = (s) => s.type === 'sleep' && s.start < 720;
   const isBedSlot = (s) => s.type === 'sleep' && s.start >= 720;
   const isDinnerSlot = (s) => s.type === 'meal' && s.start >= DINNER_FROM;
+  /* noms des creneaux que l'app propose : [francais, anglais] */
+  const GEN_NAMES = {
+    prod: [['Plage de concentration', 'Focus block']],
+    sleep: [['Réveil & routine du matin', 'Wake up & morning routine'],
+      ['Coucher', 'Bedtime']],
+    meal: [['Déjeuner', 'Lunch'], ['Dîner & déconnexion', 'Dinner & unwind']],
+    travel: [['Trajet', 'Commute'], ['Trajet retour', 'Commute home']],
+    sport: [['Sport', 'Workout']]
+  };
+  /* le nom francais d'une proposition, quelle que soit la langue ou elle a
+     ete faite ; vide si le titre est a l'eleve */
+  function genName(type, title) {
+    const p = (GEN_NAMES[type] || []).find((x) => x.indexOf(title) >= 0);
+    return p ? p[0] : '';
+  }
+  const slotName = (type, title) => genName(type, title) || title;
   /* cle d'un creneau propose par l'app : sert a garder son id quand la
      semaine est refaite (coches et jours masques conserves) et a ne pas
      faire revenir ce que l'eleve a retire de sa semaine */
-  const genKey = (d, s) => d + '|' + s.type + '|' + s.title +
+  const genKey = (d, s) => d + '|' + s.type + '|' + slotName(s.type, s.title) +
     (s.type === 'prod' ? '|' + s.start : '');
   /* id d'un creneau propose : le meme sur tous les appareils qui font la
      meme semaine (coches et rappels se retrouvent apres la synchro) */
@@ -307,6 +323,7 @@
     out.overrides = overrides;
     out.done = p.done && typeof p.done === 'object' ? p.done : {};
     out.view = p.viewMode === 'week' ? 'week' : 'day';
+    out.wk = 0;
     return out;
   }
 
@@ -319,7 +336,10 @@
          null = pas encore choisi */
       mode: null,
       /* taches « plus tard », sans date */
-      someday: []
+      someday: [],
+      /* 1 : semaine lue avec les regles de la v1.8.0 (voir adoptWeek). Une
+         version plus ancienne enleve ce repere quand elle enregistre. */
+      wk: 1
     };
   }
 
@@ -409,6 +429,7 @@
     o.doneTs = keepRecent(p.doneTs);
     o.view = ['day', 'week', 'month'].indexOf(p.view) >= 0 ? p.view : 'day';
     o.mode = p.mode === 'list' || p.mode === 'plan' ? p.mode : null;
+    o.wk = p.wk === 1 ? 1 : 0;
     o.someday = (Array.isArray(p.someday) ? p.someday : [])
       .filter((x) => x && x.title &&
         !(o.deleted[x.id] && o.deleted[x.id] >= (Number(x.ts) || 0)))
@@ -502,6 +523,7 @@
         window.JustDoAuth.pushCloud();
       }
     } catch (e) { /* stockage plein ou bloque */ }
+    pushPlan();
   }
 
   /* Rangement automatique (taches reportees) : ecrit sans changer aucune
@@ -510,6 +532,7 @@
   function saveQuiet() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(D)); }
     catch (e) { /* plein */ }
+    pushPlan();
   }
 
   /* etat de l'interface (non sauvegarde) */
@@ -609,15 +632,17 @@
       });
     }
     /* un creneau que l'eleve a modifie (user) remplace la proposition du
-       meme nom ; un creneau retire de la semaine ne revient pas */
+       meme nom (sauf un second « Sport » sans contenu : une seance de plus) ;
+       un creneau retire de la semaine ne revient pas */
     const add = (d, type, title, start, end, extra) => {
       const s = Object.assign({
-        id: genId(d, type, title, start), type: type, title: title,
+        id: genId(d, type, slotName(type, title), start), type: type, title: title,
         start: start, end: end, gen: true
       }, extra || {});
       if (gone[genKey(d, s)]) return false;
       if (type !== 'prod' && week[d].some((x) => x.user && x.type === type &&
-          x.title === title)) return false;
+          slotName(type, x.title) === slotName(type, title) &&
+          !isPlainSport(x))) return false;
       week[d].push(s);
       busy[d].push(s);
       return true;
@@ -764,7 +789,10 @@
       week[d].forEach((s) => {
         if (s.user) return;
         let i = pool.findIndex((o) => genKey(d, o) === genKey(d, s));
-        if (i < 0) i = pool.findIndex((o) => o.type === s.type && o.title === s.title);
+        if (i < 0) {
+          i = pool.findIndex((o) => o.type === s.type &&
+            slotName(o.type, o.title) === slotName(s.type, s.title));
+        }
         if (i < 0) return;
         s.id = pool[i].id;
         pool.splice(i, 1);
@@ -780,31 +808,86 @@
 
   /* creneau « Sport » sans contenu particulier : c'est celui de la
      journee type, pas une activite a part (« Foot », « Piscine »...) */
-  const isPlainSport = (s) => s.type === 'sport' &&
-    (s.title === 'Sport' || s.title === 'Workout') &&
+  const isPlainSport = (s) => s.type === 'sport' && !!genName('sport', s.title) &&
     !(s.items && s.items.length) && !s.ifThen;
 
-  /* Heures fixes : la journee type fait foi pour le sport. Un « Sport »
-     modifie a la main dans le planning ne la suivait plus jamais (il
-     restait a l'ancienne heure). On le replie dans la journee type :
-     s'il tombe un jour de repos, ce jour devient un jour de sport a cette
-     heure ; sinon c'est l'heure de la journee type qui gagne. */
-  function foldSport(p) {
-    if (!p.routine || p.config.sportMode !== 'fixed') return false;
-    let hit = false;
-    p.routine.forEach((list, d) => {
-      const mine = list.filter((s) => s.user && isPlainSport(s));
-      if (!mine.length) return;
-      const fs = p.config.fixedSport[d];
-      if (fs && !fs.enabled) {
-        fs.enabled = true;
-        fs.start = toHHMM(mine[0].start);
-        fs.duration = Math.max(15, mine[0].end - mine[0].start);
-      }
-      p.routine[d] = list.filter((s) => mine.indexOf(s) < 0);
-      hit = true;
-    });
-    return hit;
+  /* Creneau ecrit par l'eleve : titre, contenu ou « Si… alors… » a lui, ou
+     sans marque (tres ancienne version). On ne le refait jamais. */
+  const isMine = (s) => !!s.user || !(s.gen || s.auto) || !!s.ifThen ||
+    !!(s.items && s.items.length) ||
+    (!!GEN_NAMES[s.type] && !genName(s.type, s.title));
+  /* meme role dans la journee, quelle que soit la langue du titre */
+  const sameRole = (a, b) => a.type === b.type && (
+    a.type === 'prod' ? overlaps(a.start, a.end, b.start, b.end)
+      : a.type === 'sleep' ? isWakeSlot(a) === isWakeSlot(b)
+        : a.type === 'meal' ? isDinnerSlot(a) === isDinnerSlot(b)
+          : a.type === 'travel' ? Math.abs(a.start - b.start) < 60
+            : slotName(a.type, a.title) === slotName(b.type, b.title));
+
+  /* Nombre de seances par semaine : une seance retiree, c'est une de moins.
+     Sinon elle reviendrait un autre jour des que la semaine est refaite. */
+  const sportDays = (w) => w.filter((l) => l.some((s) => s.type === 'sport')).length;
+  function fewerSport() {
+    if (D.config.sportMode === 'fixed' || !D.routine) return;
+    D.config.sportCount = Math.min(parseInt(D.config.sportCount, 10) || 0,
+      sportDays(D.routine));
+  }
+
+  /* Semaine ecrite par une version d'avant la v1.8.0 : a la mise a jour, le
+     planning qu'on voit ne change pas. Avant, « Refaire ma semaine » etait
+     le seul moment ou les propositions revenaient ; maintenant la semaine
+     suit chaque changement de la journee type. On note donc ce qui est a
+     l'eleve :
+     1. ses creneaux (titre, contenu...) ne sont jamais refaits ;
+     2. sport a heures fixes : un « Sport » deplace a la main donne son heure
+        a la journee type. Un « Sport » propose reste a une ancienne heure
+        prend celle de la journee type, si la place est libre ;
+     3. une proposition retiree ne revient pas toute seule. La journee type,
+        elle, n'est pas touchee : changer un loisir ou le sport la-bas la
+        fait revenir. */
+  function adoptWeek() {
+    D.wk = 1;
+    if (!D.routine) return;
+    D.routine.forEach((list) => list.forEach((s) => {
+      if (!isMine(s)) return;
+      s.user = true;
+      delete s.gen;
+      if (s.items && s.items.length) delete s.auto;
+    }));
+    if (D.config.sportMode === 'fixed') D.routine.forEach(adoptSport);
+    const now = Date.now();
+    const full = generateRoutine(D.config, D.timetable ? D.timetable.classes : [],
+      D.routine.map((l) => l.filter((s) => s.user)), {});
+    full.forEach((list, d) => list.forEach((s) => {
+      if (s.user || D.routine[d].some((x) => sameRole(x, s))) return;
+      D.removed[genKey(d, s)] = now;
+    }));
+    if (sportDays(D.routine) < sportDays(full)) fewerSport();
+  }
+  function adoptSport(list, d) {
+    const fs = D.config.fixedSport[d];
+    const mine = list.filter(isPlainSport);
+    if (!fs || mine.length !== 1) return;
+    const s = mine[0];
+    if (s.user) {
+      fs.enabled = true;
+      fs.start = toHHMM(s.start);
+      fs.duration = Math.max(15, s.end - s.start);
+      delete s.user;
+      s.gen = true;
+      return;
+    }
+    if (!fs.enabled) return;
+    const st = toMin(fs.start);
+    const en = st + (parseInt(fs.duration, 10) || 60);
+    if (s.start === st && s.end === en) return;
+    const idea = (x) => x.auto && !x.user;
+    if (!isFree(list.filter((x) => x !== s && !idea(x)).concat(classesOfDow(d)),
+      st, en)) return;
+    s.start = st;
+    s.end = en;
+    D.routine[d] = list.filter((x) => !(idea(x) &&
+      overlaps(x.start, x.end, st, en))).sort(byStart);
   }
 
   function regenWeek(p, fresh) {
@@ -820,27 +903,7 @@
   /* routine complete (garde les creneaux de l'eleve). fresh : « Refaire
      ma semaine », les propositions retirees peuvent revenir. */
   function rebuildRoutine(fresh) {
-    foldSport(D);
     regenWeek(D, fresh);
-  }
-
-  /* Au lancement : si le sport de la semaine ne correspond plus a la
-     journee type (semaine faite par une ancienne version, ou sport
-     deplace a la main), la semaine est refaite. */
-  const sportSig = (week) => week.map((l, d) => l.filter((s) => s.type === 'sport')
-    .map((s) => d + '@' + s.start + '-' + s.end).join(',')).join(';');
-  function repairSport() {
-    if (!D.routine) return false;
-    const folded = foldSport(D);
-    const before = sportSig(D.routine);
-    const probe = JSON.parse(JSON.stringify({
-      config: D.config, timetable: D.timetable, routine: D.routine,
-      removed: D.removed
-    }));
-    regenWeek(probe, false);
-    if (!folded && sportSig(probe.routine) === before) return false;
-    D.routine = probe.routine;
-    return true;
   }
 
   /* Journee type modifiee : la semaine suit tout de suite (avant, il
@@ -1077,6 +1140,7 @@
       catch (e) { /* plein */ }
       const r = root();
       if (r && !r.classList.contains('hidden') && r.style.display !== 'none') render();
+      pushPlan();
     }).catch(() => { /* hors ligne : le calendrier integre suffit */ })
       .then(() => { holiBusy = false; });
   }
@@ -1301,7 +1365,7 @@
         ['later', t('Plus tard', 'Later')]].map((w) => '<button type="button" ' +
         'data-act="quickWhen" data-v="' + w[0] + '" role="radio" aria-checked="' +
         (where === w[0]) + '" class="' + (where === w[0] ? 'on' : '') + '">' + w[1] +
-        '</button>').join('') + '</div></form>' +
+        '</button>').join('') + '</div></form>' + remBannerHtml() +
       sec('pl-ltop', ICO_STAR + t('Les 3 importantes', 'Top 3'),
         tops.length ? tops.length + '/' + TOP_MAX : '',
         tops.map((x) => listRow(x, tk)).join(''),
@@ -1323,7 +1387,7 @@
           'Ideas and undated things go here.')) +
       '<p class="pl-fine pl-lnote">' + t('Une tâche sans heure non faite passe ' +
         'au lendemain.', 'An undone task without a time moves to the next day.') +
-      '</p>' + '<div class="pl-export-row">' +
+      '</p>' + '<div class="pl-export-row">' + remindBtn() +
       btn('export', t('Exporter ma journée', 'Export my day'), ICO.share, 'pl-btn-ghost') + '</div>';
   }
 
@@ -2196,7 +2260,7 @@
       ' ' + (all.length > 1 ? t('tâches', 'tasks') : t('tâche', 'task')) +
       '</p></div><div class="pl-ring" style="--p:' + pct + '"><b>' + pct +
       '%</b></div></div>' +
-      (mom ? nowBlockHtml(mom, nm) : '') +
+      (mom ? nowBlockHtml(mom, nm) : '') + (isToday ? remBannerHtml() : '') +
       '<section class="pl-todo"><div class="pl-todo-head"><h4>' +
       t('À faire ce jour', 'To do this day') + '</h4>' +
       '<button type="button" class="pl-mini" data-act="addTask" data-k="' + k +
@@ -2820,6 +2884,7 @@
         });
         list.sort(byStart);
       });
+      if (s.type === 'sport' && patch.type !== 'sport') fewerSport();
     } else if (scope === 'week') {
       if (s.src === 'class') {
         const c = D.timetable.classes.find((x) => 'c:' + x.id === s.id);
@@ -2840,6 +2905,7 @@
           delete it.gen;
           if (it.items && it.items.length) delete it.auto;
           D.routine[d].sort(byStart);
+          if (s.type === 'sport' && it.type !== 'sport') fewerSport();
         }
       }
     } else {
@@ -2876,6 +2942,7 @@
           return false;
         });
       });
+      if (s.type === 'sport') fewerSport();
     } else if (scope === 'week' && s.src === 'routine') {
       const d = dow(fromKey(k));
       D.routine[d] = D.routine[d].filter((x) => {
@@ -2884,6 +2951,7 @@
         dropFromRhythm(d, x);
         return false;
       });
+      if (s.type === 'sport') fewerSport();
     } else {
       const o = ovw(k);
       if (o.skip.indexOf(s.id) < 0) o.skip.push(s.id);
@@ -3212,6 +3280,11 @@
       }
       case 'slot': openSlot(k, id); break;
       case 'remind': openRemind(); break;
+      case 'remOn': remTurnOn(el); break;
+      case 'remLater':
+        try { localStorage.setItem(K_REM_LATER, String(Date.now())); } catch (er) { /* */ }
+        render();
+        break;
       case 'pomo': startPomo(); break;
       case 'focus': {
         const mins = +el.getAttribute('data-m') || 0;
@@ -3493,9 +3566,9 @@
 
 
 
-  /* ---------- Rappels : export .ics ----------
-     Pas de serveur pour les notifications : on donne les 14 prochains
-     jours au calendrier du telephone, qui sonne avant chaque creneau.
+  /* ---------- Export .ics ----------
+     Pour qui prefere son calendrier aux notifications de Just do : les 14
+     prochains jours, et le telephone sonne avant chaque creneau.
      Les UID sont stables : reimporter met a jour au lieu de doubler
      (sur les calendriers qui le gerent). */
   const ICS_DAYS = 14;
@@ -3631,16 +3704,23 @@
      8b. RAPPELS ET POMODORO
      Un rappel quand un creneau (ou une tache a heure fixe) commence.
      Reglage propre a cet appareil, non synchronise : la permission des
-     notifications depend du navigateur. Les rappels partent tant que
-     l'appli est ouverte, meme en arriere-plan ; appli fermee, il
-     faudrait un serveur d'envoi.
+     notifications depend du navigateur.
+     - Rappels actives (notif.js) : le serveur les envoie, meme appli
+       fermee, d'apres la liste des 14 prochains jours (pushList).
+     - Sinon, ou si l'envoi n'arrive pas : l'appli previent elle-meme tant
+       qu'elle est ouverte, meme en arriere-plan (remCheck).
      ===================================================================== */
   const K_REM = 'justdo-plan-remind';
   const K_REM_LOG = 'justdo-plan-remind-log';
+  const K_REM_LATER = 'justdo-plan-remind-later';
   const REM_KINDS = ['prod', 'sport', 'task', 'school', 'other'];
   const REM_LEADS = [0, 5, 10, 15];
   /* rappel manque (appli endormie) : on le donne encore 10 min apres */
   const REM_LATE = 10 * 60000;
+  /* le serveur a 90 s pour prevenir avant que l'appli s'en charge */
+  const REM_WAIT = 90000;
+  const notif = () => window.JustDoNotif || null;
+  const pushOn = () => !!(notif() && notif().on && notif().on());
   let remTimer = null;
   /* rappels arrives onglet cache, sans notification : montres au retour */
   let remPending = null;
@@ -3678,17 +3758,29 @@
     try { localStorage.setItem(K_REM_LOG, JSON.stringify(o)); } catch (e) { /* */ }
   }
 
-  /* creneaux et taches a heure fixe d'une date */
+  /* reglage des rappels du planning sur cet appareil */
+  function setRemind(n) {
+    try { localStorage.setItem(K_REM, JSON.stringify(n)); } catch (e) { /* */ }
+    document.dispatchEvent(new CustomEvent('justdo:remind'));
+    if (notif() && notif().changed) notif().changed();
+  }
+
+  /* creneaux et taches a heure fixe d'une date. En mode Liste, le planning
+     heure par heure n'est pas affiche : il ne previent pas non plus. */
   function remEvents(date) {
     const k = dkey(date);
     const out = [];
-    slotsOn(date).forEach((s) => {
-      out.push({
-        key: k + '|' + s.id + '|' + s.start, start: s.start, end: s.end,
-        title: s.title || typeLabel(s.type), room: s.room || '',
-        kind: remKind(s.type), focus: isFocus(s)
+    if (D.mode !== 'list') {
+      slotsOn(date).forEach((s) => {
+        const u = unitsOf(s);
+        if (u.length && u.every((x) => isDone(k, x))) return;
+        out.push({
+          key: k + '|' + s.id + '|' + s.start, start: s.start, end: s.end,
+          title: s.title || typeLabel(s.type), room: s.room || '',
+          kind: remKind(s.type), focus: isFocus(s)
+        });
       });
-    });
+    }
     tasksOn(date).forEach((x) => {
       if (x.start == null || x.done || x.struck) return;
       out.push({
@@ -3699,31 +3791,158 @@
     });
     return out;
   }
+  const minAt = (d, min) =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, min).getTime();
+
+  /* ---------- Envoi au serveur (notif.js) ----------
+     Ce qu'il y a a faire dans les 14 jours, plus une ligne par jour : le
+     programme du matin. L'heure qu'il est ne change rien a la liste : elle
+     n'est renvoyee que si le planning a change (ou le lendemain). */
+  const PUSH_DAYS = 14;
+  const PUSH_MAX = 480;
+  let pushT = null;
+  let pushDay = '';
+
+  /* « Cours 08:00–17:00 · 17:30 Révisions maths » puis « À faire : … » */
+  function dayText(date) {
+    const k = dkey(date);
+    const tk = todayKey();
+    const at = [];
+    const cut = (a, n, sep) => a.slice(0, n).join(sep) +
+      (a.length > n ? sep + '+' + (a.length - n) : '');
+    if (D.mode !== 'list') {
+      const slots = slotsOn(date);
+      const cl = slots.filter((s) => s.type === 'school');
+      if (cl.length) {
+        at.push([cl[0].start, t('Cours ', 'Classes ') + toHHMM(cl[0].start) + '–' +
+          toHHMM(Math.max.apply(null, cl.map((s) => s.end)))]);
+      }
+      slots.forEach((s) => {
+        const u = unitsOf(s);
+        if (!u.length || u.every((x) => isDone(k, x))) return;
+        at.push([s.start, toHHMM(s.start) + ' ' + (s.title || typeLabel(s.type))]);
+      });
+    }
+    const left = tasksOn(date).filter((x) => !x.done && !x.struck);
+    left.forEach((x) => {
+      if (x.start != null) at.push([x.start, toHHMM(x.start) + ' ' + x.title]);
+    });
+    let todo = left.filter((x) => x.start == null);
+    /* mode Liste : ce qui n'est pas fait aujourd'hui passera au lendemain */
+    if (D.mode === 'list' && k > tk) {
+      todo = todo.concat((D.agenda[tk] || []).filter((x) => !x.done && !x.struck &&
+        x.start == null && !x.rep));
+    }
+    todo = todo.filter((x) => x.top).concat(todo.filter((x) => !x.top));
+    return [cut(at.sort((a, b) => a[0] - b[0]).map((x) => x[1]), 6, ' · '),
+      todo.length ? t('À faire : ', 'To do: ') + cut(todo.map((x) => x.title), 4, ', ') : '']
+      .filter(Boolean).join('\n').slice(0, 380);
+  }
+
+  function pushList() {
+    const days = [];
+    const ev = [];
+    for (let i = 0; i < PUSH_DAYS; i++) {
+      const d = addD(day0(), i);
+      const txt = dayText(d);
+      if (txt) days.push({ k: 'd|' + dkey(d), a: minAt(d, 0) / 1000, t: 'day', n: txt });
+      remEvents(d).forEach((x) => {
+        const e = { k: x.key, a: minAt(d, x.start) / 1000, t: x.kind,
+          n: String(x.title).slice(0, 120) };
+        if (x.end != null && x.end > x.start) e.e = minAt(d, x.end) / 1000;
+        if (x.room) e.i = String(x.room).slice(0, 60);
+        ev.push(e);
+      });
+    }
+    return days.concat(ev.sort((a, b) => a.a - b.a).slice(0, PUSH_MAX - days.length));
+  }
+
+  /* apres chaque changement. now : l'appli passe en arriere-plan, envoyer
+     tout de suite */
+  function pushPlan(now) {
+    const N = notif();
+    if (!N || !N.plan || !N.wantsPlan() || window.JustDoSyncPending) return;
+    clearTimeout(pushT);
+    const go = () => { pushT = null; pushDay = todayKey(); N.plan(pushList(), now); };
+    if (now) go();
+    else pushT = setTimeout(go, 400);
+  }
+
+  /* Minuit passe, appli restee ouverte : le planning a pu changer sur un
+     autre appareil. On relit le Cloud avant d'envoyer, sinon une ancienne
+     liste remplacerait la bonne. */
+  function newDayPlan() {
+    pushDay = todayKey();
+    const A = window.JustDoAuth;
+    (A && A.user() && A.refresh ? A.refresh() : Promise.resolve())
+      .then(() => pushPlan(), () => { /* au prochain retour dans l'appli */ });
+  }
+
+  /* ---------- Rappels donnes par l'appli ouverte ---------- */
+  const pageSeen = () => document.visibilityState === 'visible' && document.hasFocus();
+
+  /* ce qui vient de commencer et n'a pas encore ete rappele */
+  function remDue(c) {
+    const now = Date.now();
+    const log = remLog();
+    const out = [];
+    [day0(), addD(day0(), 1)].forEach((d) => {
+      remEvents(d).forEach((ev) => {
+        if (!c.kinds[ev.kind] || log[ev.key]) return;
+        const at = minAt(d, ev.start);
+        const ring = at - c.lead * 60000;
+        const endAt = ev.end != null && ev.end > ev.start
+          ? at + (ev.end - ev.start) * 60000 : Infinity;
+        if (now < ring || now > at + REM_LATE || now >= endAt) return;
+        out.push({ ev: ev, at: at, ring: ring });
+      });
+    });
+    return out;
+  }
+  function remMark(list) {
+    const log = remLog();
+    list.forEach((x) => { log[x.ev.key] = Date.now(); });
+    saveRemLog(log);
+  }
 
   /* extra : rappels gardes pendant que l'onglet etait cache */
   function remCheck(extra) {
     const c = remindCfg();
     if (!c.on) return;
-    const now = Date.now();
-    const log = remLog();
-    const today = day0();
-    const due = Array.isArray(extra) ? extra.slice() : [];
-    [today, addD(today, 1)].forEach((d) => {
-      remEvents(d).forEach((ev) => {
-        if (!c.kinds[ev.kind] || log[ev.key]) return;
-        const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, ev.start)
-          .getTime();
-        const ring = at - c.lead * 60000;
-        const endAt = ev.end != null && ev.end > ev.start
-          ? at + (ev.end - ev.start) * 60000 : Infinity;
-        if (now < ring || now > at + REM_LATE || now >= endAt) return;
-        log[ev.key] = now;
-        due.push({ ev: ev, at: at });
-      });
+    const kept = Array.isArray(extra) ? extra : [];
+    const due = remDue(c);
+    if (!due.length && !kept.length) return;
+    if (!pushOn()) {
+      remMark(due);
+      remFire(kept.concat(due));
+      return;
+    }
+    /* le serveur previent aussi : l'appli affiche son message si elle est
+       sous les yeux, sinon elle ne prend le relais que s'il n'a rien envoye */
+    notif().shown().then((sw) => {
+      const log = remLog();
+      const left = due.filter((x) => !log[x.ev.key]);
+      remMark(left.filter((x) => sw[x.ev.key]));
+      const miss = left.filter((x) => !sw[x.ev.key]);
+      if (pageSeen()) {
+        remMark(miss);
+        if (miss.length || kept.length) remFire(kept.concat(miss));
+        return;
+      }
+      const late = miss.filter((x) => Date.now() - x.ring >= REM_WAIT);
+      if (!late.length) return;
+      remMark(late);
+      /* coche ou change entre-temps sur un autre appareil ? */
+      const A = window.JustDoAuth;
+      (A && A.user() && A.refresh ? A.refresh() : Promise.resolve()).catch(() => {})
+        .then(() => {
+          const still = {};
+          [day0(), addD(day0(), 1)].forEach((d) =>
+            remEvents(d).forEach((ev) => { still[ev.key] = true; }));
+          const go = late.filter((x) => still[x.ev.key]);
+          if (go.length) remFire(go);
+        });
     });
-    if (!due.length) return;
-    saveRemLog(log);
-    remFire(due);
   }
 
   function remBody(ev, at) {
@@ -3744,8 +3963,7 @@
      seul message dans l'appli (un nouveau message remplace le precedent) */
   function remFire(due) {
     due.sort((a, b) => a.at - b.at);
-    const seen = document.visibilityState === 'visible' && document.hasFocus();
-    if (!seen && notifOk()) {
+    if (!pageSeen() && notifOk()) {
       due.forEach((x) => remNotify(x.ev, remBody(x.ev, x.at)));
     } else if (document.visibilityState !== 'visible') {
       remPending = (remPending || []).concat(due);
@@ -3762,7 +3980,7 @@
       ? t(' (+' + more + (more > 1 ? ' autres rappels)' : ' autre rappel)'),
         ' (+' + more + (more > 1 ? ' more reminders)' : ' more reminder)'))
       : ''), first.ev.focus ? t('Lancer un Pomodoro', 'Start a Pomodoro')
-      : t('Voir', 'View'), first.ev.focus ? startPomo : openPlanView, 12000);
+      : t('Voir', 'View'), first.ev.focus ? () => focusKey(first.ev.key) : openPlanView, 12000);
     const el = document.querySelector('.pl-toast');
     if (el) el.classList.add('pl-toast-rem');
   }
@@ -3770,7 +3988,8 @@
   function remNotify(ev, body) {
     const opt = {
       body: body, icon: 'logo-square.png', tag: 'justdo-plan-' + ev.key,
-      vibrate: [120, 60, 120], data: { justdo: 'plan', focus: !!ev.focus }
+      badge: 'badge.png', vibrate: [120, 60, 120],
+      data: { justdo: 'plan', focus: !!ev.focus, key: ev.key, url: './#plan' }
     };
     const withAct = ev.focus ? Object.assign({ actions: [{ action: 'pomo',
       title: t('Lancer un Pomodoro', 'Start a Pomodoro') }] }, opt) : opt;
@@ -3812,6 +4031,39 @@
     else if (window.setView) window.setView('pomo');
   }
 
+  /* « Lancer un Pomodoro » d'un rappel : sur ce creneau ou cette tache */
+  function focusKey(key) {
+    const p = String(key || '').split('|');
+    const k = p[0];
+    const id = p.slice(1, -1).join('|');
+    if (id && /^\d{4}-\d{2}-\d{2}$/.test(k) && typeof window.pomoFocus === 'function') {
+      const s = slotsOn(fromKey(k)).find((x) => x.id === id);
+      const x = s || (D.agenda[k] || []).find((y) => y.id === id);
+      if (x) {
+        const mins = x.end != null && x.start != null ? x.end - x.start : 0;
+        window.pomoFocus({
+          title: s ? focusTitleOf(s, k) : x.title,
+          color: s ? colOf(s) : TYPE_COL[x.cat] || TYPE_COL.task,
+          est: mins ? Math.max(1, Math.round(mins / 30)) : 1,
+          ref: s ? '' : k + '|' + x.id
+        });
+        return;
+      }
+    }
+    startPomo();
+  }
+  /* appli ouverte par ce bouton (sw.js) : ./#focus=cle */
+  function focusFromHash() {
+    const m = /^#focus=(.*)$/.exec(window.location.hash || '');
+    if (!m) return;
+    let key = '';
+    try {
+      key = decodeURIComponent(m[1]);
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch (e) { /* */ }
+    focusKey(key);
+  }
+
   function pomoBtnHtml(cls, extra) {
     const on = typeof window.pomoFocusOn === 'function' && window.pomoFocusOn();
     return '<button type="button" class="' + cls + '" ' + (extra || 'data-act="pomo"') +
@@ -3827,11 +4079,69 @@
       t('Rappels', 'Reminders') + '</span></button>';
   }
 
+  /* Allume les rappels du planning. Rend { ok } si le serveur previendra
+     (meme appli fermee), sinon { why } : pourquoi pas ici (guide de notif.js) */
+  function remEnable(cfg) {
+    setRemind(cfg);
+    const N = notif();
+    if (!N || !N.activate) return Promise.resolve({ ok: false, why: '' });
+    if (N.on()) return Promise.resolve({ ok: true });
+    /* le rappel du soir (serie) reste eteint si on ne l'a pas demande */
+    const first = !localStorage.getItem('justdo-notif');
+    return N.activate(first ? { hour: null } : null);
+  }
+  function remDone(x) {
+    render();
+    if (x.ok) {
+      toast(t('Rappels activés sur cet appareil, même quand Just do est fermé.',
+        'Reminders are on for this device, even when Just do is closed.'));
+    } else {
+      const N = notif();
+      toast(t('Rappels activés, mais seulement quand Just do est ouvert.',
+        'Reminders are on, but only while Just do is open.'),
+      x.why ? t('Pourquoi ?', 'Why?') : '',
+      x.why ? () => N.guide(x.why, () => remDone({ ok: true })) : null, 9000);
+    }
+    /* le message d'abord, puis les rappels deja dus */
+    setTimeout(remCheck, 2600);
+  }
+
+  /* bandeau du planning tant que les rappels sont eteints (ou ne marchent
+     que lorsque l'appli est ouverte) ; « Plus tard » le cache 14 jours */
+  function remBannerHtml() {
+    const N = notif();
+    const c = remindCfg();
+    if (!N || !N.activate || (c.on && N.on())) return '';
+    if (D.mode === 'list' && !Object.keys(D.agenda).length) return '';
+    if (N.blocker() === 'unsupported') return '';
+    if (Date.now() - (parseInt(localStorage.getItem(K_REM_LATER), 10) || 0) <
+      14 * 86400000) return '';
+    return '<div class="pl-holi pl-rem-ban">' + ICO.bell + '<div><b>' + (c.on
+      ? t('Rappels : seulement quand Just do est ouvert',
+        'Reminders: only while Just do is open')
+      : t('Être prévenu au bon moment', 'Get told at the right time')) +
+      '</b><span>' + t('Une notification quand il est l\'heure, même quand ' +
+        'Just do est fermé.', 'A notification when it\'s time, even when Just do ' +
+        'is closed.') + '</span></div><div class="pl-rem-acts">' +
+      '<button type="button" class="pl-btn pl-btn-primary" data-act="remOn">' +
+      t('Activer', 'Turn on') + '</button><button type="button" class="pl-link" ' +
+      'data-act="remLater">' + t('Plus tard', 'Later') + '</button></div></div>';
+  }
+  function remTurnOn(btnEl) {
+    if (btnEl) btnEl.disabled = true;
+    const c = remindCfg();
+    c.on = true;
+    remEnable(c).then((x) => {
+      if (x.ok || !x.why) { remDone(x); return; }
+      render();
+      notif().guide(x.why, () => remDone({ ok: true }));
+    });
+  }
+
   function permText(perm) {
     if (perm === 'granted') {
-      return t('Notifications autorisées : le rappel s\'affiche même si Just do ' +
-        'est caché derrière une autre fenêtre.', 'Notifications are allowed: ' +
-        'reminders show up even when Just do is behind another window.');
+      return t('Notifications autorisées sur cet appareil.',
+        'Notifications are allowed on this device.');
     }
     if (perm === 'denied') {
       return t('Les notifications sont bloquées pour ce site : les rappels ' +
@@ -3854,6 +4164,7 @@
 
   function openRemind() {
     const c = remindCfg();
+    const N = notif();
     const perm = 'Notification' in window ? Notification.permission : 'none';
     const kinds = [['prod', t('Travail perso', 'Study'), TYPE_COL.prod],
       ['sport', t('Sport', 'Workout'), TYPE_COL.sport],
@@ -3867,8 +4178,8 @@
     openDlg('<div class="dlg-head"><h3>' + t('Rappels', 'Reminders') + '</h3><span>' +
       t('Réglage de cet appareil', 'Setting for this device') + '</span></div>' +
       '<label class="pl-check pl-rem-on"><input type="checkbox" name="on"' +
-      (c.on ? ' checked' : '') + '><span>' + t('Me prévenir quand un créneau ' +
-        'commence', 'Remind me when a time slot starts') + '</span></label>' +
+      (c.on ? ' checked' : '') + '><span>' + t('Me dire ce que j\'ai à faire, au ' +
+        'bon moment', 'Tell me what to do, at the right time') + '</span></label>' +
       '<div class="pl-rem-opts">' +
       '<label class="pl-flab">' + t('Quand', 'When') + '</label>' +
       '<select class="pl-input pl-wide" name="lead">' + leads.map((x) =>
@@ -3877,12 +4188,19 @@
       '</label><div class="pl-cats">' + kinds.map((x) => '<label class="pl-cat" ' +
         'style="--c:' + x[2] + '"><input type="checkbox" name="k-' + x[0] + '"' +
         (c.kinds[x[0]] ? ' checked' : '') + '><span>' + esc(x[1]) + '</span></label>')
-        .join('') + '</div></div>' +
+        .join('') + '</div>' +
+      (N && N.goalOpts ? '<label class="pl-flab">' + t('Programme du jour, le matin',
+        'Your day, in the morning') + '</label><select class="pl-input pl-wide" ' +
+        'name="goal">' + N.goalOpts() + '</select>' : '') + '</div>' +
       '<p class="pl-rem-note" data-perm="' + perm + '">' + permText(perm) + '</p>' +
-      '<p class="pl-rem-note">' + t('Les rappels partent tant que Just do est ' +
-        'ouvert, même en arrière-plan. Si tu fermes l\'appli, ils ne peuvent pas ' +
-        'partir.', 'Reminders work while Just do is open, even in the background. ' +
-        'If you close the app, they cannot be sent.') + '</p>' +
+      '<p class="pl-rem-note">' + t('Les rappels arrivent même quand Just do est ' +
+        'fermé. Sur ordinateur, ton navigateur doit être ouvert, même réduit. Pour ' +
+        'les avoir partout, active-les sur chaque appareil. Ouvre Just do au moins ' +
+        'une fois toutes les deux semaines : ton planning reste à jour.',
+      'Reminders arrive even when Just do is closed. On a computer, your browser ' +
+        'must be running, even minimised. To get them everywhere, turn them on on ' +
+        'each device. Open Just do at least once every two weeks to keep your ' +
+        'schedule up to date.') + '</p>' +
       '<p class="pl-rem-test" role="status"></p>' +
       '<div class="dlg-actions pl-dlg-acts">' +
       '<button type="button" class="ghost" data-x="test">' + t('Essayer', 'Try it') +
@@ -3900,72 +4218,112 @@
       f.elements.on.onchange = syncOn;
       syncOn();
       dlg.querySelector('[data-x="cancel"]').onclick = () => dlg.close();
-      dlg.querySelector('[data-x="test"]').onclick = () => {
-        askNotifPerm(() => {
-          const out = dlg.querySelector('.pl-rem-test');
-          const nm = nowMin();
-          const ev = { key: 'test-' + Date.now(), start: nm, end: nm + 60,
-            title: t('Exemple de rappel', 'Sample reminder'), room: '', kind: 'prod',
-            focus: true };
-          const note = dlg.querySelector('.pl-rem-note[data-perm]');
-          const p2 = 'Notification' in window ? Notification.permission : 'none';
-          if (note) {
-            note.setAttribute('data-perm', p2);
-            note.textContent = permText(p2);
-          }
-          if (notifOk()) {
-            remNotify(ev, remBody(ev, Date.now()));
-            out.textContent = t('Notification envoyée : regarde en haut ou dans le ' +
-              'coin de ton écran.', 'Notification sent: look at the top or in the ' +
-              'corner of your screen.');
-          } else {
-            out.textContent = t('Pas de notification possible ici : le rappel ' +
-              's\'affichera en bas de l\'appli, comme ce message.', 'No notification ' +
-              'possible here: the reminder will show at the bottom of the app, like ' +
-              'this message.');
-          }
-          vib([120, 60, 120]);
-        });
-      };
+      dlg.querySelector('[data-x="test"]').onclick = () => remTry(dlg);
       f.onsubmit = (e) => {
         e.preventDefault();
         const n = { on: f.elements.on.checked, lead: +f.elements.lead.value || 0,
           kinds: {} };
         REM_KINDS.forEach((x) => { n.kinds[x] = !!f.elements['k-' + x].checked; });
-        try { localStorage.setItem(K_REM, JSON.stringify(n)); } catch (er) { /* */ }
-        const done = () => {
-          dlg.close();
+        const g = f.elements.goal ? f.elements.goal.value : '';
+        const goal = g === 'off' ? null : +g;
+        dlg.close();
+        if (!n.on) {
+          setRemind(n);
           render();
-          toast(n.on ? t('Rappels activés sur cet appareil.',
-            'Reminders are on for this device.')
-            : t('Rappels désactivés.', 'Reminders are off.'));
-          /* le message « actives » d'abord, puis les rappels deja dus */
-          setTimeout(remCheck, 2600);
-        };
-        if (n.on) askNotifPerm(done);
-        else done();
+          toast(t('Rappels du planning désactivés.', 'Schedule reminders are off.'));
+          return;
+        }
+        remEnable(n).then((x) => {
+          if (g && N && N.goal() !== goal) N.set('goal', goal);
+          remDone(x);
+        });
       };
+    });
+  }
+
+  /* bouton « Essayer » : une vraie notification envoyee par le serveur si
+     les rappels sont actives ici, sinon un exemple donne par l'appli */
+  function remTry(dlg) {
+    const out = dlg.querySelector('.pl-rem-test');
+    const N = notif();
+    if (pushOn() && N.test) {
+      const b = dlg.querySelector('[data-x="test"]');
+      b.disabled = true;
+      out.textContent = t('Envoi…', 'Sending…');
+      N.test().then(() => {
+        out.textContent = t('C\'est parti : la notification arrive dans moins ' +
+          'd\'une minute, même si tu fermes Just do. ', 'On its way: the ' +
+          'notification arrives in less than a minute, even if you close Just do. ') +
+          N.testHint();
+      }, () => {
+        out.textContent = t('Impossible d\'envoyer le test pour l\'instant. ' +
+          'Vérifie ta connexion et réessaie.', 'Could not send the test right now. ' +
+          'Check your connection and try again.');
+      }).then(() => { b.disabled = false; });
+      return;
+    }
+    askNotifPerm(() => {
+      const nm = nowMin();
+      const ev = { key: 'test-' + Date.now(), start: nm, end: nm + 60,
+        title: t('Exemple de rappel', 'Sample reminder'), room: '', kind: 'prod',
+        focus: true };
+      const note = dlg.querySelector('.pl-rem-note[data-perm]');
+      const p2 = 'Notification' in window ? Notification.permission : 'none';
+      if (note) {
+        note.setAttribute('data-perm', p2);
+        note.textContent = permText(p2);
+      }
+      if (notifOk()) {
+        remNotify(ev, remBody(ev, Date.now()));
+        out.textContent = t('Notification envoyée : regarde en haut ou dans le ' +
+          'coin de ton écran.', 'Notification sent: look at the top or in the ' +
+          'corner of your screen.');
+      } else {
+        out.textContent = t('Pas de notification possible ici : le rappel ' +
+          's\'affichera en bas de l\'appli, comme ce message.', 'No notification ' +
+          'possible here: the reminder will show at the bottom of the app, like ' +
+          'this message.');
+      }
+      vib([120, 60, 120]);
     });
   }
 
   function remStart() {
     clearInterval(remTimer);
-    remTimer = setInterval(remCheck, 20000);
+    remTimer = setInterval(() => {
+      remCheck();
+      if (pushDay && pushDay !== todayKey()) newDayPlan();
+    }, 20000);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) return;
+      if (document.hidden) {
+        if (pushT) pushPlan(true);
+        return;
+      }
+      pushPlan();
       const late = (remPending || []).filter((x) => Date.now() < x.at + REM_LATE);
       remPending = null;
       remCheck(late);
     });
     setTimeout(remCheck, 1500);
-    /* clic sur une notification de rappel (voir sw.js) */
+    /* ouverte par « Lancer un Pomodoro » : la bonne page tout de suite, le
+       minuteur part une fois le planning a jour */
+    if (/^#focus=/.test(window.location.hash || '') && window.setView) {
+      setTimeout(() => window.setView('pomo'), 0);
+    }
+    /* le planning est a jour (apres la premiere synchro) : la liste part */
+    const ready = () => { pushPlan(); focusFromHash(); };
+    if (window.JustDoSyncPending) document.addEventListener('justdo:synced', ready, { once: true });
+    else setTimeout(ready, 0);
+    window.addEventListener('hashchange', focusFromHash);
+    /* clic sur une notification de rappel, ou rappel recu (voir sw.js) */
     const sw = navigator.serviceWorker;
     if (sw && sw.addEventListener) {
       sw.addEventListener('message', (e) => {
         const m = e.data;
-        if (!m || m.type !== 'justdo-notif' || m.kind !== 'plan') return;
-        if (m.action === 'pomo') startPomo();
-        else openPlanView();
+        if (!m || m.type !== 'justdo-notif') return;
+        if (m.kind === 'due') remCheck();
+        else if (m.kind === 'plan' && m.action === 'pomo') focusKey(m.key);
+        else if (m.kind === 'plan') openPlanView();
       });
     }
   }
@@ -4011,13 +4369,20 @@
     if (b.onclick !== openPlanView) b.onclick = openPlanView;
   }
 
-  /* au lancement (et apres la synchro) : sport remis d'accord avec la
-     journee type, calendrier des vacances a jour. Ecrit sans changer la
-     date de modification, comme loadData. */
+  /* au lancement (et apres la synchro) : semaine d'une ancienne version
+     adoptee telle quelle, calendrier des vacances a jour. Ecrit sans changer
+     la date de modification, comme loadData. */
   function repairOnLoad() {
-    try {
-      if (repairSport()) localStorage.setItem(STORAGE_KEY, JSON.stringify(D));
-    } catch (e) { /* on garde la semaine telle quelle */ }
+    if (!D.wk) {
+      const before = JSON.stringify(D);
+      try {
+        adoptWeek();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(D));
+      } catch (e) {
+        D = JSON.parse(before);         /* on garde la semaine telle quelle */
+        D.wk = 1;
+      }
+    }
     refreshHolidays(false);
   }
 
@@ -4025,6 +4390,7 @@
   window.planReload = function () {
     D = loadData();
     repairOnLoad();
+    pushPlan();
     const r = root();
     if (r && !r.classList.contains('hidden') && r.style.display !== 'none') {
       const a = document.activeElement;
@@ -4035,6 +4401,11 @@
 
   /* lecture seule pour l'accueil : resume du jour */
   window.JustDoPlan = {
+    /* rappels (notif.js) : reglage de cet appareil, fenetre, liste a envoyer */
+    remindCfg: remindCfg,
+    setRemind: setRemind,
+    openRemind: openRemind,
+    pushPlan: function () { pushPlan(); },
     /* Focus : tache finie la-bas, cochee ici (ref = « date|id ») */
     checkRef: function (ref) {
       const p = String(ref || '').split('|');

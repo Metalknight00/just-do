@@ -1556,6 +1556,13 @@ html.perf-mode .pl-task-t { transition: none; }
 .pl-rem-note[data-perm="denied"], .pl-rem-note[data-perm="none"] { color: #f0c27a; }
 .pl-rem-test { margin-top: 10px; color: #b9f0d6; font-size: 12.5px; line-height: 1.5; }
 .pl-rem-test:empty { display: none; }
+/* bandeau « Etre prevenu au bon moment » (jour et liste) */
+.pl-rem-ban { flex-wrap: wrap; border-color: var(--pg-l); background: var(--pg-d); }
+.pl-rem-ban > svg { stroke: #f3dca0; stroke-linejoin: round; }
+.pl-rem-ban > div { flex: 1 1 200px; }
+.pl-rem-ban > .pl-rem-acts { flex: 0 1 auto; display: flex; align-items: center; gap: 14px; }
+.pl-rem-ban .pl-btn { min-height: 42px; }
+.pl-rem-ban .pl-link { min-height: 42px; }
 .pl-toast.pl-toast-rem { border-color: rgba(79, 209, 161, .45); }
 
 /* ---------- v1.4.1 : tableau plus calme ---------- */

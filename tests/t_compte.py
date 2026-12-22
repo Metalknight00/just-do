@@ -170,7 +170,7 @@ try:
     click(b, '#acc-del-no')
     b.wait(0.2)
     r.check('Annuler : rien supprime', not has(b, '#acc-del-in') and not any(
-        c['path'].startswith('/rest/v1/rpc') for c in sb_calls(b)))
+        'delete_my_account' in c['path'] for c in sb_calls(b)))
     click(b, '#acc-del')
     b.wait(0.2)
     b.ev("localStorage.setItem('__sbmock', JSON.stringify({del:500}));true")

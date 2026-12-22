@@ -3,60 +3,9 @@
 # les notifications sont simulees : rien ne s'affiche vraiment a l'ecran.
 import sys
 from cdp import Browser, Report
-from outils import (URL, J, ROOT, block_supabase, click, has, text, fill)
+from outils import (URL, J, ROOT, HORLOGE, block_supabase, click, has, text,
+                    fill, FETE_VUE)
 import os
-
-# Avant les scripts de la page : horloge a 15:00 et fausses notifications.
-# localStorage.__perm = permission ('default', 'granted', 'denied'),
-# __permAnswer = reponse a la demande, __blur = '1' pour une page en
-# arriere-plan. Les notifications sont notees dans sessionStorage.__notifs.
-SHIM = r"""
-(function () {
-  var RD = Date;
-  var n0 = new RD();
-  var off = new RD(n0.getFullYear(), n0.getMonth(), n0.getDate(), 15, 0, 0)
-    .getTime() - RD.now();
-  class FD extends RD {
-    constructor(...a) { if (a.length) super(...a); else super(RD.now() + off); }
-    static now() { return RD.now() + off; }
-  }
-  window.Date = FD;
-  function rec(kind, title, opt) {
-    opt = opt || {};
-    var l = JSON.parse(sessionStorage.getItem('__notifs') || '[]');
-    l.push({ kind: kind, title: title, body: opt.body || '', tag: opt.tag || '',
-      data: opt.data || null,
-      actions: (opt.actions || []).map(function (x) { return x.action; }) });
-    sessionStorage.setItem('__notifs', JSON.stringify(l));
-  }
-  function FN(title, opt) { rec('page', title, opt); this.close = function () {}; }
-  Object.defineProperty(FN, 'permission', {
-    get: function () { return localStorage.getItem('__perm') || 'default'; } });
-  FN.requestPermission = function (cb) {
-    var a = localStorage.getItem('__permAnswer') || 'denied';
-    localStorage.setItem('__perm', a);
-    localStorage.setItem('__asked', String(1 + (+localStorage.getItem('__asked') || 0)));
-    if (cb) cb(a);
-    return Promise.resolve(a);
-  };
-  window.Notification = FN;
-  if (window.ServiceWorkerRegistration) {
-    ServiceWorkerRegistration.prototype.showNotification = function (t, o) {
-      rec('sw', t, o);
-      return Promise.resolve();
-    };
-  }
-  Document.prototype.hasFocus = function () {
-    return localStorage.getItem('__blur') !== '1';
-  };
-  // localStorage.__hidden = '1' : onglet cache
-  var hid = function () { return localStorage.getItem('__hidden') === '1'; };
-  Object.defineProperty(Document.prototype, 'visibilityState', {
-    configurable: true, get: function () { return hid() ? 'hidden' : 'visible'; } });
-  Object.defineProperty(Document.prototype, 'hidden', {
-    configurable: true, get: hid });
-})();
-"""
 
 # Planning du jour (l'heure de la page est 15:00) :
 # 14:55-15:25 Revisions maths (travail) = creneau en cours
@@ -130,7 +79,7 @@ def dlg_sel(sel):
 
 try:
     block_supabase(b)
-    b.call('Page.addScriptToEvaluateOnNewDocument', {'source': SHIM})
+    b.call('Page.addScriptToEvaluateOnNewDocument', {'source': HORLOGE})
     b.goto(URL)
     day = b.ev("localStorage.setItem('justdo-lang','fr');"
                "localStorage.setItem('justdo-seen-version','9.9.9');" + PLAN)
@@ -209,8 +158,10 @@ try:
     dtx = text(b, 'dialog.pl-dlg[open]')
     r.check('explique la demande d\'autorisation',
             'te demandera d\'autoriser' in dtx)
-    r.check('dit que l\'appli doit rester ouverte',
-            'Si tu fermes l\'appli' in dtx)
+    r.check('dit quand les rappels arrivent (appli fermee, ordinateur, partout)',
+            'même quand Just do est fermé' in dtx and
+            'ton navigateur doit être ouvert' in dtx and
+            'sur chaque appareil' in dtx, dtx)
     b.ev("(function(){var f=document.querySelector('dialog.pl-dlg[open] form');"
          "f.elements.on.click();return true;})()")
     r.check('cocher : options actives', b.ev(
@@ -336,7 +287,7 @@ try:
     click(b, dlg_sel('button[type="submit"]'))
     b.wait(0.4)
     r.check('desactiver : message et bouton eteint',
-            'Rappels désactivés' in text(b, '.pl-toast') and not b.ev(
+            'Rappels du planning désactivés' in text(b, '.pl-toast') and not b.ev(
                 "document.querySelector('#plan-view [data-act=\"remind\"]')"
                 ".classList.contains('on')"))
     b.ev("localStorage.removeItem('justdo-plan-remind-log');"

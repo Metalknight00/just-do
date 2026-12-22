@@ -22,6 +22,7 @@ section{padding:18px;margin-bottom:12px;border-radius:18px;border:1px solid rgba
 background:linear-gradient(180deg,#0c0c15,#07070d)}
 h2{font-size:16px;margin-bottom:6px}
 p,li{color:#c3c5d4;font-size:14.5px}
+p+p{margin-top:8px}
 ul{padding-left:20px;margin-top:6px}
 [data-l]{display:none}
 html[lang=fr] [data-l=fr],html[lang=en] [data-l=en]{display:block}
@@ -47,9 +48,15 @@ html[lang=fr] [data-l=fr],html[lang=en] [data-l=en]{display:block}
 <section><h2>Classement entre amis (facultatif)</h2>
 <p>Si tu utilises l'onglet Amis du classement, le serveur (Supabase) garde ton code ami, la liste de tes amis et, pour eux seulement, ton rang, tes points, ta série et l'heure de ta dernière mise à jour. Tes amis voient aussi ton pseudo. Quelqu'un devient ton ami seulement avec ton code ou ton lien. Tu peux retirer un ami ou changer de code quand tu veux. Rien n'est public, et tout part avec la suppression de ton compte.</p></section>
 <section><h2>Rappels (facultatifs)</h2>
-<p>Si tu actives les rappels, ton navigateur crée un abonnement aux notifications. Pour savoir quand t'envoyer un rappel, le serveur (Supabase) garde cet abonnement avec ton fuseau horaire, ta langue, l'heure choisie, ton dernier jour actif et ta série (et ton compte, si tu es connecté). Rien d'autre : pas le détail de ce que tu notes. Le message passe, chiffré, par le service de notifications de ton navigateur (Google, Apple, Mozilla ou Microsoft). Désactiver les rappels efface l'abonnement du serveur. Si tu supprimes ton compte, l'abonnement n'y est plus lié : il reste sur cet appareil, sans nom, jusqu'à ce que tu désactives les rappels.</p></section>
-<section><h2>Bilan de la semaine</h2>
-<p>L'image du bilan est fabriquée sur ton téléphone. Elle n'est envoyée nulle part, sauf si tu choisis de la partager.</p></section>
+<p>Si tu actives les rappels, ton navigateur crée un abonnement aux notifications. Pour t'envoyer chaque rappel au bon moment, le serveur (Supabase) garde cet abonnement avec ton fuseau horaire, ta langue, les heures choisies, ton dernier jour actif, ta série et, quand un Pomodoro tourne, son heure de fin (et ton compte, si tu es connecté).</p>
+<p>Rappels du planning : le serveur garde aussi l'heure et le type (travail, sport, cours…) de ce que tu as prévu dans les 14 prochains jours. Avec un compte, il garde en plus les titres et les salles, pour écrire la notification sur tous tes appareils. Sans compte, les titres ne quittent pas ton appareil. Ton vœu n'est jamais envoyé pour les rappels : ton appareil l'ajoute lui-même.</p>
+<p>Le message passe, chiffré, par le service de notifications de ton navigateur (Google, Apple, Mozilla ou Microsoft). Désactiver les rappels efface l'abonnement du serveur, et la liste de ton planning quand plus aucun de tes appareils n'en a besoin. Si tu supprimes ton compte, cette liste est effacée et l'abonnement n'y est plus lié : il reste sur cet appareil, sans nom, jusqu'à ce que tu désactives les rappels.</p></section>
+<section><h2>Images à partager</h2>
+<p>L'image du bilan, de ta journée ou de tes résultats est fabriquée sur ton appareil. Elle n'est envoyée nulle part, sauf si tu choisis de la partager.</p></section>
+<section><h2>Sonneries</h2>
+<p>Si tu choisis ta propre musique pour la fin du minuteur, elle reste sur ton appareil.</p></section>
+<section><h2>Vacances scolaires</h2>
+<p>Si tu choisis ta zone, l'appli demande le calendrier officiel au site du ministère (data.education.gouv.fr). Elle n'envoie que le nom de la zone.</p></section>
 <section><h2>Photo de l'emploi du temps</h2>
 <p>La photo est lue <b>directement sur ton téléphone</b> (Tesseract.js). Elle n'est envoyée à aucun serveur et n'est pas conservée : seuls les cours que tu valides sont enregistrés. Il faut juste une connexion la première fois pour télécharger l'outil de lecture.</p></section>
 <section><h2>Pas de mesure d'audience</h2>
@@ -71,9 +78,15 @@ html[lang=fr] [data-l=fr],html[lang=en] [data-l=en]{display:block}
 <section><h2>Friends leaderboard (optional)</h2>
 <p>If you use the Friends tab of the leaderboard, the server (Supabase) keeps your friend code, your list of friends and, for them only, your rank, points, streak and the time of your last update. Your friends also see your username. Someone becomes your friend only with your code or your link. You can remove a friend or change your code at any time. Nothing is public, and everything goes when you delete your account.</p></section>
 <section><h2>Reminders (optional)</h2>
-<p>If you turn on reminders, your browser creates a notification subscription. To know when to remind you, the server (Supabase) keeps this subscription with your time zone, language, chosen hour, last active day and streak (and your account, if you are signed in). Nothing else: not the details of what you log. The message goes, encrypted, through your browser's notification service (Google, Apple, Mozilla or Microsoft). Turning reminders off deletes the subscription from the server. If you delete your account, the subscription is unlinked from it: it stays on this device, without a name, until you turn reminders off.</p></section>
-<section><h2>Weekly recap</h2>
-<p>The recap image is made on your phone. It is sent nowhere, unless you choose to share it.</p></section>
+<p>If you turn on reminders, your browser creates a notification subscription. To send each reminder at the right time, the server (Supabase) keeps this subscription with your time zone, language, chosen hours, last active day, streak and, while a Pomodoro is running, its end time (and your account, if you are signed in).</p>
+<p>Schedule reminders: the server also keeps the time and type (study, workout, class…) of what you planned for the next 14 days. With an account, it also keeps titles and rooms, to write the notification on all your devices. Without an account, titles never leave your device. Your vow is never sent for reminders: your device adds it itself.</p>
+<p>The message goes, encrypted, through your browser's notification service (Google, Apple, Mozilla or Microsoft). Turning reminders off deletes the subscription from the server, and the list of your schedule once none of your devices needs it. If you delete your account, this list is deleted and the subscription is unlinked from it: it stays on this device, without a name, until you turn reminders off.</p></section>
+<section><h2>Images to share</h2>
+<p>The image of your recap, your day or your results is made on your device. It is sent nowhere, unless you choose to share it.</p></section>
+<section><h2>Sounds</h2>
+<p>If you pick your own music for the end of the timer, it stays on your device.</p></section>
+<section><h2>School holidays</h2>
+<p>If you pick your zone, the app asks the French ministry's website (data.education.gouv.fr) for the official calendar. It only sends the name of the zone.</p></section>
 <section><h2>Timetable photo</h2>
 <p>The photo is read <b>on your phone</b> (Tesseract.js). It is never uploaded and never kept: only the classes you confirm are saved. You only need a connection the first time, to download the reading tool.</p></section>
 <section><h2>No audience tracking</h2>

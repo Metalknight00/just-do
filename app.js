@@ -686,7 +686,9 @@ function renderSettings() {
    Toutes les cles justdo-* du telephone dans un fichier JSON, sauf la
    session de connexion (jeton personnel, jamais dans un fichier). */
 const L = (fr, en) => (lang === 'en' ? en : fr);
-const BK_SKIP = ['justdo-auth-session', 'justdo-sync-reload', 'justdo-sync-meta', 'justdo-device'];
+/* propre a un appareil : ni dans la sauvegarde, ni restaure */
+const BK_SKIP = ['justdo-auth-session', 'justdo-sync-reload', 'justdo-sync-meta', 'justdo-device',
+  'justdo-notif', 'justdo-plan-sent', 'justdo-plan-remind', 'justdo-plan-remind-log'];
 let bkPending = null;
 
 function backupCardHTML() {
@@ -891,10 +893,12 @@ function startApp() {
     const saved = store.get(KLAST, 'sleep');
     if (isView(saved)) v = saved;
   }
-  /* retour du tuto (tuto.html -> index.html#plan) : on ouvre la page */
+  /* retour du tuto (tuto.html -> index.html#plan) ou notification touchee :
+     on ouvre la page */
   const hv = (location.hash || '').slice(1);
   if (hv && isView(hv)) {
     v = hv;
+    window.justdoApp.opened = hv;   /* gardee si la synchro recharge la page */
     try {
       history.replaceState(null, '', location.pathname + location.search);
     } catch (e) { /* ignore */ }

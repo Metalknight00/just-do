@@ -338,3 +338,25 @@ html.perf-mode .maj-dot {
   .mjb * { animation: none !important; }
   .gold .mjb-one { opacity: 1; }
 }
+
+/* ---------- Annonce v1.8.0 : deux notifications ---------- */
+.mjn { display: grid; gap: 8px; width: min(300px, 100%); margin: 2px auto 16px; text-align: left; }
+.mjn-c {
+  display: flex; align-items: center; gap: 12px; padding: 11px 13px;
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .04));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .35);
+  animation: mjnIn .6s cubic-bezier(.2, .9, .25, 1.15) both;
+  animation-delay: calc(.35s + var(--i) * .55s);
+}
+.mjn-i {
+  width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 11px;
+  color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent);
+}
+.mjn-i svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.mjn-t { min-width: 0; }
+.mjn-t b { display: block; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.mjn-t small { display: block; margin-top: 1px; color: #a9abbd; font-size: 12.5px; }
+@keyframes mjnIn { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
+html.perf-mode .mjn-c { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mjn-c { animation: none; } }

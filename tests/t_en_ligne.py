@@ -1,4 +1,4 @@
-# @reseau @ancienne-version @apres-publication
+# @reseau @version-1.3.0 @apres-publication
 # Le vrai site publie, apres une publication. PC = quelqu'un qui utilisait la
 # 1.3.0 (planning fait avec le vrai code de la 1.3.0), telephone = profil
 # neuf. Aucune connexion a un compte.
@@ -74,8 +74,9 @@ try:
     r.check('PC : planning repris tel quel (Révision SVT, coucher 00:30)',
             b.ev("!!document.querySelector('#plan-view .pl-sc-board')") and
             'Révision SVT' in tx and '00:30' in tx)
-    r.check('PC : bouton « Rappels »', b.ev(
-        "!!document.querySelector('#plan-view [data-act=\"remind\"]')"))
+    r.check('PC : bouton « Rappels » et bandeau pour les activer', b.ev(
+        "!!document.querySelector('#plan-view [data-act=\"remind\"]') && "
+        "!!document.querySelector('#plan-view .pl-rem-ban [data-act=\"remOn\"]')"))
     b.wait(0.6)
     b.shot('en-ligne-1-pc-planning')
     b.ev("setView('meth');true")
@@ -113,12 +114,29 @@ try:
     b.wait(3.0)
     keys = b.ev("caches.keys()") or []
     r.check('PC : cache hors ligne ' + CACHE_NAME, CACHE_NAME in keys, keys)
+    # chaque fichier mis en cache est bien publie
+    manque = b.ev("""(async function(){
+      var c=await caches.open(%s), l=await c.keys(), m=[];
+      for (var i=0;i<l.length;i++){
+        var x=await fetch(l[i].url,{method:'HEAD',cache:'no-store'});
+        if(!x.ok) m.push(l[i].url);}
+      return [l.length].concat(m);})()""" % J(CACHE_NAME))
+    r.check('PC : fichiers du cache tous en ligne', manque and manque[0] > 20 and
+            len(manque) == 1, manque)
+    # le service worker publie sait afficher les rappels du planning
+    r.check('PC : service worker a jour (rappels du planning)', b.ev(
+        "(async function(){var t=await (await fetch('sw.js',{cache:'no-store'}))"
+        ".text();return t.indexOf(%s)>0 && t.indexOf('planlog')>0;})()"
+        % J(CACHE_NAME)))
     b.goto(LIVE + 'confidentialite.html?lang=fr')
     b.wait(0.5)
     ct = b.ev("document.body.innerText")
     r.check('PC : confidentialite a jour (suppression du compte, classement, '
             'rappels)', 'Supprimer mon compte' in ct and
             'Classement (facultatif)' in ct and 'Rappels (facultatifs)' in ct)
+    r.check('PC : confidentialite : planning des rappels, vacances, sonneries',
+            '14 prochains jours' in ct and 'Vacances scolaires' in ct and
+            'Sonneries' in ct)
     b.goto(LIVE + 'pub.html')
     b.wait(1.0)
     pub = b.ev("document.documentElement.outerHTML")
@@ -154,6 +172,19 @@ try:
             tabs)
     m.ev("document.getElementById('nav-plan').click();true")
     m.wait(0.8)
+    r.check('Tel : liste ou planning, au choix', m.ev(
+        "document.querySelectorAll('#plan-view [data-act=\"mode\"]').length") == 2)
+    m.ev("document.querySelector('#plan-view [data-act=\"mode\"][data-v=\"list\"]')"
+         ".click();true")
+    m.wait(0.5)
+    m.ev("(function(){var f=document.querySelector('#plan-view .pl-quick');"
+         "f.elements.q.value='Essai de la liste';f.requestSubmit();return true;})()")
+    m.wait(0.4)
+    r.check('Tel : une tache ajoutee a la liste', 'Essai de la liste' in m.ev(
+        "document.getElementById('plan-view').innerText"))
+    m.ev("document.querySelector('#plan-view [data-act=\"mode\"][data-v=\"plan\"]')"
+         ".click();true")
+    m.wait(0.5)
     r.check('Tel : ecran de depart du planning', m.ev(
         "!!document.querySelector('#plan-view .pl-sc-start')"))
     m.ev("document.querySelector('#plan-view [data-act=\"noclass\"]')"

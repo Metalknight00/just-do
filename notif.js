@@ -2,72 +2,104 @@
 
 /* ==========================================================================
    Just do - Rappels (notifications Web Push)
-   - Android / ordinateur : marche depuis le navigateur.
+   - Android / ordinateur : marche depuis le navigateur (sur ordinateur, le
+     navigateur doit etre ouvert, meme reduit).
    - iPhone (iOS 16.4+) : seulement si Just do est ajoute a l'ecran
      d'accueil ; sinon on montre comment faire.
-   Le telephone s'abonne, puis donne au serveur (table push_subs, via les
-   fonctions push_save / push_ping) juste ce qu'il faut pour decider
-   d'un rappel : fuseau horaire, langue, dernier jour actif, serie, heure
-   du rappel. La fonction serveur push-rappels envoie :
+   L'appareil s'abonne, puis donne au serveur (fonctions push_setup et
+   push_plan_set) ce qu'il faut pour envoyer au bon moment, meme appli
+   fermee (fonction serveur push-rappels) :
+   - le planning : quand un creneau ou une tache a heure fixe commence ;
+   - le matin (8 h par defaut) : le programme du jour, avec le voeu ;
+   - la fin du minuteur Pomodoro ;
    - le soir (20 h par defaut) : « Ta serie t'attend » si rien n'est fait ;
    - le dimanche a 19 h : le bilan de la semaine est pret.
+   Le texte du voeu ne quitte jamais l'appareil. Sans compte, les titres du
+   planning non plus : le serveur ne recoit que les heures, et sw.js ajoute
+   le reste, garde ici (IndexedDB « justdo-sw »).
    ========================================================================== */
 (function () {
   /* La cle publique des rappels (VAPID) vient du serveur de ce site
      (fonction push_vapid_public) : elle est creee et gardee sur Supabase,
      avec la cle privee qui va avec. */
   let vapidP = null;
-  const K = 'justdo-notif';  /* { on, hour, endpoint, lastPing } */
+  /* { on, hour, goal, endpoint, sig, at, planWas }
+     hour : rappel du soir (20 h par defaut), goal : programme du matin (8 h
+     par defaut), null = desactive ; sig, at : dernier envoi au serveur ;
+     planWas : rappels du planning a rallumer avec le reste. */
+  const K = 'justdo-notif';
+  const K_SENT = 'justdo-plan-sent';    /* { sig, at } : derniere liste envoyee */
+  const K_PLAN = 'justdo-plan-remind';  /* reglage des rappels du planning (planning.js) */
+  const HOUR_DEF = 20;
+  const GOAL_DEF = 8;
+  const HOURS = [18, 19, 20, 21, 22];
+  const GOAL_HOURS = [6, 7, 8, 9, 10, 12, 14, 17, 18, 19, 20, 21];
+  const DAY = 86400000;
 
   const TX = {
     fr: {
       title: 'Rappels',
-      desc: 'Ton objectif chaque jour, un rappel le soir si ta série est en danger, ton bilan le dimanche et la fin de ton minuteur Pomodoro, même app fermée.',
-      goal: 'Rappel de ton objectif', goalOff: 'Désactivé',
-      on: 'Activés', off: 'Activer', turnOff: 'Désactiver',
-      hour: 'Heure du rappel du soir',
-      denied: 'Les notifications sont bloquées pour Just do. Autorise-les dans les réglages du navigateur, puis réessaie.',
-      unsupported: 'Ce navigateur ne gère pas les notifications.',
-      insecure: 'Les rappels ne marchent que sur une adresse sécurisée (https), comme la version en ligne de Just do. Sur une adresse de test (http://192.168…), ils ne peuvent pas s\'activer.',
-      brave: 'Dans Brave, ouvre brave://settings/privacy, active « Utiliser les services Google pour la messagerie push », relance Brave puis réessaie.',
-      iosT: 'Sur iPhone : ajoute d\'abord Just do à ton écran d\'accueil',
-      iosS: 'Dans Safari : bouton Partager, puis « Sur l\'écran d\'accueil ». Ouvre ensuite Just do depuis l\'icône et reviens ici.',
-      fail: 'Impossible d\'activer les rappels pour l\'instant. Vérifie ta connexion et réessaie.',
-      done: 'Rappels activés. À ce soir.',
-      test: 'Envoyer un test', testT: 'Just do', testB: 'Les rappels marchent. Ta série est entre de bonnes mains.'
+      desc: 'Ce que tu as à faire, au bon moment, même quand Just do est fermé : tes créneaux du planning, ton programme du matin, la fin de ton Pomodoro, et le soir si ta série est en danger.',
+      on: 'Activés', off: 'Activer', turnOff: 'Tout désactiver', none: 'Désactivé',
+      plan: 'Planning : ce que tu as à faire', planAt: 'Quand ça commence', planLead: '{n} min avant',
+      planOff: 'Désactivé', planSet: 'Régler',
+      goal: 'Programme du jour, le matin',
+      hour: 'Rappel du soir, si rien n\'est fait',
+      device: 'Réglage de cet appareil : active aussi les rappels sur ton autre appareil (téléphone ou ordinateur). Sur ordinateur, ton navigateur doit être ouvert, même réduit.',
+      blocked: 'Ton navigateur bloque maintenant les notifications de Just do : aucun rappel ne peut arriver.',
+      fix: 'Comment les autoriser',
+      done: 'Rappels activés sur cet appareil.',
+      fail: 'Impossible d\'envoyer le test pour l\'instant. Vérifie ta connexion et réessaie.',
+      test: 'Envoyer un test', testGo: 'Envoi…',
+      testOk: 'C\'est parti : la notification arrive dans moins d\'une minute. Tu peux fermer Just do pour vérifier.',
+      noWin: 'Rien reçu ? Dans Windows : Paramètres, Système, Notifications. Autorise ton navigateur et coupe « Ne pas déranger ».',
+      noMac: 'Rien reçu ? Sur Mac : Réglages Système, Notifications. Autorise ton navigateur et coupe le mode Concentration.',
+      noAndroid: 'Rien reçu ? Dans les réglages du téléphone, autorise les notifications de Just do (ou de ton navigateur) et coupe « Ne pas déranger ».',
+      noIos: 'Rien reçu ? Réglages, Notifications, Just do : autorise-les, et coupe le mode Concentration.',
+      noOther: 'Rien reçu ? Vérifie que ton système autorise les notifications de ton navigateur.'
     },
     en: {
       title: 'Reminders',
-      desc: 'Your goal every day, an evening reminder if your streak is in danger, your recap on Sunday and the end of your Pomodoro timer, even with the app closed.',
-      goal: 'Daily goal reminder', goalOff: 'Off',
-      on: 'On', off: 'Turn on', turnOff: 'Turn off',
-      hour: 'Evening reminder time',
-      denied: 'Notifications are blocked for Just do. Allow them in your browser settings, then try again.',
-      unsupported: 'This browser does not support notifications.',
-      insecure: 'Reminders only work on a secure address (https), like the online version of Just do. On a test address (http://192.168…), they cannot be turned on.',
-      brave: 'In Brave, open brave://settings/privacy, turn on "Use Google services for push messaging", restart Brave and try again.',
-      iosT: 'On iPhone: first add Just do to your Home Screen',
-      iosS: 'In Safari: Share button, then "Add to Home Screen". Then open Just do from the icon and come back here.',
-      fail: 'Could not turn on reminders right now. Check your connection and try again.',
-      done: 'Reminders on. See you tonight.',
-      test: 'Send a test', testT: 'Just do', testB: 'Reminders work. Your streak is in good hands.'
+      desc: 'What you have to do, at the right time, even when Just do is closed: your schedule, your morning programme, the end of your Pomodoro, and in the evening if your streak is in danger.',
+      on: 'On', off: 'Turn on', turnOff: 'Turn everything off', none: 'Off',
+      plan: 'Schedule: what you have to do', planAt: 'When it starts', planLead: '{n} min before',
+      planOff: 'Off', planSet: 'Set up',
+      goal: 'Your day, in the morning',
+      hour: 'Evening reminder, if nothing is done',
+      device: 'Setting for this device: turn reminders on on your other device too (phone or computer). On a computer, your browser must be running, even minimised.',
+      blocked: 'Your browser now blocks notifications from Just do: no reminder can reach you.',
+      fix: 'How to allow them',
+      done: 'Reminders are on for this device.',
+      fail: 'Could not send the test right now. Check your connection and try again.',
+      test: 'Send a test', testGo: 'Sending…',
+      testOk: 'On its way: the notification arrives in less than a minute. You can close Just do to check.',
+      noWin: 'Nothing? In Windows: Settings, System, Notifications. Allow your browser and turn off "Do not disturb".',
+      noMac: 'Nothing? On Mac: System Settings, Notifications. Allow your browser and turn off Focus.',
+      noAndroid: 'Nothing? In your phone settings, allow notifications from Just do (or your browser) and turn off "Do not disturb".',
+      noIos: 'Nothing? Settings, Notifications, Just do: allow them, and turn off Focus.',
+      noOther: 'Nothing? Check that your system allows notifications from your browser.'
     }
   };
   const lg = () => (localStorage.getItem('justdo-lang') === 'en' ? 'en' : 'fr');
   const T = () => TX[lg()];
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESC[c]);
-  const read = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch (e) { return {}; } };
+  const readK = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
+  const read = () => readK(K);
   const write = (v) => { try { localStorage.setItem(K, JSON.stringify(v)); } catch (e) { /* plein */ } };
   const p2 = (n) => String(n).padStart(2, '0');
   const dk = (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const hourOf = (s) => (s.hour === undefined ? HOUR_DEF : s.hour);
+  const goalOf = (s) => (s.goal === undefined ? GOAL_DEF : s.goal);
 
   const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ||
     navigator.standalone === true;
   const isAndroid = () => /android/i.test(navigator.userAgent);
+  const isOpera = () => /\bOPR\//.test(navigator.userAgent);
   const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const allowed = () => 'Notification' in window && Notification.permission === 'granted';
   /* pourquoi ca ne peut pas marcher ici (null = ca peut marcher) */
   function blocker() {
     if (isIOS() && !standalone()) return 'ios';
@@ -76,6 +108,11 @@
     if (navigator.brave) return isAndroid() ? 'braveAndroid' : 'brave';
     return 'unsupported';
   }
+  /* cet appareil recoit vraiment les rappels envoyes par le serveur */
+  const live = () => {
+    const s = read();
+    return !!(s.on && s.endpoint) && supported() && allowed();
+  };
 
   function b64ToBytes(s) {
     const pad = '='.repeat((4 - s.length % 4) % 4);
@@ -85,219 +122,367 @@
     return out;
   }
 
+  /* ---------- Memoire partagee avec le service worker (sw.js) ---------- */
+  function kv(mode, fn) {
+    return new Promise((ok) => {
+      if (!window.indexedDB) { ok(null); return; }
+      try {
+        const r = indexedDB.open('justdo-sw', 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore('kv'); };
+        r.onerror = () => ok(null);
+        r.onsuccess = () => {
+          const db = r.result;
+          try {
+            const tx = db.transaction('kv', mode);
+            const q = fn(tx.objectStore('kv'));
+            tx.oncomplete = () => { db.close(); ok(q ? q.result : null); };
+            tx.onerror = tx.onabort = () => { db.close(); ok(null); };
+          } catch (e) { db.close(); ok(null); }
+        };
+      } catch (e) { ok(null); }
+    });
+  }
+  const kvPut = (key, v) => kv('readwrite', (s) => s.put(v, key));
+  const kvGet = (key) => kv('readonly', (s) => s.get(key));
+
+  /* Le texte du voeu ne part jamais sur le serveur : le service worker
+     l'ajoute lui-meme au programme du matin. */
+  function mirrorVoeu() {
+    const v = readK('justdo-voeu');
+    kvPut('voeu', { text: typeof v.text === 'string' ? v.text.slice(0, 160) : '', lang: lg() });
+  }
+
   /* ---------- Serveur ---------- */
-  function rpc(fn, body) {
-    const a = window.JustDoAuth;
-    if (!a) return Promise.reject(new Error('noauth'));
+  const auth = () => window.JustDoAuth || null;
+  const uid = () => {
+    const a = auth();
+    const u = a && a.user();
+    return u ? u.id : '';
+  };
+  function rpc(fn, body, extra) {
+    const a = auth();
+    if (!a) return Promise.reject(new Error('net'));
     const url = a.url + '/rest/v1/rpc/' + fn;
-    const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-    if (a.user()) return a.fetch(url, opts);
-    opts.headers.apikey = a.key;
-    return fetch(url, opts);
+    const opts = Object.assign({ method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body) }, extra);
+    if (!uid()) opts.headers.apikey = a.key;
+    return (uid() ? a.fetch(url, opts) : fetch(url, opts)).then((r) => {
+      if (!r.ok) throw new Error('net');
+      return r;
+    }, () => { throw new Error('net'); });
   }
   function vapidKey() {
     if (!vapidP) {
-      vapidP = rpc('push_vapid_public', {}).then((r) => {
-        if (!r.ok) throw new Error('srv ' + r.status);
-        return r.json();
-      }).then((k) => {
-        if (typeof k !== 'string' || k.length < 80) throw new Error('nokey');
+      vapidP = rpc('push_vapid_public', {}).then((r) => r.json()).then((k) => {
+        if (typeof k !== 'string' || k.length < 80) throw new Error('net');
         return k;
       }).catch((e) => { vapidP = null; throw e; });
     }
     return vapidP;
   }
-  function snapshot() {
+  function registration() {
+    const v = typeof APP_VERSION === 'string' ? '?v=' + APP_VERSION : '';
+    return navigator.serviceWorker.getRegistration()
+      .then((reg) => reg || navigator.serviceWorker.register('sw.js' + v))
+      .then(() => navigator.serviceWorker.ready);
+  }
+  /* l'abonnement de cet appareil, refait si le navigateur l'a perdu */
+  function subscription() {
+    return registration().then((reg) => reg.pushManager.getSubscription().then((old) => old ||
+      vapidKey().then((k) => reg.pushManager.subscribe({ userVisibleOnly: true,
+        applicationServerKey: b64ToBytes(k) }).catch((e) => {
+        throw new Error(Notification.permission === 'denied' ? 'denied' : 'push');
+      }))));
+  }
+
+  function planCfg() {
+    const p = window.JustDoPlan;
+    return p && p.remindCfg ? p.remindCfg() : { on: false, lead: 0, kinds: {} };
+  }
+  /* tout ce que le serveur doit savoir de cet appareil */
+  function wanted(sub) {
+    const j = sub.toJSON(), s = read(), c = planCfg();
     let r = null;
     try { r = window.JustDoSerie && window.JustDoSerie.get(); } catch (e) { r = null; }
     let tz = 'UTC';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { /* ignore */ }
     return {
+      p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
       p_tz: tz, p_lang: lg(),
-      p_last_active: r && r.todayOn ? dk(new Date()) : null,
-      p_streak: r ? r.count : 0
+      p_last_active: r && r.todayOn ? dk(new Date()) : null, p_streak: r ? r.count : 0,
+      p_hour: hourOf(s), p_goal: goalOf(s),
+      p_plan: c.on, p_lead: c.lead, p_kinds: Object.keys(c.kinds).filter((x) => c.kinds[x])
     };
   }
-  function save(sub, hour) {
-    const j = sub.toJSON();
-    return rpc('push_save', Object.assign({
-      p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
-      p_hour: hour
-    }, snapshot())).then((r) => { if (!r.ok) throw new Error('srv ' + r.status); });
+
+  /* Les envois se suivent (jamais deux a la fois) : un « desactiver » n'est
+     pas annule par un envoi parti juste avant. */
+  let chain = Promise.resolve();
+  const queue = (fn) => {
+    const p = chain.then(fn);
+    chain = p.catch(() => {});
+    return p;
+  };
+  /* Abonnement et reglages : envoyes seulement s'ils ont change (ou tous
+     les 3 jours). Rend true si cet appareil recoit les rappels. */
+  function sync(force) {
+    return queue(() => {
+      if (!read().on || blocker() || !allowed()) return false;
+      return subscription().then((sub) => {
+        const body = wanted(sub);
+        const sig = uid() + JSON.stringify(body);
+        const s = read();
+        if (!force && s.sig === sig && Date.now() - (s.at || 0) < 3 * DAY) return true;
+        return rpc('push_setup', body).then(() => {
+          const c = read();
+          const old = c.endpoint;
+          write(Object.assign(c, { endpoint: body.p_endpoint, sig: sig, at: Date.now() }));
+          if (old && old !== body.p_endpoint) {
+            rpc('push_delete', { p_endpoint: old }).catch(() => { /* deja parti */ });
+          }
+          return true;
+        });
+      });
+    });
   }
-  /* apres chaque action (et au lancement) : le serveur sait si la journee
-     est deja validee, donc pas de rappel inutile */
+  /* au lancement, au retour dans l'appli et apres chaque action : le serveur
+     sait si la journee est deja validee, donc pas de rappel inutile */
   let pingT = 0;
   function ping() {
-    const s = read();
-    if (!s.on || !s.endpoint) return;
+    if (!read().on) return;
     mirrorVoeu();
-    if (s.goalSent === undefined || s.goalSent !== goalOf(s)) sendGoal();
     clearTimeout(pingT);
-    pingT = setTimeout(() => {
-      const snap = snapshot();
-      const sig = JSON.stringify(snap);
-      if (sig === s.lastPing) return;
-      rpc('push_ping', Object.assign({ p_endpoint: s.endpoint }, snap)).then((r) => {
-        if (r.ok) { const c = read(); c.lastPing = sig; write(c); }
-      }).catch(() => { /* hors ligne : on reessaiera */ });
-    }, 1500);
+    pingT = setTimeout(() => sync().catch(() => { /* hors ligne : on reessaiera */ }), 1500);
   }
 
-
-  /* ---------- v1.7.0 : objectif du jour + fin du minuteur ---------- */
-  const GOAL_DEF = 8;                                   /* 8 h par defaut */
-  const GOAL_HOURS = [6, 7, 8, 9, 10, 12, 14, 17, 18, 19, 20, 21];
-  const goalOf = (s) => (s.goal === undefined ? GOAL_DEF : s.goal);   /* null = desactive */
-  function goalOpts() {
-    const L = T(), g = goalOf(read());
-    return '<option value="off"' + (g === null ? ' selected' : '') + '>' + esc(L.goalOff) + '</option>' +
-      GOAL_HOURS.map((h) => '<option value="' + h + '"' + (h === g ? ' selected' : '') + '>' + h + ' h</option>').join('');
-  }
-  function sendGoal() {
-    const s = read();
-    if (!s.on || !s.endpoint) return;
-    const g = goalOf(s);
-    rpc('push_goal', { p_endpoint: s.endpoint, p_hour: g }).then((r) => {
-      if (r.ok) { const c = read(); c.goalSent = g; write(c); }
-    }).catch(() => { /* hors ligne : au prochain lancement */ });
-  }
-  /* Le texte de l'objectif ne part jamais sur le serveur : on le range ici
-     pour que le service worker l'ajoute lui-meme a la notification. */
-  function mirrorVoeu() {
-    let v = null;
-    try { v = JSON.parse(localStorage.getItem('justdo-voeu')); } catch (e) { v = null; }
-    const text = v && typeof v.text === 'string' ? v.text.slice(0, 160) : '';
-    if (!window.indexedDB) return;
-    const r = indexedDB.open('justdo-sw', 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('kv'); };
-    r.onsuccess = () => {
-      try {
-        const tx = r.result.transaction('kv', 'readwrite');
-        tx.objectStore('kv').put({ text: text, lang: lg() }, 'voeu');
-        tx.oncomplete = () => r.result.close();
-      } catch (e) { r.result.close(); }
-    };
-  }
   /* minuteur Pomodoro : fin prevue (ms) ou null quand il s'arrete */
   function timer(endMs, kind) {
-    const s = read();
-    if (!s.on || !s.endpoint) return;
+    if (!live()) return;
     rpc('push_timer', {
-      p_endpoint: s.endpoint,
+      p_endpoint: read().endpoint,
       p_end: endMs ? new Date(endMs).toISOString() : null,
       p_kind: kind === 'focus' ? 'focus' : 'brk'
     }).catch(() => { /* hors ligne */ });
   }
 
-  function registration() {
-    return navigator.serviceWorker.getRegistration().then((reg) => reg || navigator.serviceWorker.register('sw.js'))
-      .then(() => navigator.serviceWorker.ready);
+  /* ---------- Planning : ce qu'il y a a faire dans les 14 jours ----------
+     planning.js donne la liste a chaque changement :
+     [{ k: cle, a: debut, e: fin (secondes), t: type, n: titre, i: salle }].
+     Avec un compte, elle vaut pour tous ses appareils : modifier son
+     planning sur l'ordinateur met aussi a jour les rappels du telephone. */
+  let planList = null;
+  let planT = 0;
+  let planOff = 0;      /* derniere reponse « off » : aucun appareil ne veut de ces rappels */
+  function sigOf(txt) {
+    let h = 5381, g = 52711;
+    for (let i = 0; i < txt.length; i++) {
+      const c = txt.charCodeAt(i);
+      h = ((h * 33) ^ c) >>> 0;
+      g = ((g * 31) + c) >>> 0;
+    }
+    return txt.length + '.' + h.toString(36) + '.' + g.toString(36);
   }
+  const forgetSent = () => { planOff = 0; localStorage.removeItem(K_SENT); };
+  /* utile de preparer la liste ? (compte connecte, ou rappels actives ici) */
+  const wantsPlan = () => !!uid() || live();
 
-  function enable(hour) {
-    const L = T();
-    const why = blocker();
-    if (why) return Promise.reject(new Error(why));
-    return Notification.requestPermission().then((p) => {
-      if (p !== 'granted') throw new Error('denied');
-      return registration();
-    }).then((reg) => reg.pushManager.getSubscription().then((old) => old ||
-      vapidKey().then((k) => reg.pushManager.subscribe({ userVisibleOnly: true,
-        applicationServerKey: b64ToBytes(k) }))))
-      .then((sub) => save(sub, hour).then(() => {
-        write({ on: true, hour: hour, endpoint: sub.endpoint, lastPing: '', goal: GOAL_DEF, goalSent: null });
-        sendGoal();
-        return L.done;
-      }));
+  function plan(list, now) {
+    planList = list;
+    if (live()) {
+      const m = { lang: lg(), ev: {}, days: {} };
+      list.forEach((x) => {
+        if (x.t === 'day') m.days[x.k.slice(2)] = x.n;
+        else m.ev[x.k] = { n: x.n, i: x.i || '' };
+      });
+      kvPut('plan', m);
+    }
+    clearTimeout(planT);
+    planT = 0;
+    if (now) return sendPlan(true);
+    planT = setTimeout(sendPlan, 2500);
+    return null;
+  }
+  function sendPlan(leaving) {
+    clearTimeout(planT);
+    planT = 0;
+    const u = uid(), ep = live() ? read().endpoint : null;
+    const c = planCfg();
+    if (!planList || !(u || ep)) return Promise.resolve(false);
+    /* sans compte : ni titres ni salles, et seulement ce que cet appareil veut */
+    const ev = u ? planList : planList.filter((x) => c.on && c.kinds[x.t])
+      .map((x) => ({ k: x.k, a: x.a, e: x.e, t: x.t }));
+    const txt = JSON.stringify({ p_endpoint: ep, p_events: ev });
+    const sig = u + sigOf((u ? '' : ep) + JSON.stringify(ev));
+    const sent = readK(K_SENT);
+    if (sent.sig === sig && Date.now() - (sent.at || 0) < DAY / 2) return Promise.resolve(true);
+    if (planOff && Date.now() - planOff < 600000) return Promise.resolve(false);
+    return rpc('push_plan_set', { p_endpoint: ep, p_events: ev },
+      leaving === true && txt.length < 60000 ? { keepalive: true } : null)
+      .then((r) => r.json()).then((n) => {
+        planOff = n === 'off' ? Date.now() : 0;
+        try { localStorage.setItem(K_SENT, JSON.stringify({ sig: sig, at: Date.now() })); } catch (e) { /* plein */ }
+        return !planOff;
+      }).catch(() => false);
+  }
+  /* un reglage a change : la liste repart si elle est voulue */
+  function changed() {
+    forgetSent();
+    const p = window.JustDoPlan;
+    return sync().then(() => { if (p && p.pushPlan) p.pushPlan(); }, () => {});
+  }
+  /* rappels du planning deja montres par le service worker { cle: date } */
+  const shown = () => kvGet('planlog').then((o) => o || {});
+
+  /* ---------- Activer, desactiver, essayer ---------- */
+  /* Rend { ok } ou { ok: false, why } (voir guide) ; ne montre rien. set :
+     reglages a changer en meme temps ({ hour, goal }). A appeler au toucher
+     d'un bouton : le navigateur demande alors la permission. */
+  function activate(set) {
+    const why = need();
+    if (why) return Promise.resolve({ ok: false, why: why });
+    const before = read();
+    let ask = null;
+    try { ask = Notification.requestPermission(); } catch (e) { ask = null; }
+    return Promise.resolve(ask).then((p) => {
+      if (!allowed()) throw new Error(p === 'denied' ? 'denied' : 'default');
+      write(Object.assign({}, before, { on: true, sig: '' }, set));
+      return sync(true);
+    }).then(() => {
+      mirrorVoeu();
+      changed();
+      return { ok: true };
+    }).catch((e) => {
+      write(before);
+      let c = e && e.message;
+      /* l'abonnement a echoue : dans Brave, c'est le reglage push ; dans
+         Opera, une version trop ancienne */
+      if (c === 'push') c = navigator.brave ? (isAndroid() ? 'braveAndroid' : 'brave') : isOpera() ? 'opera' : 'broken';
+      return { ok: false, why: ['denied', 'default', 'brave', 'braveAndroid', 'opera', 'broken'].indexOf(c) >= 0 ? c : 'net' };
+    });
   }
 
   function disable() {
-    const s = read();
-    write({ on: false, hour: s.hour || 20 });
-    const done = s.endpoint ? rpc('push_delete', { p_endpoint: s.endpoint }).catch(() => {}) : Promise.resolve();
-    return done.then(() => (supported() ? registration().then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => (sub ? sub.unsubscribe() : null)).catch(() => null) : null));
+    const s = read(), c = planCfg();
+    write({ on: false, hour: s.hour, goal: s.goal, planWas: c.on || undefined });
+    if (c.on) window.JustDoPlan.setRemind(Object.assign({}, c, { on: false }));
+    return queue(() => (s.endpoint ? rpc('push_delete', { p_endpoint: s.endpoint }).catch(() => {}) : Promise.resolve())
+      .then(() => (supported() ? registration().then((reg) => reg.pushManager.getSubscription())
+        .then((sub) => (sub ? sub.unsubscribe() : null)).catch(() => null) : null)))
+      .then(changed);
   }
 
+  /* Plus de compte ici (compte.js) : l'appareil est detache du compte, puis
+     ses propres rappels repartent, sans les titres. */
+  function unlink() {
+    forgetSent();
+    if (read().on) sync(true).then(() => sendPlan(), () => {});
+  }
+
+  /* une vraie notification, envoyee par le serveur dans la minute */
   function test() {
-    const L = T();
-    return registration().then((reg) => reg.showNotification(L.testT, {
-      body: L.testB, icon: 'logo-square.png', badge: 'logo-square.png', tag: 'justdo-test'
-    }));
+    return sync(true).then((ok) => {
+      if (!ok) throw new Error('off');
+      return rpc('push_test', { p_endpoint: read().endpoint });
+    }).then((r) => r.json()).then((ok) => { if (ok !== true) throw new Error('net'); });
+  }
+  function testHint() {
+    const L = T(), ua = navigator.userAgent;
+    return isIOS() ? L.noIos : isAndroid() ? L.noAndroid : /windows/i.test(ua) ? L.noWin
+      : /macintosh/i.test(ua) ? L.noMac : L.noOther;
   }
 
   /* ---------- Carte des parametres ---------- */
+  const hourOpts = (list, cur) => '<option value="off"' + (cur === null ? ' selected' : '') + '>' + esc(T().none) +
+    '</option>' + list.map((h) => '<option value="' + h + '"' + (h === cur ? ' selected' : '') + '>' + h + ' h</option>').join('');
+  function planText() {
+    const L = T(), c = planCfg();
+    if (!c.on) return L.planOff;
+    return c.lead ? L.planLead.replace('{n}', c.lead) : L.planAt;
+  }
   function cardHTML() {
     const L = T();
     const s = read();
-    const hour = s.hour || 20;
     const iosBlock = isIOS() && !standalone();
     const insecure = !window.isSecureContext && !iosBlock;
-    const opts = [18, 19, 20, 21, 22].map((h) => '<option value="' + h + '"' + (h === hour ? ' selected' : '') +
-      '>' + h + ' h</option>').join('');
+    const row = (lab, sub, ctl) => '<div class="nt-line"><span class="nt-lab"><b>' + esc(lab) + '</b>' +
+      (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + ctl + '</div>';
     return '<div class="st-card nt-card"><div class="st-perf-row"><div>' +
       '<div class="st-title">' + esc(L.title) + '</div>' +
       '<p class="st-desc">' + esc(L.desc) + '</p></div>' +
-      (iosBlock || insecure ? '' : '<button type="button" id="nt-btn" class="' +
-        (s.on ? 'st-toggle-btn is-on' : 'primary nt-go') + '">' + esc(s.on ? L.on : L.off) + '</button>') + '</div>' +
-      (iosBlock ? '<div class="nt-ios"><b>' + esc(L.iosT) + '</b><p>' + esc(L.iosS) + '</p></div>' : '') +
+      (iosBlock || insecure ? '' : s.on ? '<span class="nt-state">' + esc(L.on) + '</span>'
+        : '<button type="button" id="nt-btn" class="primary nt-go">' + esc(L.off) + '</button>') + '</div>' +
+      (iosBlock ? '<div class="nt-ios"><b>' + esc(GX[lg()].ios.intro) + '</b><p>' + esc(GX[lg()].ios.steps.join(' ')) + '</p></div>' : '') +
       (insecure ? '<div class="nt-ios"><p>' + esc(GX[lg()].insecure.intro) + '</p></div>' : '') +
-      (s.on ? '<div class="nt-row"><label>' + esc(L.goal) + ' <select id="nt-goal">' + goalOpts() + '</select></label></div>' : '') +
-      (s.on ? '<div class="nt-row"><label>' + esc(L.hour) + ' <select id="nt-hour">' + opts + '</select></label>' +
-        '<button type="button" class="ghost" id="nt-test">' + esc(L.test) + '</button>' +
-        '<button type="button" class="ghost" id="nt-off">' + esc(L.turnOff) + '</button></div>' : '') +
-      '<p class="nt-msg" hidden></p></div>';
+      (s.on && !iosBlock && !allowed() ? '<div class="nt-ios nt-warn"><p>' + esc(L.blocked) + '</p>' +
+        '<button type="button" class="ghost" id="nt-fix">' + esc(L.fix) + '</button></div>' : '') +
+      (s.on ? '<div class="nt-lines">' +
+        row(L.plan, planText(), '<button type="button" class="ghost" id="nt-plan">' + esc(L.planSet) + '</button>') +
+        row(L.goal, '', '<select id="nt-goal" aria-label="' + esc(L.goal) + '">' + hourOpts(GOAL_HOURS, goalOf(s)) + '</select>') +
+        row(L.hour, '', '<select id="nt-hour" aria-label="' + esc(L.hour) + '">' + hourOpts(HOURS, hourOf(s)) + '</select>') +
+        '</div><div class="nt-row"><button type="button" class="ghost" id="nt-test">' + esc(L.test) + '</button>' +
+        '<button type="button" class="ghost" id="nt-off">' + esc(L.turnOff) + '</button></div>' +
+        '<p class="nt-note">' + esc(L.device) + '</p>' : '') +
+      '<p class="nt-msg" role="status" hidden></p></div>';
   }
   function bind(box, again) {
     const L = T();
-    const msg = box.querySelector('.nt-msg');
-    const say = (t) => { if (msg) { msg.textContent = t; msg.hidden = !t; } };
-    const btn = box.querySelector('#nt-btn');
+    const q = (sel) => box.querySelector(sel);
+    const say = (t) => {
+      const m = document.querySelector('#settings-view .nt-msg') || q('.nt-msg');
+      if (m) { m.textContent = t; m.hidden = !t; }
+    };
+    const btn = q('#nt-btn');
     if (btn) {
       btn.onclick = () => {
-        if (read().on) return;
         btn.disabled = true;
-        turnOn((t) => {
-          if (read().on) {
-            again();
-            setTimeout(() => {
-              const m = document.querySelector('#settings-view .nt-msg'); if (m) { m.textContent = t; m.hidden = false; }
-            }, 0);
-          } else { btn.disabled = false; say(t); }
-        }).then((ok) => { if (!ok) btn.disabled = false; });
+        turnOn((t) => { again(); setTimeout(() => say(t), 0); })
+          .then((ok) => { if (!ok) btn.disabled = false; });
       };
     }
-    const sel = box.querySelector('#nt-hour');
-    if (sel) {
-      sel.onchange = () => {
-        const h = +sel.value;
-        const s = read();
-        s.hour = h;
-        write(s);
-        registration().then((reg) => reg.pushManager.getSubscription())
-          .then((sub) => (sub ? save(sub, h) : null)).catch(() => say(L.fail));
+    const hourSel = (sel, key) => {
+      const el = q(sel);
+      if (el) el.onchange = () => set(key, el.value === 'off' ? null : +el.value);
+    };
+    hourSel('#nt-hour', 'hour');
+    hourSel('#nt-goal', 'goal');
+    const pb = q('#nt-plan');
+    if (pb) pb.onclick = () => window.JustDoPlan.openRemind();
+    const fx = q('#nt-fix');
+    if (fx) fx.onclick = () => guide(need() || 'default', again);
+    const tb = q('#nt-test');
+    if (tb) {
+      tb.onclick = () => {
+        tb.disabled = true;
+        say(L.testGo);
+        test().then(() => say(L.testOk + ' ' + testHint()), () => say(L.fail))
+          .then(() => { tb.disabled = false; });
       };
     }
-    const gs = box.querySelector('#nt-goal');
-    if (gs) {
-      gs.onchange = () => {
-        const s = read();
-        s.goal = gs.value === 'off' ? null : +gs.value;
-        write(s);
-        sendGoal();
-      };
-    }
-    const tb = box.querySelector('#nt-test');
-    if (tb) tb.onclick = () => { test().catch(() => say(L.fail)); };
-    const off = box.querySelector('#nt-off');
-    if (off) off.onclick = () => { disable().then(again, again); };
+    const off = q('#nt-off');
+    if (off) off.onclick = () => { off.disabled = true; disable().then(again, again); };
   }
+  /* heure du soir ou du matin (null = desactive) */
+  function set(key, v) {
+    const s = read();
+    s[key] = v;
+    write(s);
+    return changed();
+  }
+  /* rappels du planning regles ailleurs : la carte ouverte se met a jour */
+  document.addEventListener('justdo:remind', () => {
+    const p = document.querySelector('#settings-view .nt-card #nt-plan');
+    const small = p && p.parentNode.querySelector('small');
+    if (small) small.textContent = planText();
+  });
 
   document.addEventListener('justdo:entry', ping);
   document.addEventListener('justdo:action', ping);
-  window.addEventListener('load', () => setTimeout(ping, 5000));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+  document.addEventListener('justdo:synced', ping);
+  window.addEventListener('load', () => setTimeout(() => { if (!window.JustDoSyncPending) ping(); }, 5000));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) ping();
+    else if (planT) sendPlan(true);
+  });
 
   /* ---------- Le rappel « Active les rappels » + guide pas a pas ----------
      Une carte sur l'accueil (la moins prioritaire), une fois que
@@ -308,8 +493,8 @@
   const K_LATER = 'justdo-notif-later';
   const GX = {
     fr: {
-      cardT: 'Active les rappels', cardS: 'Un seul rappel le soir si ta série est en danger. Jamais plus.',
-      go: 'Activer', later: 'Plus tard', ok: 'OK', retry: 'C\'est fait, réessayer',
+      cardT: 'Active les rappels', cardS: 'Ce que tu as à faire, au bon moment, même quand Just do est fermé. Tu choisis lesquels.',
+      go: 'Activer', later: 'Plus tard', ok: 'OK', retry: 'Réessayer',
       gT: 'Activer les rappels',
       ios: { intro: 'Sur iPhone, les rappels marchent seulement quand Just do est installé sur ton écran d\'accueil.',
         steps: ['En bas de Safari, touche le bouton Partager (le carré avec une flèche).',
@@ -332,12 +517,18 @@
           'Clique sur « Réessayer ».'] },
       insecure: { intro: 'Tu es sur une adresse de test (http). Les navigateurs n\'y autorisent pas les rappels : ils marcheront sur la vraie adresse de Just do (https).', steps: [] },
       unsupported: { intro: 'Ce navigateur ne gère pas les rappels. Ouvre Just do dans Chrome (Android, ordinateur) ou dans Safari (iPhone).', steps: [] },
-      broken: { intro: 'Le service de rappels de ton navigateur n\'a pas répondu. Vérifie ta connexion et réessaie dans un moment.', steps: [] },
+      default: { intro: 'Ton navigateur te demande si Just do peut t\'envoyer des notifications : réessaie, puis touche « Autoriser ».', steps: [] },
+      opera: { intro: 'Le service de notifications d\'Opera n\'a pas répondu. Certaines versions d\'Opera ont ce problème :',
+        steps: ['Mets Opera à jour, puis relance-le.',
+          'Reviens ici et touche « Réessayer ».',
+          'Toujours rien ? Ouvre Just do dans Chrome ou Edge et active les rappels là-bas.'] },
+      net: { intro: 'Le serveur des rappels n\'a pas répondu. Vérifie ta connexion et réessaie dans un moment.', steps: [] },
+      broken: { intro: 'Le service de rappels de ton navigateur n\'a pas répondu. Vérifie ta connexion et réessaie dans un moment. Si ça ne marche toujours pas, essaie avec Chrome ou Edge.', steps: [] },
       copy: 'Copier l\'adresse', copied: 'Adresse copiée'
     },
     en: {
-      cardT: 'Turn on reminders', cardS: 'One reminder in the evening if your streak is in danger. Never more.',
-      go: 'Turn on', later: 'Later', ok: 'OK', retry: 'Done, try again',
+      cardT: 'Turn on reminders', cardS: 'What you have to do, at the right time, even when Just do is closed. You choose which ones.',
+      go: 'Turn on', later: 'Later', ok: 'OK', retry: 'Try again',
       gT: 'Turn on reminders',
       ios: { intro: 'On iPhone, reminders only work when Just do is installed on your Home Screen.',
         steps: ['At the bottom of Safari, tap the Share button (the square with an arrow).',
@@ -360,7 +551,13 @@
           'Click "Try again".'] },
       insecure: { intro: 'You are on a test address (http). Browsers do not allow reminders there: they will work on the real Just do address (https).', steps: [] },
       unsupported: { intro: 'This browser does not support reminders. Open Just do in Chrome (Android, computer) or Safari (iPhone).', steps: [] },
-      broken: { intro: 'Your browser\'s reminder service did not answer. Check your connection and try again in a moment.', steps: [] },
+      default: { intro: 'Your browser is asking whether Just do can send you notifications: try again, then tap "Allow".', steps: [] },
+      opera: { intro: 'Opera\'s notification service did not answer. Some versions of Opera have this problem:',
+        steps: ['Update Opera, then restart it.',
+          'Come back here and tap "Try again".',
+          'Still nothing? Open Just do in Chrome or Edge and turn reminders on there.'] },
+      net: { intro: 'The reminder server did not answer. Check your connection and try again in a moment.', steps: [] },
+      broken: { intro: 'Your browser\'s reminder service did not answer. Check your connection and try again in a moment. If it still fails, try Chrome or Edge.', steps: [] },
       copy: 'Copy the address', copied: 'Address copied'
     }
   };
@@ -382,6 +579,8 @@
     return g[r] || g.broken;
   }
 
+  /* pas a pas pour la raison r (voir activate) ; after(texte) une fois les
+     rappels actives */
   function guide(r, after) {
     const g = G();
     let dlg = document.getElementById('nt-dlg');
@@ -393,13 +592,14 @@
     }
     const gd = guideOf(r);
     const steps = gd.steps || [];
-    const canRetry = r === 'brave' || r === 'denied' || r === 'broken';
+    const canRetry = ['brave', 'denied', 'default', 'opera', 'net', 'broken'].indexOf(r) >= 0;
     dlg.innerHTML = '<div class="dlg-in nt-guide"><div class="dlg-head"><h3>' + esc(g.gT) + '</h3></div>' +
       '<p class="nt-intro">' + esc(gd.intro) + '</p>' +
       (steps.length ? '<ol class="nt-steps">' + steps.map((x, i) => '<li><span>' + (i + 1) + '</span><p>' + esc(x) +
         '</p></li>').join('') + '</ol>' : '') + (r === 'brave' ? '<button type="button" class="ghost nt-copy" data-copy>' + esc(g.copy) + '</button>' : '') +
-      '<p class="nt-msg" hidden></p><div class="dlg-actions"><span class="sp"></span>' +
-      (canRetry ? '<button type="button" class="primary" data-retry>' + esc(g.retry) + '</button>'
+      '<div class="dlg-actions"><span class="sp"></span>' +
+      (canRetry ? '<button type="button" class="ghost" data-x>' + esc(g.later) + '</button>' +
+        '<button type="button" class="primary" data-retry>' + esc(g.retry) + '</button>'
         : '<button type="button" class="primary" data-x>' + esc(g.ok) + '</button>') + '</div></div>';
     const cp = dlg.querySelector('[data-copy]');
     if (cp) {
@@ -420,21 +620,16 @@
     dlg.showModal();
   }
 
-  /* LE bouton « Activer », partout : un toucher, ou le guide */
+  /* LE bouton « Activer », partout : un toucher, ou le guide. Les rappels du
+     planning s'allument avec, sauf s'ils ont ete eteints expres. */
   function turnOn(after) {
-    const r = need();
-    if (r) { guide(r, after); return Promise.resolve(false); }
-    return enable(read().hour || 20).then((t) => {
-      if (after) after(t);
+    const p = window.JustDoPlan;
+    const withPlan = !!(p && p.setRemind) && (!localStorage.getItem(K_PLAN) || !!read().planWas);
+    return activate({ planWas: undefined }).then((x) => {
+      if (!x.ok) { guide(x.why, after); return false; }
+      if (withPlan) p.setRemind(Object.assign({}, p.remindCfg(), { on: true }));
+      if (after) after(T().done);
       return true;
-    }).catch((e) => {
-      let c = e && e.message;
-      /* l'abonnement a echoue : dans Brave, c'est le reglage push */
-      if (['denied', 'brave', 'braveAndroid', 'ios', 'unsupported', 'insecure'].indexOf(c) < 0) {
-        c = navigator.brave ? (isAndroid() ? 'braveAndroid' : 'brave') : 'broken';
-      }
-      guide(c, after);
-      return false;
     });
   }
 
@@ -474,7 +669,14 @@
   });
 
   window.JustDoNotif = {
-    cardHTML: cardHTML, bind: bind, on: () => !!read().on, timer: timer,
-    homeCardHTML: homeCardHTML, turnOn: turnOn, guide: guide
+    cardHTML: cardHTML, bind: bind, on: live, timer: timer,
+    homeCardHTML: homeCardHTML, turnOn: turnOn, guide: guide,
+    /* rappels du planning (planning.js) */
+    activate: activate, changed: changed, plan: plan, wantsPlan: wantsPlan,
+    shown: shown, test: test, testHint: testHint, blocker: blocker,
+    goal: () => goalOf(read()), goalOpts: () => hourOpts(GOAL_HOURS, goalOf(read())),
+    set: set,
+    /* deconnexion (compte.js) */
+    unlink: unlink
   };
 })();

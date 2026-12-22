@@ -1,6 +1,9 @@
-// Just do - push-rappels : envoie les rappels du soir et le bilan du dimanche.
-// Appelee toutes les heures par pg_cron (voir supabase/rappels-cron.sql),
-// avec un secret range dans le coffre (Vault) de Supabase.
+// Just do - push-rappels : envoie les notifications (v1.8.0) : rappels du
+// planning, programme du matin, fin du minuteur Pomodoro, rappel du soir,
+// bilan du dimanche.
+// Appelee par pg_cron, qui regarde toutes les 30 secondes s'il y a quelque
+// chose a envoyer (voir supabase/rappels-cron.sql), avec un secret range
+// dans le coffre (Vault) de Supabase.
 // Les cles VAPID sont creees ici la premiere fois, puis rangees dans le
 // coffre : aucune cle a copier a la main, aucune dans le depot.
 // SUPABASE_URL et la cle secrete du projet sont fournies par Supabase.
@@ -8,10 +11,14 @@ import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SITE = "https://metalknight00.github.io/just-do/";
+const PARALLEL = 20;
 
 type Row = {
   endpoint: string; p256dh: string; auth: string; lang: string;
-  streak: number; kind: "serie" | "bilan" | "voeu" | "focus" | "brk"; local_day: string;
+  streak: number; fails: number;
+  kind: "plan" | "voeu" | "focus" | "brk" | "serie" | "bilan" | "test";
+  key: string | null; at: string | null; ends: string | null;
+  type: string | null; title: string | null; info: string | null;
 };
 
 function b64url(bytes: Uint8Array): string {
@@ -39,45 +46,83 @@ function serviceKey(): string {
   return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 }
 
+/* Contenu de la notification. sw.js le complete avec ce qui reste sur
+   l'appareil : le voeu, et le titre du creneau pour qui n'a pas de compte. */
 function message(r: Row) {
   const en = r.lang === "en";
-  if (r.kind === "focus") {
-    return {
-      kind: "focus", title: en ? "Focus done. Take a break!" : "Focus terminé. Pause !",
-      body: en ? "Well done. Breathe, stretch, drink some water." : "Bien joué. Respire, étire-toi, bois un peu d'eau.",
-      tag: "justdo-pomo", url: "./#pomo",
-    };
+  const base = { kind: r.kind, lang: r.lang };
+  switch (r.kind) {
+    case "plan": {
+      const at = Date.parse(r.at ?? "");
+      const mins = Math.round((at - Date.now()) / 60000);
+      return {
+        ...base, key: r.key, at, end: r.ends ? Date.parse(r.ends) : null,
+        name: r.title, room: r.info, focus: r.type === "prod",
+        title: r.title || (en ? "Your plan" : "Ton planning"),
+        body: mins >= 1 ? (en ? `In ${mins} min` : `Dans ${mins} min`)
+          : (en ? "It's time" : "C'est l'heure"),
+        tag: "justdo-plan-" + r.key, url: "./#plan",
+      };
+    }
+    case "voeu":
+      return {
+        ...base, day: r.title,
+        title: r.title ? (en ? "Your day" : "Ton programme du jour")
+          : (en ? "Remember why you do it" : "Rappelle-toi pourquoi tu le fais"),
+        body: r.title || (en ? "Today, one action counts. Open Just do."
+          : "Aujourd'hui, une action compte. Ouvre Just do."),
+        tag: "justdo-voeu", url: "./#home",
+      };
+    case "focus":
+      return {
+        ...base, title: en ? "Focus done. Take a break!" : "Focus terminé. Pause !",
+        body: en ? "Well done. Breathe, stretch, drink some water."
+          : "Bien joué. Respire, étire-toi, bois un peu d'eau.",
+        tag: "justdo-pomo", url: "./#pomo",
+      };
+    case "brk":
+      return {
+        ...base, title: en ? "Break's over. Back to work!" : "Pause finie. Au travail !",
+        body: en ? "Your next focus is waiting for you." : "Ton prochain focus t'attend.",
+        tag: "justdo-pomo", url: "./#pomo",
+      };
+    case "bilan":
+      return {
+        ...base, title: en ? "Your weekly recap is ready" : "Ton bilan de la semaine est prêt",
+        body: en ? "See how your week went, and set the tone for the next one."
+          : "Regarde ta semaine, et donne le ton à la suivante.",
+        tag: "justdo-bilan", url: "./#prog",
+      };
+    case "test":
+      return {
+        ...base, title: en ? "Reminders work" : "Les rappels marchent",
+        body: en ? "This device will get your reminders, even with Just do closed."
+          : "Cet appareil recevra tes rappels, même si Just do est fermé.",
+        tag: "justdo-test", url: "./#settings",
+      };
+    default: {
+      const n = r.streak;
+      return {
+        ...base,
+        title: en ? `Your ${n}-day streak is waiting`
+          : `Ta série de ${n} ${n > 1 ? "jours" : "jour"} t'attend`,
+        body: en ? "One action before midnight is enough: log a habit or start a focus."
+          : "Une action avant minuit suffit : note une habitude ou lance un focus.",
+        tag: "justdo-serie", url: "./#home",
+      };
+    }
   }
-  if (r.kind === "brk") {
-    return {
-      kind: "brk", title: en ? "Break's over. Back to work!" : "Pause finie. Au travail !",
-      body: en ? "Your next focus is waiting for you." : "Ton prochain focus t'attend.",
-      tag: "justdo-pomo", url: "./#pomo",
-    };
+}
+
+/* duree de vie (s) : un rappel a l'heure ne sert plus a rien en retard */
+function options(r: Row) {
+  if (r.kind === "plan") {
+    const left = Math.round((Date.parse(r.at ?? "") - Date.now()) / 1000) + 600;
+    return { TTL: Math.max(60, Math.min(1500, left)), urgency: "high" as const };
   }
-  if (r.kind === "voeu") {
-    // le texte de l'objectif est ajouté par le téléphone (jamais stocké sur le serveur)
-    return {
-      kind: "voeu", title: en ? "Remember why you do it" : "Rappelle-toi pourquoi tu le fais",
-      body: en ? "Today, one action counts. Open Just do." : "Aujourd'hui, une action compte. Ouvre Just do.",
-      tag: "justdo-voeu", url: "./#home",
-    };
-  }
-  if (r.kind === "bilan") {
-    return {
-      title: en ? "Your weekly recap is ready" : "Ton bilan de la semaine est prêt",
-      body: en ? "See how your week went, and set the tone for the next one."
-        : "Regarde ta semaine, et donne le ton à la suivante.",
-      tag: "justdo-bilan", url: "./#prog",
-    };
-  }
-  const n = r.streak;
-  return {
-    title: en ? `Your ${n}-day streak is waiting` : `Ta série de ${n} jours t'attend`,
-    body: en ? "One action before midnight is enough: log a habit or start a focus."
-      : "Une action avant minuit suffit : note une habitude ou lance un focus.",
-    tag: "justdo-serie", url: "./#home",
-  };
+  if (r.kind === "focus" || r.kind === "brk") return { TTL: 300, urgency: "high" as const };
+  if (r.kind === "test") return { TTL: 600, urgency: "high" as const };
+  return { TTL: 4 * 3600, urgency: "normal" as const };
 }
 
 const json = (o: unknown, status = 200) =>
@@ -88,7 +133,7 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // seul l'appel horaire (qui connait le secret du coffre) passe
+  // seul l'appel programme (qui connait le secret du coffre) passe
   const { data: ok, error: okErr } = await sb.rpc("push_cron_ok", {
     p_secret: req.headers.get("x-cron-secret") ?? "",
   });
@@ -115,7 +160,7 @@ Deno.serve(async (req) => {
   let body: { selftest?: boolean } = {};
   try { body = await req.json(); } catch (_) { body = {}; }
 
-  // essai sans rien envoyer : chiffrement du message + signature VAPID,
+  // essai sans rien envoyer : chaque message est chiffre et signe (VAPID),
   // avec un faux abonnement
   if (body && body.selftest) {
     try {
@@ -124,53 +169,56 @@ Deno.serve(async (req) => {
       ) as CryptoKeyPair;
       const p256dh = b64url(new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey)));
       const auth = b64url(crypto.getRandomValues(new Uint8Array(16)));
-      const d = webpush.generateRequestDetails(
-        { endpoint: "https://fcm.googleapis.com/fcm/send/essai", keys: { p256dh, auth } },
-        JSON.stringify({ title: "Just do", body: "essai" }),
-        { TTL: 60 },
-      );
-      return json({
-        selftest: "ok", created,
-        headers: Object.keys(d.headers || {}),
-        bytes: d.body ? (d.body as Uint8Array).length : 0,
-      });
+      const endpoint = "https://fcm.googleapis.com/fcm/send/essai";
+      const at = new Date(Date.now() + 600000).toISOString();
+      const bytes: Record<string, number> = {};
+      for (const kind of ["plan", "voeu", "focus", "brk", "serie", "bilan", "test"] as Row["kind"][]) {
+        const r: Row = {
+          endpoint, p256dh, auth, lang: "fr", streak: 3, fails: 0, kind,
+          key: "2026-12-22|sg_essai|600", at, ends: null, type: "prod",
+          title: kind === "plan" || kind === "voeu" ? "é".repeat(400) : null, info: "Salle B12",
+        };
+        const d = webpush.generateRequestDetails(
+          { endpoint, keys: { p256dh, auth } }, JSON.stringify(message(r)), options(r),
+        );
+        bytes[kind] = d.body ? (d.body as Uint8Array).length : 0;
+      }
+      return json({ selftest: "ok", created, bytes });
     } catch (e) {
       return json({ selftest: "fail", created, error: String((e as Error)?.message ?? e) }, 500);
     }
   }
 
+  // push_due note tout de suite ces envois comme faits (jamais deux fois)
   const { data, error } = await sb.rpc("push_due");
   if (error) return json({ error: error.message }, 500);
 
   const rows = (data ?? []) as Row[];
   let sent = 0, gone = 0, failed = 0;
-  for (const r of rows) {
+  async function send(r: Row) {
     try {
       await webpush.sendNotification(
         { endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } },
         JSON.stringify(message(r)),
-        r.kind === "focus" || r.kind === "brk"
-          ? { TTL: 300, urgency: "high" }
-          : { TTL: 4 * 3600, urgency: "normal" },
+        { ...options(r), timeout: 10000 },
       );
       sent++;
-      const upd: Record<string, unknown> = { fails: 0 };
-      if (r.kind === "bilan") upd.last_bilan = r.local_day;
-      else if (r.kind === "serie") upd.last_sent = r.local_day;
-      else if (r.kind === "voeu") upd.last_goal = r.local_day;
-      else { upd.timer_end = null; upd.timer_kind = null; }
-      await sb.from("push_subs").update(upd).eq("endpoint", r.endpoint);
+      if (r.fails > 0) await sb.rpc("push_result", { p_endpoint: r.endpoint, p_kind: r.kind, p_ok: true });
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
       if (code === 404 || code === 410) {
+        // abonnement supprime par le navigateur
         gone++;
         await sb.from("push_subs").delete().eq("endpoint", r.endpoint);
       } else {
         failed++;
-        const { data: cur } = await sb.from("push_subs").select("fails").eq("endpoint", r.endpoint).maybeSingle();
-        await sb.from("push_subs").update({ fails: ((cur?.fails as number) ?? 0) + 1 }).eq("endpoint", r.endpoint);
+        console.error("envoi", r.kind, new URL(r.endpoint).host, code ?? String((e as Error)?.message ?? e));
+        await sb.rpc("push_result", { p_endpoint: r.endpoint, p_kind: r.kind, p_ok: false });
       }
     }
+  }
+  for (let i = 0; i < rows.length; i += PARALLEL) {
+    await Promise.all(rows.slice(i, i + PARALLEL).map(send));
   }
   return json({ due: rows.length, sent, gone, failed, created });
 });

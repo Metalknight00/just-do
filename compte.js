@@ -1061,6 +1061,14 @@
       } catch (e) {}
     }
     try { sessionStorage.setItem(K_RELOAD, v); } catch (e) {}
+    // Lancement depuis une notification (./#plan) : on revient a cette page
+    var vw = !launched && window.justdoApp && window.justdoApp.opened;
+    if (vw && !window.location.hash) {
+      try {
+        history.replaceState(null, '', window.location.pathname +
+          window.location.search + '#' + vw);
+      } catch (e) {}
+    }
     window.location.reload();
   }
 

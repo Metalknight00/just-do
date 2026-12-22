@@ -72,6 +72,7 @@ create or replace function public.push_setup(
 language plpgsql security definer set search_path = '' as $$
 declare
   uid   uuid := (select auth.uid());
+  tz_   text := public.push_tz(p_tz);
   kinds text[] := (select coalesce(array_agg(distinct k), '{}') from unnest(p_kinds) k
                     where k in ('prod', 'sport', 'task', 'school', 'other'));
   lead_ integer := case when p_lead in (0, 5, 10, 15) then p_lead else 0 end;
@@ -79,19 +80,20 @@ declare
   goal_ integer := case when p_goal between 0 and 23 then p_goal end;
 begin
   insert into public.push_subs as s (endpoint, p256dh, auth, user_id, tz, lang, last_active, streak,
-                                     remind_hour, goal_hour, plan_on, plan_lead, plan_kinds, plan_last)
-  values (p_endpoint, p_p256dh, p_auth, uid, public.push_tz(p_tz),
+                                     remind_hour, goal_hour, last_goal, plan_on, plan_lead, plan_kinds, plan_last)
+  values (p_endpoint, p_p256dh, p_auth, uid, tz_,
           case when p_lang = 'en' then 'en' else 'fr' end, p_last_active,
-          least(greatest(coalesce(p_streak, 0), 0), 100000),
-          hour_, goal_, coalesce(p_plan, false), lead_, kinds, now())
+          least(greatest(coalesce(p_streak, 0), 0), 100000), hour_, goal_,
+          case when goal_ <= extract(hour from now() at time zone tz_)
+               then (now() at time zone tz_)::date end,
+          coalesce(p_plan, false), lead_, kinds, now())
   on conflict (endpoint) do update set
     p256dh = excluded.p256dh, auth = excluded.auth, user_id = excluded.user_id,
     tz = excluded.tz, lang = excluded.lang,
     last_active = greatest(s.last_active, excluded.last_active), streak = excluded.streak,
     -- programme du matin ajoute dans la journee : a partir de demain
     last_goal = case when excluded.goal_hour is distinct from s.goal_hour
-                      and excluded.goal_hour <= extract(hour from now() at time zone excluded.tz)
-                     then (now() at time zone excluded.tz)::date else s.last_goal end,
+                     then excluded.last_goal else s.last_goal end,
     remind_hour = excluded.remind_hour, goal_hour = excluded.goal_hour,
     -- rappels du planning allumes : rien de ce qui est deja passe
     plan_last = case when excluded.plan_on and not s.plan_on then now() else s.plan_last end,
@@ -155,7 +157,7 @@ declare
   wanted boolean;
   n      integer;
 begin
-  if jsonb_typeof(p_events) is distinct from 'array' or jsonb_array_length(p_events) > 400 then
+  if jsonb_typeof(p_events) is distinct from 'array' or jsonb_array_length(p_events) > 500 then
     raise exception 'bad_events' using errcode = '22023';
   end if;
   if uid is null then
@@ -269,8 +271,8 @@ $$;
 -- appels qui se chevauchent n'envoient jamais deux fois la meme chose.
 drop function if exists public.push_due();
 create function public.push_due()
-returns table (endpoint text, p256dh text, auth text, lang text, streak integer, kind text,
-               local_day date, key text, at timestamptz, ends timestamptz, type text,
+returns table (endpoint text, p256dh text, auth text, lang text, streak integer, fails integer,
+               kind text, local_day date, key text, at timestamptz, ends timestamptz, type text,
                title text, info text)
 language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -295,10 +297,10 @@ begin
       timer_kind = case when c.minuteur then null else s.timer_kind end,
       test_at    = case when c.essai then null else s.test_at end
     from c where s.endpoint = c.endpoint
-    returning s.endpoint, s.p256dh, s.auth, s.lang, s.streak
+    returning s.endpoint, s.p256dh, s.auth, s.lang, s.streak, s.fails
   )
-  select d.endpoint, m.p256dh, m.auth, m.lang, m.streak, d.kind, d.local_day, d.key, d.at,
-         d.ends, d.type, d.title, d.info
+  select d.endpoint, m.p256dh, m.auth, m.lang, m.streak, m.fails, d.kind, d.local_day, d.key,
+         d.at, d.ends, d.type, d.title, d.info
     from d join m on m.endpoint = d.endpoint;
 end
 $$;

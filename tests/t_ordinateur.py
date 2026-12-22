@@ -102,6 +102,11 @@ try:
     print('[Planning : emploi du temps .ics]')
     click(b, '#nav-plan')
     b.wait(0.7)
+    r.check('premier lancement : liste ou planning ?', b.ev(
+        "Array.from(document.querySelectorAll('#plan-view [data-act=\"mode\"]'))"
+        ".map(function(e){return e.getAttribute('data-v');}).join()") == 'list,plan')
+    click(b, '#plan-view [data-act="mode"][data-v="plan"]')
+    b.wait(0.5)
     r.check('ecran de depart', has(b, '#plan-view .pl-sc-start'))
     r.check('bouton Tuto', has(b, '#plan-view a[href^="tuto.html"]'))
     b.ev("(function(txt){var inp=document.querySelector("

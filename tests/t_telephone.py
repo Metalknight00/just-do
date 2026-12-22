@@ -92,6 +92,15 @@ try:
     b.wait(0.6)
     click(b, '#home-view .home-feat')
     b.wait(0.8)
+    r.check('premier lancement : liste ou planning ?', b.ev(
+        "Array.from(document.querySelectorAll('#plan-view [data-act=\"mode\"]'))"
+        ".map(function(e){return e.getAttribute('data-v');}).join()") == 'list,plan')
+    tb = topbar()
+    r.check('pas de defilement horizontal (choix)', tb['sw'] <= tb['iw'], tb)
+    b.wait(0.4)
+    b.shot('tel-02a-choix')
+    click(b, '#plan-view [data-act="mode"][data-v="plan"]')
+    b.wait(0.5)
     r.check('ecran de depart du planning', has(b, '#plan-view .pl-sc-start'))
     tb = topbar()
     r.check('pas de defilement horizontal (depart)', tb['sw'] <= tb['iw'], tb)

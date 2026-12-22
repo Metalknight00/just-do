@@ -18,6 +18,9 @@ OLD_BASE = os.environ.get('JUSTDO_OLD_URL', 'http://127.0.0.1:8767/')
 if not OLD_BASE.endswith('/'):
     OLD_BASE += '/'
 OLD_URL = OLD_BASE + 'index.html'
+# Copie de la version 1.7.0 (mise a jour d'un planning deja au format 2)
+V170_URL = os.environ.get('JUSTDO_V170_URL',
+                          'http://127.0.0.1:8770/').rstrip('/') + '/index.html'
 # Site publie (test apres publication)
 LIVE_URL = os.environ.get('JUSTDO_LIVE_URL',
                           'https://metalknight00.github.io/just-do/index.html')
@@ -49,9 +52,11 @@ def annonces(vu):
 
 
 def block_supabase(b):
-    """Aucune requete ne part vers un vrai serveur Supabase."""
+    """Aucune requete ne part vers un vrai serveur : ni Supabase, ni le
+    calendrier des vacances de l'Education nationale."""
     b.call('Network.enable')
-    b.call('Network.setBlockedURLs', {'urls': ['*supabase.co*']})
+    b.call('Network.setBlockedURLs', {'urls': [
+        '*supabase.co*', '*data.education.gouv.fr*']})
 
 
 # Cle publique VAPID de test (87 caracteres, comme une vraie)
@@ -113,12 +118,21 @@ MOCK_JS = r"""
     if (path.indexOf('/rest/v1/profiles?id=eq.') === 0) {
       var prof = [{ id: user.id, pseudo: 'Testeur', app_data: s.cloud || {},
         is_premium: false }];
+      // version deja connue de l'appareil : le vrai serveur repond []
+      var kn = /app_data->>_rev\.neq\.([^)&]+)\)/.exec(decodeURIComponent(path));
+      if (kn && s.cloud && s.cloud._rev === kn[1]) prof = [];
       if (s.slow) return new Promise(function (ok) {
         setTimeout(function () { ok(J(200, prof)); }, s.slow); });
       return J(200, prof);
     }
-    if (path.indexOf('/rest/v1/profiles?on_conflict=id') === 0)
-      return J(201, [{ id: user.id, pseudo: 'Testeur', is_premium: false }]);
+    // envoi : __sbmock.keep = '1' garde la copie envoyee dans le faux Cloud
+    if (path.indexOf('/rest/v1/profiles?on_conflict=id') === 0) {
+      if (s.keep) {
+        s.cloud = JSON.parse(init.body || '{}').app_data;
+        localStorage.setItem('__sbmock', JSON.stringify(s));
+      }
+      return Promise.resolve(new Response(null, { status: 201 }));
+    }
     if (path === '/rest/v1/rpc/delete_my_account') {
       if (s.del === 500) return J(500, { message: 'erreur de test' });
       return Promise.resolve(new Response(null, { status: 204 }));
@@ -207,12 +221,20 @@ MOCK_JS = r"""
         return J(200, fr);
       }
     }
-    // Rappels (notif.js) : cle publique du serveur, abonnement
+    // Rappels (notif.js) : cle publique du serveur, abonnement et reglages,
+    // minuteur, test, liste du planning (__sbmock.push = 'down' : en panne,
+    // __sbmock.plan = 'off' : aucun appareil ne veut des rappels du planning)
+    if (path.indexOf('/rest/v1/rpc/push_') === 0 && s.push === 'down')
+      return J(500, { message: 'erreur de test' });
     if (path === '/rest/v1/rpc/push_vapid_public')
       return J(200, s.vapid || VAPID_TEST);
-    if (path === '/rest/v1/rpc/push_save' || path === '/rest/v1/rpc/push_ping' ||
+    if (path === '/rest/v1/rpc/push_setup' || path === '/rest/v1/rpc/push_timer' ||
         path === '/rest/v1/rpc/push_delete')
       return Promise.resolve(new Response(null, { status: 204 }));
+    if (path === '/rest/v1/rpc/push_test') return J(200, true);
+    if (path === '/rest/v1/rpc/push_plan_set')
+      return J(200, s.plan === 'off' ? 'off'
+        : String(JSON.parse(init.body || '{}').p_events.length));
     return J(404, { msg: 'pas simule : ' + path });
   };
 })();
@@ -265,6 +287,10 @@ def plan(b):
 # Premier lancement guide (depart.js) deja fait : un habitue de l'appli
 DEPART_FAIT = ("localStorage.setItem('justdo-depart',JSON.stringify({done:true,goal:null,old:true}));"
                "localStorage.setItem('justdo-voeu-later',String(Date.now()));")
+# Fete de la serie (serie.js) deja vue aujourd'hui : elle a son propre test
+FETE_VUE = ("(function(){var d=new Date();localStorage.setItem('justdo-fete',"
+            "d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+"
+            "String(d.getDate()).padStart(2,'0'));})();")
 
 
 def start(b, lang='fr', seen='9.9.9', extra='', url=None, depart=True):
@@ -273,6 +299,102 @@ def start(b, lang='fr', seen='9.9.9', extra='', url=None, depart=True):
     b.goto(url or URL)
     b.ev("localStorage.setItem('justdo-lang',%s);"
          "localStorage.setItem('justdo-seen-version',%s);%s%s;true"
-         % (J(lang), J(seen), DEPART_FAIT if depart else '', extra or '0'))
+         % (J(lang), J(seen), (DEPART_FAIT if depart else '') + FETE_VUE,
+            extra or '0'))
     b.reload()
     b.wait(1.0)
+
+
+# Avant les scripts de la page : horloge a 15:00 (aujourd'hui) a chaque
+# chargement et fausses notifications.
+# localStorage.__perm = permission ('default', 'granted', 'denied'),
+# __permAnswer = reponse a la demande, __blur = '1' pour une page en
+# arriere-plan. Les notifications sont notees dans sessionStorage.__notifs.
+HORLOGE = r"""
+(function () {
+  var RD = Date;
+  var n0 = new RD();
+  var off = new RD(n0.getFullYear(), n0.getMonth(), n0.getDate(), 15, 0, 0)
+    .getTime() - RD.now();
+  class FD extends RD {
+    constructor(...a) { if (a.length) super(...a); else super(RD.now() + off); }
+    static now() { return RD.now() + off; }
+  }
+  window.Date = FD;
+  function rec(kind, title, opt) {
+    opt = opt || {};
+    var l = JSON.parse(sessionStorage.getItem('__notifs') || '[]');
+    l.push({ kind: kind, title: title, body: opt.body || '', tag: opt.tag || '',
+      data: opt.data || null,
+      actions: (opt.actions || []).map(function (x) { return x.action; }) });
+    sessionStorage.setItem('__notifs', JSON.stringify(l));
+  }
+  function FN(title, opt) { rec('page', title, opt); this.close = function () {}; }
+  Object.defineProperty(FN, 'permission', {
+    get: function () { return localStorage.getItem('__perm') || 'default'; } });
+  FN.requestPermission = function (cb) {
+    var a = localStorage.getItem('__permAnswer') || 'denied';
+    localStorage.setItem('__perm', a);
+    localStorage.setItem('__asked', String(1 + (+localStorage.getItem('__asked') || 0)));
+    if (cb) cb(a);
+    return Promise.resolve(a);
+  };
+  window.Notification = FN;
+  if (window.ServiceWorkerRegistration) {
+    ServiceWorkerRegistration.prototype.showNotification = function (t, o) {
+      rec('sw', t, o);
+      return Promise.resolve();
+    };
+  }
+  Document.prototype.hasFocus = function () {
+    return localStorage.getItem('__blur') !== '1';
+  };
+  // localStorage.__hidden = '1' : onglet cache
+  var hid = function () { return localStorage.getItem('__hidden') === '1'; };
+  Object.defineProperty(Document.prototype, 'visibilityState', {
+    configurable: true, get: function () { return hid() ? 'hidden' : 'visible'; } });
+  Object.defineProperty(Document.prototype, 'hidden', {
+    configurable: true, get: hid });
+})();
+"""
+
+
+def horloge_le(jour):
+    """HORLOGE a une autre date (« 2027-03-01 »), toujours a 15:00."""
+    a, m, d = (int(x) for x in jour.split('-'))
+    ici = 'new RD(n0.getFullYear(), n0.getMonth(), n0.getDate(), 15, 0, 0)'
+    assert HORLOGE.count(ici) == 1
+    return HORLOGE.replace(ici, 'new RD(%d, %d, %d, 15, 0, 0)' % (a, m - 1, d))
+
+
+# Faux abonnement aux notifications push (localStorage.__sub), note la cle du
+# serveur dans sessionStorage.__subKey. __subfail = '1' : le service de
+# notifications du navigateur ne repond pas (certaines versions d'Opera).
+ENDPOINT = 'https://fcm.googleapis.com/fcm/send/essai-123'
+PUSH_ABO = r"""
+(function () {
+  var sub = null;
+  function mk() {
+    return { endpoint: '%s',
+      toJSON: function () { return { endpoint: this.endpoint,
+        keys: { p256dh: 'BP' + new Array(86).join('k'), auth: 'abcdefghijklmnopqrstuv' } }; },
+      unsubscribe: function () { localStorage.removeItem('__sub'); sub = null;
+        return Promise.resolve(true); } };
+  }
+  if (!window.PushManager) return;
+  PushManager.prototype.subscribe = function (o) {
+    if (localStorage.getItem('__subfail') === '1') return Promise.reject(
+      new DOMException('Registration failed - push service error', 'AbortError'));
+    var k = new Uint8Array(o.applicationServerKey), s = '';
+    for (var i = 0; i < k.length; i++) s += String.fromCharCode(k[i]);
+    sessionStorage.setItem('__subKey', btoa(s));
+    localStorage.setItem('__sub', '1');
+    sub = mk();
+    return Promise.resolve(sub);
+  };
+  PushManager.prototype.getSubscription = function () {
+    if (!sub && localStorage.getItem('__sub')) sub = mk();
+    return Promise.resolve(sub);
+  };
+})();
+""" % ENDPOINT

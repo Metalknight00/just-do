@@ -18,6 +18,59 @@
 
   var NOTES = [
     {
+      v: '1.8.0',
+      hero: 'notif',
+      fr: {
+        title: 'Ce que tu as à faire, au bon moment',
+        items: [
+          'Rappels du planning, même quand Just do est fermé : une ' +
+          'notification quand il est l\'heure de réviser, de bouger ou de ' +
+          'faire une tâche, sur ton téléphone et sur ton ordinateur. ' +
+          'Active-les sur chaque appareil : Planifier, puis « Rappels ».',
+          'Le matin à 8 h, ton programme du jour. Et à la fin d\'un focus ' +
+          'ou d\'une pause, une notification te prévient aussi. Tout se ' +
+          'règle dans Paramètres, Rappels.',
+          'Liste ou Planning : note ce que tu dois faire et coche, ou garde ' +
+          'ta journée heure par heure. Dans la liste, une étoile pour tes 3 ' +
+          'tâches importantes, et ce qui n\'est pas fini passe au lendemain.',
+          'Vacances : choisis ta zone (A, B, C, Corse ou outre-mer) ou ' +
+          'ajoute tes propres périodes. Tes cours disparaissent du planning ' +
+          'pendant ce temps.',
+          'Sonneries : un son pour la fin du focus, un autre pour la fin de ' +
+          'la pause, parmi 8 sons ou ta propre musique. Focus, puis Réglages.',
+          'Ta première action du jour allume la flamme : ta série monte ' +
+          'sous tes yeux.',
+          'Et aussi : plusieurs sports le même jour, une photo d\'emploi du ' +
+          'temps bien mieux lue, « Exporter » pour partager ta journée en ' +
+          'image, et tes appareils qui se mettent à jour sans recharger.'
+        ]
+      },
+      en: {
+        title: 'What you have to do, at the right time',
+        items: [
+          'Schedule reminders, even when Just do is closed: a notification ' +
+          'when it\'s time to study, move or do a task, on your phone and ' +
+          'your computer. Turn them on on each device: Plan, then ' +
+          '"Reminders".',
+          'At 8 in the morning, your day at a glance. And when a focus or a ' +
+          'break ends, a notification tells you too. It is all in Settings, ' +
+          'Reminders.',
+          'List or Schedule: write what you have to do and tick it, or keep ' +
+          'your day hour by hour. In the list, a star for your top 3, and ' +
+          'what is not done moves to the next day.',
+          'Holidays: pick your French school zone or add your own periods. ' +
+          'Your classes leave the schedule during that time.',
+          'Sounds: one for the end of focus, another for the end of a ' +
+          'break, from 8 sounds or your own music. Focus, then Settings.',
+          'Your first action of the day lights the flame: your streak goes ' +
+          'up before your eyes.',
+          'Also: several workouts on the same day, timetable photos read ' +
+          'much better, "Export" to share your day as an image, and devices ' +
+          'that stay in sync without reloading.'
+        ]
+      }
+    },
+    {
       v: '1.7.0',
       hero: 'board',
       fr: {
@@ -305,8 +358,10 @@
     return 0;
   }
 
+  /* espaces insecables avant : ; ! ? » et apres « */
   function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
+    return String(s).replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
+      .replace(/[&<>"']/g, function (c) {
       return {
         '&': '&amp;', '<': '&lt;', '>': '&gt;',
         '"': '&quot;', "'": '&#39;'
@@ -351,6 +406,24 @@
       return '<span class="mjt-i' + (x[0] === 'prog' ? ' prog' : '') + '" style="--i:' + i +
         (x[0] === 'prog' ? '' : ';--c:' + x[0]) + '"><svg viewBox="0 0 24 24">' + x[1] + '</svg></span>';
     }).join('') + '</div>';
+  }
+
+  /* Annonce des rappels (v1.8.0) : deux notifications arrivent l'une apres
+     l'autre, comme sur le telephone. */
+  function notifHero(L) {
+    var fr = L !== 'en';
+    var card = function (i, c, ico, title, sub) {
+      return '<div class="mjn-c" style="--i:' + i + ';--c:' + c + '"><span class="mjn-i">' +
+        '<svg viewBox="0 0 24 24">' + ico + '</svg></span><span class="mjn-t"><b>' + esc(title) +
+        '</b><small>' + esc(sub) + '</small></span></div>';
+    };
+    return '<div class="mjn" aria-hidden="true">' +
+      card(0, '#9aa4ff', '<path d="M5 5h9a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 12.5h4"/>',
+        fr ? 'Révisions maths' : 'Maths revision',
+        fr ? 'C\'est l\'heure · 17:30 → 18:30' : 'It\'s time · 17:30 → 18:30') +
+      card(1, '#ff7a7a', '<path d="M4 12h16M6.5 8v8M17.5 8v8"/>',
+        fr ? 'Footing' : 'Running',
+        fr ? 'Dans 10 min · 19:00 → 20:00' : 'In 10 min · 19:00 → 20:00') + '</div>';
   }
 
   /* Annonce des classements : deux Sisyphe (rang Obsession), l'un dore,
@@ -432,6 +505,7 @@
     overlay.setAttribute('aria-labelledby', 'maj-title');
     var hero = list[0].hero === 'board' ? boardHero() :
       list[0].hero === 'tabs' ? tabsHero() :
+      list[0].hero === 'notif' ? notifHero(L) :
       '<div class="maj-ico">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<circle cx="12" cy="12" r="9"/>' +

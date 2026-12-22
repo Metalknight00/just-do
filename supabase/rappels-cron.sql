@@ -8,6 +8,9 @@
 -- fonction serveur n'est appelee que dans ce cas.
 -- Le secret partage avec la fonction est tire au hasard dans le coffre
 -- (Vault) et lu au moment de l'appel : il n'est ecrit nulle part en clair.
+-- pg_cron note chaque passage dans cron.job_run_details, avec la commande :
+-- elle tient dans push_tick() pour que chaque ligne reste courte (environ
+-- 0,5 Mo par jour en tout).
 -- ==========================================================================
 create extension if not exists pg_net with schema extensions;
 create extension if not exists pg_cron;
@@ -16,10 +19,8 @@ select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'),
   'justdo_cron_secret', 'Just do : secret de l''appel horaire de push-rappels')
  where not exists (select 1 from vault.secrets where name = 'justdo_cron_secret');
 
-select cron.unschedule(jobname) from cron.job
- where jobname in ('justdo-rappels', 'justdo-menage');
-
-select cron.schedule('justdo-rappels', '30 seconds', $job$
+create or replace function public.push_tick() returns bigint
+language sql volatile security definer set search_path = '' as $$
   select net.http_post(
     url := 'https://eluxmkhubmxrczeqllqd.supabase.co/functions/v1/push-rappels',
     headers := jsonb_build_object(
@@ -29,10 +30,7 @@ select cron.schedule('justdo-rappels', '30 seconds', $job$
     body := '{}'::jsonb,
     timeout_milliseconds := 20000
   ) where public.push_has_due();
-$job$);
+$$;
+revoke all on function public.push_tick() from public, anon, authenticated;
 
--- Chaque nuit : rappels passes, et journal de pg_cron (2 880 lignes par jour)
-select cron.schedule('justdo-menage', '17 3 * * *', $job$
-  delete from public.push_plan where at < now() - interval '2 days';
-  delete from cron.job_run_details where end_time < now() - interval '2 days';
-$job$);
+select cron.schedule('justdo-rappels', '30 seconds', 'select public.push_tick()');

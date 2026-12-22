@@ -202,7 +202,32 @@ button.pg-card { cursor: pointer; }
   background: var(--panel); color: var(--txt); border: 1px solid var(--line2); font: inherit;
 }
 .nt-row .ghost { min-height: 36px; padding: 0 12px; font-size: 13px; }
-.nt-msg { margin-top: 10px; font-size: 13px; color: var(--acc); }
+.nt-msg { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--acc); }
+.nt-state {
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+  color: #b9f0d6; font-size: 13.5px; font-weight: 700;
+}
+.nt-state::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%;
+  background: #4fd1a1; box-shadow: 0 0 8px rgba(79, 209, 161, .8);
+}
+.nt-lines { margin-top: 12px; border-top: 1px solid var(--line); }
+.nt-line {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  min-height: 58px; padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.nt-lab { min-width: 0; }
+.nt-lab b { display: block; font-size: 14px; font-weight: 650; line-height: 1.35; }
+.nt-lab small { display: block; margin-top: 2px; color: var(--mut); font-size: 12.5px; }
+.nt-line select, .nt-line .ghost { flex: none; min-height: 40px; }
+.nt-line .ghost { padding: 0 14px; font-size: 13px; }
+.nt-line select {
+  padding: 0 10px; border-radius: var(--rad-s);
+  background: var(--panel); color: var(--txt); border: 1px solid var(--line2); font: inherit; font-size: 13.5px;
+}
+.nt-note { margin-top: 10px; color: var(--mut); font-size: 12.5px; line-height: 1.5; }
+.nt-warn { border-color: rgba(240, 194, 122, .35); background: rgba(240, 194, 122, .08); }
+.nt-warn .ghost { margin-top: 10px; min-height: 38px; padding: 0 14px; font-size: 13px; }
 
 /* ---------- Si… alors… ---------- */
 .pl-hint { margin: 4px 2px 10px; color: var(--mut); font-size: 12.5px; line-height: 1.45; }

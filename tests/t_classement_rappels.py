@@ -5,7 +5,7 @@ import base64
 import json
 import sys
 from cdp import Browser, Report
-from outils import (URL, J, SB_URL, VAPID_TEST, mock_supabase, sb_calls,
+from outils import (J, SB_URL, VAPID_TEST, PUSH_ABO, mock_supabase, sb_calls,
                     click, has, text, start)
 
 SESSION = {'access_token': 'AT1', 'refresh_token': 'RT1',
@@ -18,31 +18,9 @@ BOARD = [
      'streak': 4, 'updated_at': '2026-12-12T11:00:00Z'},
 ]
 
-# Faux abonnement push et permission accordee (avant les scripts de la page)
-PUSH = r"""
+# Permission accordee des qu'elle est demandee
+PERM = r"""
 (function () {
-  var sub = null;
-  function mk() {
-    return { endpoint: 'https://fcm.googleapis.com/fcm/send/essai-123',
-      toJSON: function () { return { endpoint: this.endpoint,
-        keys: { p256dh: 'BP' + new Array(86).join('k'), auth: 'abcdefghijklmnopqrstuv' } }; },
-      unsubscribe: function () { localStorage.removeItem('__sub'); sub = null;
-        return Promise.resolve(true); } };
-  }
-  if (window.PushManager) {
-    PushManager.prototype.subscribe = function (o) {
-      var k = new Uint8Array(o.applicationServerKey), s = '';
-      for (var i = 0; i < k.length; i++) s += String.fromCharCode(k[i]);
-      sessionStorage.setItem('__subKey', btoa(s));
-      localStorage.setItem('__sub', '1');
-      sub = mk();
-      return Promise.resolve(sub);
-    };
-    PushManager.prototype.getSubscription = function () {
-      if (!sub && localStorage.getItem('__sub')) sub = mk();
-      return Promise.resolve(sub);
-    };
-  }
   Object.defineProperty(Notification, 'permission', { configurable: true,
     get: function () { return localStorage.getItem('__perm') || 'default'; } });
   Notification.requestPermission = function () {
@@ -67,7 +45,7 @@ def names():
 
 try:
     mock_supabase(b)
-    b.call('Page.addScriptToEvaluateOnNewDocument', {'source': PUSH})
+    b.call('Page.addScriptToEvaluateOnNewDocument', {'source': PUSH_ABO + PERM})
     start(b, extra="localStorage.setItem('justdo-auth-session',%s);"
           "localStorage.setItem('__board',%s);"
           "localStorage.setItem('__sbmock',%s)"
@@ -141,19 +119,21 @@ try:
     key = b.ev("sessionStorage.getItem('__subKey')") or ''
     want = base64.urlsafe_b64decode(VAPID_TEST + '=' * (-len(VAPID_TEST) % 4))
     r.check('abonnement avec la cle du serveur', base64.b64decode(key) == want)
-    save = calls('/rest/v1/rpc/push_save')
+    save = calls('/rest/v1/rpc/push_setup')
     sv = json.loads(save[-1]['body']) if save else {}
-    r.check('abonnement enregistre (push_save)', sv.get('p_endpoint', '')
+    r.check('abonnement enregistre (push_setup)', sv.get('p_endpoint', '')
             .startswith('https://fcm.googleapis.com/'), sv.get('p_endpoint'))
     r.check('heure par defaut 20 h, fuseau et langue envoyes',
             sv.get('p_hour') == 20 and sv.get('p_lang') == 'fr' and
             bool(sv.get('p_tz')), sv)
+    r.check('avec le planning, et le programme du jour a 8 h',
+            sv.get('p_plan') is True and sv.get('p_goal') == 8, sv)
     b.wait(0.4)
     b.shot('cr-03-rappels')
     b.ev("(function(){var s=document.querySelector('#nt-hour');s.value='21';"
          "s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
     b.wait(1.0)
-    save = calls('/rest/v1/rpc/push_save')
+    save = calls('/rest/v1/rpc/push_setup')
     r.check('changer l\'heure : 21 h envoye', save and
             json.loads(save[-1]['body']).get('p_hour') == 21)
     click(b, '#settings-view #nt-off')
