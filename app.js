@@ -41,6 +41,40 @@ function fmtH(v) {
 }
 
 /* ===== Lien du serveur Discord ===== */
+/* ===== Petit message en bas de l'écran =====
+   Le même partout (Focus, Planifier, accueil), avec un bouton au besoin
+   (« Annuler », « Reprendre »...). Un seul à la fois : le nouveau remplace
+   l'ancien, donc rien ne se superpose. */
+let toastEl = null, toastT = 0;
+window.jdToast = (msg, label, fn, ms) => {
+  clearTimeout(toastT);
+  if (toastEl) toastEl.remove();
+  const el = document.createElement('div');
+  el.className = 'jd-toast';
+  el.setAttribute('role', 'status');
+  const sp = document.createElement('span');
+  sp.textContent = msg;
+  el.appendChild(sp);
+  const drop = () => {
+    clearTimeout(toastT);
+    if (toastEl === el) toastEl = null;
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 240);
+  };
+  if (label && fn) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.onclick = () => { drop(); fn(); };
+    el.appendChild(b);
+  } else {
+    el.onclick = drop;
+  }
+  document.body.appendChild(el);
+  toastEl = el;
+  toastT = setTimeout(drop, ms || (label ? 6500 : 4200));
+};
+
 const DISCORD_URL = 'https://discord.gg/Gderw6Pk76';
 window.JUSTDO_DISCORD_URL = DISCORD_URL;
 

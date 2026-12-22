@@ -3,7 +3,7 @@
 /* ==========================================================================
    Just do - La serie (unique) et les jokers
    Un jour compte s'il y a au moins UNE action : une habitude notee
-   (n'importe quel tableau), un pomodoro termine, ou une tache cochee dans
+   (n'importe quel tableau), 5 minutes de focus, ou une tache cochee dans
    Planifier. Aujourd'hui ne casse jamais la serie : on a jusqu'a minuit.
    Jokers : +1 tous les 7 jours actifs d'affilee (2 au plus). Un jour
    manque est couvert automatiquement par un joker : la serie ne monte pas
@@ -49,6 +49,9 @@
     const ps = read('justdo-pomo-stats', {}) || {};
     const h = ps.history || {};
     Object.keys(h).forEach((d) => { if ((parseInt(h[d], 10) || 0) > 0) set.add(d); });
+    /* 5 minutes de focus dans la journee suffisent, meme sans pomodoro entier */
+    const bd = ps.byDay || {};
+    Object.keys(bd).forEach((d) => { if ((parseInt(bd[d], 10) || 0) >= 5) set.add(d); });
     const plan = read('justdo-discipline-plan', null);
     if (plan && plan.done && typeof plan.done === 'object') {
       Object.keys(plan.done).forEach((d) => {
@@ -182,7 +185,7 @@
       jokers: 'Jokers', jokerNext: 'Prochain joker dans {n} {d} actif(s)',
       jokerFull: 'Tu as le maximum de jokers.',
       how: 'Comment ça marche',
-      how1: 'Un jour compte dès que tu fais une action : noter une habitude, finir un pomodoro ou cocher une tâche dans Planifier.',
+      how1: 'Un jour compte dès que tu fais une action : noter une habitude, faire 5 minutes de focus ou cocher une tâche dans Planifier.',
       how2: 'Tu as jusqu\'à minuit : aujourd\'hui ne casse jamais ta série.',
       how3: 'Tous les 7 jours actifs d\'affilée, tu gagnes un joker (2 au maximum). Si tu rates un jour, un joker le couvre tout seul : ta série ne tombe pas.',
       how4: 'C\'est la même série partout : ici, dans les rangs et dans le classement.',
@@ -194,7 +197,7 @@
       jokers: 'Jokers', jokerNext: 'Next joker in {n} active {d}',
       jokerFull: 'You have the maximum number of jokers.',
       how: 'How it works',
-      how1: 'A day counts as soon as you take one action: log a habit, finish a pomodoro or tick a task in Plan.',
+      how1: 'A day counts as soon as you take one action: log a habit, do 5 minutes of focus or tick a task in Plan.',
       how2: 'You have until midnight: today never breaks your streak.',
       how3: 'Every 7 active days in a row, you earn a joker (2 max). Miss a day and a joker covers it automatically: your streak does not fall.',
       how4: 'It is the same streak everywhere: here, in ranks and on the leaderboard.',

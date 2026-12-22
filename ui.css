@@ -348,3 +348,54 @@ html.perf-mode .st-card {
   filter: drop-shadow(0 0 5px rgba(255, 140, 66, .65));
 }
 #day-badge.db-off .db-n svg { fill: #5d5d6e; filter: none; }
+
+
+/* ---------- 20. Petit message du bas (jdToast, app.js) ---------- */
+.jd-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(92vw, 440px);
+  padding: 12px 16px;
+  border: 1px solid var(--line2);
+  border-top-color: var(--spec);
+  border-radius: 16px;
+  background: rgba(14, 14, 22, .98);
+  box-shadow: 0 18px 40px -12px #000;
+  color: var(--txt);
+  font-size: 14px;
+  line-height: 1.4;
+  transform: translate3d(-50%, 0, 0);
+  animation: jdToastIn .42s cubic-bezier(.22, 1.25, .36, 1) both;
+}
+.jd-toast button {
+  flex: none;
+  min-height: 36px;
+  margin: -4px -8px -4px 0;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: rgba(154, 164, 255, .16);
+  color: #cfd4ff;
+  font-weight: 750;
+  transition: transform .2s var(--spring, ease), background .2s;
+}
+.jd-toast button:active { transform: scale(.94); background: rgba(154, 164, 255, .28); }
+.jd-toast.out { animation: jdToastOut .22s ease both; pointer-events: none; }
+@keyframes jdToastIn {
+  from { opacity: 0; transform: translate3d(-50%, 18px, 0) scale(.95); }
+}
+@keyframes jdToastOut {
+  to { opacity: 0; transform: translate3d(-50%, 10px, 0) scale(.97); }
+}
+@media (min-width: 900px) { .jd-toast { bottom: 28px; } }
+html.perf-mode .jd-toast { animation: none; box-shadow: none; }
+html.perf-mode .jd-toast.out { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .jd-toast { animation: none; }
+  .jd-toast.out { opacity: 0; }
+}

@@ -3632,33 +3632,8 @@
   /* =====================================================================
      8. MESSAGES
      ===================================================================== */
-  let toastEl = null;
-  let toastTimer = 0;
-  function toast(msg, label, fn) {
-    if (toastEl && toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
-    clearTimeout(toastTimer);
-    const el = document.createElement('div');
-    el.className = 'pl-toast';
-    el.setAttribute('role', 'status');
-    const sp = document.createElement('span');
-    sp.textContent = msg;
-    el.appendChild(sp);
-    const drop = () => {
-      clearTimeout(toastTimer);
-      el.classList.add('out');
-      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 240);
-    };
-    if (label && fn) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      b.onclick = () => { drop(); fn(); };
-      el.appendChild(b);
-    }
-    document.body.appendChild(el);
-    toastEl = el;
-    toastTimer = setTimeout(drop, 5200);
-  }
+  /* le message du bas est commun a toute l'app (app.js) */
+  function toast(msg, label, fn) { window.jdToast(msg, label, fn); }
 
 
 

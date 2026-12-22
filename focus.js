@@ -269,19 +269,7 @@
     paintOut();
   }
 
-  let toastEl = null, toastT = 0;
-  function toast(msg, ms) {
-    if (!toastEl) {
-      toastEl = document.createElement('div');
-      toastEl.className = 'fx-toast';
-      toastEl.setAttribute('role', 'status');
-      document.body.appendChild(toastEl);
-    }
-    toastEl.textContent = msg;
-    toastEl.classList.add('show');
-    clearTimeout(toastT);
-    toastT = setTimeout(() => toastEl.classList.remove('show'), ms || 3600);
-  }
+  const toast = (msg, ms) => window.jdToast(msg, '', null, ms || 3600);
 
   function celebrate(n) {
     const el = document.createElement('div');
@@ -314,7 +302,7 @@
   window.JustDoAfter = function (fn, first) {
     const t0 = Date.now();
     const busy = () => !!(document.getElementById('fete-ov') ||
-      document.querySelector('.fx-perfect') ||
+      document.querySelector('.fx-perfect, .voeu-toast.show, .sc-pop') ||
       Date.now() - (window.__jdFeteAt || 0) < 500);
     setTimeout(function tick() {
       if (busy() && Date.now() - t0 < 20000) setTimeout(tick, 350);

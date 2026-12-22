@@ -248,8 +248,12 @@
       if (!m || typeof m !== 'object') return;
       keys.forEach(function (k) { if (m[k] != null) n++; });
     });
-    var h = (rd('justdo-pomo-stats', {}) || {}).history || {};
-    keys.forEach(function (k) { n += parseInt(h[k], 10) || 0; });
+    var ps = rd('justdo-pomo-stats', {}) || {};
+    var h = ps.history || {}, bd = ps.byDay || {};
+    /* 5 minutes de focus valent un vote, comme elles valident la serie */
+    keys.forEach(function (k) {
+      n += Math.max(parseInt(h[k], 10) || 0, (parseInt(bd[k], 10) || 0) >= 5 ? 1 : 0);
+    });
     var plan = rd('justdo-discipline-plan', null);
     if (plan && plan.done) {
       keys.forEach(function (k) { if (plan.done[k]) n += Object.keys(plan.done[k]).length; });

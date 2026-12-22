@@ -50,7 +50,22 @@
       mineNote: 'Ta musique reste sur cet appareil. Les 15 premières secondes jouent.',
       done: 'Fermer', chk: 'Cocher', close: 'Fermer',
       fromPlan: 'Planifier',
-      fromList: 'De ta liste :'
+      fromList: 'De ta liste :',
+      resume: 'Reprendre', goOn: 'Continuer',
+      mini: 'Pas envie ? Fais juste 5 minutes',
+      miniRun: 'Juste 5 minutes',
+      miniQ: '5 minutes de faites. Tu continues ?',
+      miniS: 'Encore {n} min et c\'est un pomodoro complet.',
+      miniNo: 'J\'arrête là',
+      kept: '{n} min gardées pour aujourd\'hui.',
+      cut: 'Focus arrêté.',
+      nextFoc: 'Celui-ci continue. Le prochain fera {n} min.',
+      endF: 'Focus terminé. {n} min de pause ?', goBrk: 'Lancer la pause',
+      endB: 'Pause finie.', goFoc: 'Lancer le focus',
+      endM: '5 minutes de faites. Tu continues ?',
+      lateF: 'Ton focus est allé au bout : {n} min comptées.',
+      today: 'Aujourd\'hui :', pomo1: 'pomodoro', pomoN: 'pomodoros',
+      cleared: 'Tâches effacées.', delOne: 'Tâche supprimée.', undo: 'Annuler'
     },
     en: {
       focus: 'Focus', short: 'Short break', long: 'Long break',
@@ -87,7 +102,22 @@
       mineNote: 'Your music stays on this device. The first 15 seconds play.',
       done: 'Close', chk: 'Check', close: 'Close',
       fromPlan: 'Planner',
-      fromList: 'From your list:'
+      fromList: 'From your list:',
+      resume: 'Resume', goOn: 'Keep going',
+      mini: 'Not feeling it? Just do 5 minutes',
+      miniRun: 'Just 5 minutes',
+      miniQ: '5 minutes done. Keep going?',
+      miniS: '{n} more min and it\'s a full pomodoro.',
+      miniNo: 'Stop here',
+      kept: '{n} min saved for today.',
+      cut: 'Focus stopped.',
+      nextFoc: 'This one keeps going. The next will last {n} min.',
+      endF: 'Focus done. {n} min break?', goBrk: 'Start the break',
+      endB: 'Break\'s over.', goFoc: 'Start focus',
+      endM: '5 minutes done. Keep going?',
+      lateF: 'Your focus made it to the end: {n} min counted.',
+      today: 'Today:', pomo1: 'pomodoro', pomoN: 'pomodoros',
+      cleared: 'Tasks cleared.', delOne: 'Task deleted.', undo: 'Undo'
     }
   };
 
@@ -177,10 +207,17 @@
     var mode = ['focus', 'short', 'long'].includes(r.mode) ? r.mode : 'focus';
     var preset = r.preset === 'b' ? 'b' : 'a';
     var d = durSec(mode, preset);
+    var rem = Number.isFinite(r.rem) && r.rem > 0 ? Math.min(r.rem, 86400) : d;
+    var dur = Number.isFinite(r.dur) && r.dur >= 60 ? Math.min(r.dur, 86400) : d;
     return {
       mode: mode,
       preset: preset,
-      rem: Number.isFinite(r.rem) && r.rem > 0 ? Math.min(r.rem, 86400) : d,
+      rem: rem,
+      /* duree de CETTE session : les reglages peuvent changer en route */
+      dur: Math.max(dur, rem),
+      cred: num(r.cred, 0, 0, 1440),       /* minutes deja comptees */
+      mini: num(r.mini, 0, 0, 2),          /* « juste 5 min » : 1 en cours, 2 faites */
+      restAt: Number.isFinite(r.restAt) ? r.restAt : 0,  /* depuis quand c'est en pause */
       run: !!r.run,
       endAt: Number.isFinite(r.endAt) ? r.endAt : null,
       doneCount: num(r.doneCount, 0, 0, 9999),
@@ -247,7 +284,7 @@
       if (left <= 0) complete(false);
       else {
         st.rem = left;
-        if (!document.hidden) paintTime();
+        paintTime();
       }
     }, 250);
   }
@@ -266,8 +303,73 @@
   }
   window.JustDoPomo = {
     get: function () { return { run: !!st.run, mode: st.mode, endAt: st.endAt }; },
-    toggle: function () { toggleRun(); }
+    toggle: function () { toggleRun(); },
+    mini: function () { if (!st.run) startMini(); }
   };
+
+  var MINI = 300;                 /* « Juste 5 minutes » */
+
+  /* nouvelle session, a sa pleine duree */
+  function fresh(mode) {
+    st.mode = mode;
+    st.dur = st.rem = durSec(mode);
+    st.cred = 0;
+    st.mini = 0;
+    st.run = false;
+    st.endAt = null;
+  }
+  function go() {
+    st.run = true;
+    st.endAt = Date.now() + st.rem * 1000;
+    startLoop();
+  }
+  function tickRem() {
+    if (st.run && st.endAt) st.rem = Math.max(0, (st.endAt - Date.now()) / 1000);
+  }
+  /* session entamee (en marche ou en pause) ? */
+  function begun() { return st.run || st.dur - st.rem >= 5; }
+
+  /* Focus interrompu (Passer, Reinitialiser, autre mode) : les minutes
+     faites sont gardees. Seul un pomodoro entier donne ses points. */
+  function bank(when) {
+    if (st.mode !== 'focus') return 0;
+    var min = Math.floor((st.dur - st.rem) / 60) - st.cred;
+    if (min < 1) return 0;
+    logTime(min, 0, when);
+    st.cred += min;
+    return min;
+  }
+
+  /* Un focus arrete en route se reprend d'un toucher, la ou il en etait */
+  function snap() {
+    var s = {};
+    ['mode', 'preset', 'rem', 'dur', 'cred', 'mini', 'run', 'link', 'activeId']
+      .forEach(function (k) { s[k] = st[k]; });
+    return s;
+  }
+  function offerResume(s, got) {
+    if (!window.jdToast || s.mode !== 'focus' || s.dur - s.rem < 10) return;
+    window.jdToast(got ? tr('kept').replace('{n}', got) : tr('cut'), tr('resume'), function () {
+      stopLoop();
+      Object.keys(s).forEach(function (k) { st[k] = s[k]; });
+      st.endAt = null;
+      if (st.run) go();
+      saveSt();
+      render();
+      emit(st.run ? 'start' : 'pause');
+    });
+  }
+
+  /* rien touche depuis plus de 4 h (le lendemain, par exemple) : les
+     minutes d'un focus reste en pause comptent pour CE jour-la, et on
+     retombe sur un focus entier, pas sur la pause de la veille */
+  function dropStale() {
+    if (st.run || !st.restAt || Date.now() - st.restAt < 4 * 36e5) return;
+    bank(st.restAt);
+    if (begun() || st.mode !== 'focus') fresh('focus');
+    st.restAt = 0;
+    saveSt();
+  }
 
   function toggleRun() {
     if (window.JustDoSons) window.JustDoSons.unlock();   /* geste : le son pourra jouer a la fin */
@@ -276,12 +378,12 @@
       st.rem = Math.max(1, Math.ceil((st.endAt - Date.now()) / 1000));
       st.run = false;
       st.endAt = null;
+      st.restAt = Date.now();
       stopLoop();
     } else {
-      if (st.rem <= 0) st.rem = durSec(st.mode);
-      st.run = true;
-      st.endAt = Date.now() + st.rem * 1000;
-      startLoop();
+      if (st.rem <= 0) fresh(st.mode);
+      if (st.mini === 2) st.mini = 0;    /* « Continuer » apres les 5 minutes */
+      go();
     }
     saveSt();
     render();
@@ -289,31 +391,88 @@
   }
 
   function resetTimer() {
+    tickRem();
+    var got = bank();
+    var s = snap();
     stopLoop();
-    st.run = false;
-    st.endAt = null;
-    st.rem = durSec(st.mode);
+    fresh(st.mode);
     saveSt();
     render();
     emit('reset');
+    offerResume(s, got);
   }
 
   function switchMode(mode) {
+    /* toucher le mode en cours ne tue plus la session */
+    if (mode === st.mode && begun()) return;
+    tickRem();
+    var got = bank();
+    var s = snap();
     stopLoop();
-    st.mode = mode;
-    st.run = false;
-    st.endAt = null;
-    st.rem = durSec(mode);
+    fresh(mode);
     saveSt();
     render();
     emit('mode');
+    offerResume(s, got);
   }
 
   function switchPreset(pr) {
-    st.preset = pr === 'b' ? 'b' : 'a';
-    if (st.mode === 'focus' && !st.run) st.rem = durSec('focus');
+    pr = pr === 'b' ? 'b' : 'a';
+    if (pr === st.preset) return;
+    st.preset = pr;
+    var keep = st.mode === 'focus' && begun();
+    if (st.mode === 'focus' && !keep) fresh('focus');
     saveSt();
     render();
+    if (keep && window.jdToast) {
+      window.jdToast(tr('nextFoc').replace('{n}', pr === 'b' ? cfgP.b : cfgP.a));
+    }
+  }
+
+  /* Pas envie de s'y mettre : 5 minutes, pas une de plus. A la fin on
+     propose d'aller jusqu'au bout du pomodoro. */
+  function startMini() {
+    if (window.JustDoSons) window.JustDoSons.unlock();
+    tickRem();
+    bank();
+    stopLoop();
+    fresh('focus');
+    st.mini = 1;
+    st.dur = st.rem = MINI;
+    go();
+    saveSt();
+    render();
+    emit('start');
+  }
+  function miniDone() {
+    var when = st.endAt || Date.now();
+    beep(true);
+    logTime(MINI / 60, 0, when);
+    fresh('focus');
+    st.mini = 2;
+    st.rem = st.dur - MINI;
+    st.cred = MINI / 60;
+    st.restAt = when;
+    saveSt();
+    render();
+    emit('mini');
+    try { if (navigator.vibrate) navigator.vibrate([30, 80, 30]); } catch (e) { /* */ }
+    if (away()) tellAway(tr('endM'), tr('goOn'));
+  }
+
+  /* fin de session alors qu'on est sur un autre ecran : on le dit la */
+  function away() {
+    var v = $('#pomo-view');
+    return !quiet && !document.hidden && v && v.classList.contains('hidden');
+  }
+  function tellAway(msg, label) {
+    if (!window.jdToast) return;
+    var ask = function () {
+      if (st.run) return;
+      window.jdToast(msg, label, function () { if (!st.run) toggleRun(); }, 9000);
+    };
+    /* la fete de la serie passe d'abord */
+    if (window.JustDoAfter) window.JustDoAfter(ask, 1400); else ask();
   }
 
   function activeTask() {
@@ -452,11 +611,11 @@
       if (L.totalMinutes > d.totalMinutes) b.totalMinutes += L.totalMinutes - d.totalMinutes;
       return c;
     }
-    function add(s, day, min, sub) {
+    function add(s, day, min, sub, n) {
       var c = core(s);
       var id = devId();
       var d = c.dev[id] || (c.dev[id] = { h: {}, m: {}, s: {} });
-      d.h[day] = (d.h[day] || 0) + 1;
+      if (n) d.h[day] = (d.h[day] || 0) + n;
       d.m[day] = (d.m[day] || 0) + min;
       if (sub) {
         var x = d.s[day] || (d.s[day] = {});
@@ -496,52 +655,71 @@
   })();
   window.JustDoPomoStats = PS;
 
-  function logPomo(sec) {
-    var min = Math.max(1, Math.round(sec / 60));
-    var k = dayKey(new Date());
+  /* n = pomodoros entiers (0 : seulement des minutes). « when » : l'heure
+     de fin reelle, pas celle ou l'app est rouverte. */
+  function logTime(min, n, when) {
+    var k = dayKey(new Date(when || Date.now()));
+    /* 5 minutes de focus dans la journee valident la serie (serie.js) */
     setTimeout(function () {
-      document.dispatchEvent(new CustomEvent('justdo:action', { detail: { kind: 'pomo', date: k } }));
+      var day = ((store.get(KSTAT, {}) || {}).byDay || {})[k] || 0;
+      if (n || day >= 5) {
+        document.dispatchEvent(new CustomEvent('justdo:action',
+          { detail: { kind: n ? 'pomo' : 'minutes', date: k } }));
+      }
     }, 0);
     var subj = st.link ? st.link.title : '';
     if (!subj) {
       var tk = activeTask();
       subj = tk ? tk.txt.slice(0, 80) : '';
     }
-    store.set(KSTAT, PS.add(store.get(KSTAT, {}), k, min, subj));
-    if (typeof window.rangsLogPomo === 'function') window.rangsLogPomo(min);
+    store.set(KSTAT, PS.add(store.get(KSTAT, {}), k, min, subj, n));
   }
 
   function complete(silent) {
     stopLoop();
     var wasFocus = st.mode === 'focus';
+    if (wasFocus && !silent && st.mini === 1) { miniDone(); return; }
     if (!silent) beep(wasFocus);
+    var got = 0, s = null, auto;
     if (wasFocus) {
-      if (!silent) logPomo(durSec('focus'));
-      st.doneCount += 1;
-      var tk = activeTask();
-      if (tk) {
-        tk.done += 1;
-        if (cfgP.autoCheck && tk.done >= tk.est) {
-          tk.checked = true;
-          doneRef(tk);
+      if (silent) {
+        /* « Passer » : les minutes restent, mais ce n'est pas un pomodoro */
+        tickRem();
+        got = bank();
+        s = snap();
+      } else {
+        logTime(Math.max(0, Math.round(st.dur / 60) - st.cred), 1, st.endAt);
+        st.doneCount += 1;
+        var tk = activeTask();
+        if (tk) {
+          tk.done += 1;
+          if (cfgP.autoCheck && tk.done >= tk.est) {
+            tk.checked = true;
+            doneRef(tk);
+          }
+          sortTasks();
+          saveT();
         }
-        sortTasks();
-        saveT();
       }
-      var isLong = (st.doneCount % cfgP.every) === 0;
-      st.mode = isLong ? 'long' : 'short';
-      st.rem = durSec(st.mode);
-      st.run = !!cfgP.autoBreaks && !silent;
+      /* 50 / 15 : toujours 15 min de pause, comme c'est ecrit en haut */
+      var isLong = st.preset === 'b' ||
+        (!silent && (st.doneCount % cfgP.every) === 0);
+      fresh(isLong ? 'long' : 'short');
+      auto = cfgP.autoBreaks;
     } else {
-      st.mode = 'focus';
-      st.rem = durSec('focus');
-      st.run = !!cfgP.autoPomos && !silent;
+      fresh('focus');
+      auto = cfgP.autoPomos;
     }
-    st.endAt = st.run ? Date.now() + st.rem * 1000 : null;
+    st.restAt = Date.now();
+    if (auto && !silent) go();
     saveSt();
-    if (st.run) startLoop();
     render();
     emit('done', { wasFocus: wasFocus, silent: !!silent });
+    if (s) offerResume(s, got);
+    if (!silent && !st.run && away()) {
+      if (wasFocus) tellAway(tr('endF').replace('{n}', Math.round(st.dur / 60)), tr('goBrk'));
+      else tellAway(tr('endB'), tr('goFoc'));
+    }
     /* fin d'un focus : le cadran fait une onde et affiche +1 */
     if (wasFocus && !silent) {
       var dial = document.querySelector('#pomo-view .pomo-dial') || document.querySelector('.pomo-dial');
@@ -574,7 +752,24 @@
     return ui;
   }
 
+  /* Le temps restant se voit partout : sous l'icone Focus de la barre du
+     bas, et dans le titre de l'onglet sur ordinateur */
+  var TITLE = document.title;
+  var tabSec = -2;
+  function paintTab() {
+    var sec = st.run ? Math.ceil(Math.max(0, st.rem)) : -1;
+    if (sec === tabSec) return;
+    tabSec = sec;
+    var b = $('#tabbar [data-go="pomo"]');
+    var lab = b && b.querySelector('span');
+    if (lab) lab.textContent = sec < 0 ? t('tabPomo') : fmt(sec);
+    if (b) b.classList.toggle('tb-run', sec >= 0);
+    document.title = sec < 0 ? TITLE : fmt(sec) + ' · ' + tr(st.mode) + ' · Just do';
+  }
+
   function paintTime() {
+    paintTab();
+    if (document.hidden) return;
     var u = getUI();
     if (u.root && u.root.classList.contains('hidden')) return;
     var s = Math.max(0, st.rem);
@@ -584,7 +779,7 @@
     if (shown === u.sec && run === u.run) return;
     u.sec = shown;
     u.run = run;
-    var tot = Math.max(1, durSec(st.mode));
+    var tot = Math.max(1, st.dur);
     var ratio = Math.max(0, Math.min(1, s / tot));
     if (u.pt) u.pt.textContent = fmt(s);
     var off = (666.02 * (1 - ratio)).toFixed(2);
@@ -599,6 +794,7 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;
     syncClock();
+    dropStale();
     if (ui) ui.sec = -1;
     paintTime();
   });
@@ -648,7 +844,8 @@
     if (st.run && !tickId) startLoop();
 
     var curTk = activeTask();
-    var curLabel = curTk ? curTk.txt : tr(st.mode);
+    var curLabel = st.mode !== 'focus' ? tr(st.mode)
+      : curTk ? curTk.txt : tr(st.mini === 1 ? 'miniRun' : 'focus');
 
     var tkHtml = tasks.map(function (tk) {
       if (editId === tk.id) return editorHTML(tk);
@@ -674,9 +871,7 @@
       totEst += tk.est;
       if (!tk.checked) remPomos += Math.max(0, tk.est - tk.done);
     });
-    var fMin = st.preset === 'b' ? cfgP.b : cfgP.a;
-    var remMin = remPomos * fMin;
-    var endDt = new Date(Date.now() + remMin * 60000);
+    var endDt = new Date(Date.now() + leftSec(remPomos) * 1000);
     var endStr = pad(endDt.getHours()) + ':' + pad(endDt.getMinutes());
 
     root.innerHTML =
@@ -717,20 +912,27 @@
           '</div>' +
 
           '<div class="pomo-bar"><i id="pb" style="transform:scaleX(0)"></i></div>' +
+          (st.mini === 2 && !st.run ? '<div class="pomo-ask"><b>' + tr('miniQ') + '</b><span>' +
+            tr('miniS').replace('{n}', Math.round(st.rem / 60)) + '</span></div>' : '') +
 
           '<div class="pomo-ctl">' +
             '<button class="ghost pomo-ico" id="p-reset" aria-label="' + tr('reset') +
               '" title="' + tr('reset') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
               '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4.2h4.2"/></svg></button>' +
             '<button class="pomo-go" id="p-toggle">' +
-              (st.run ? tr('pause') : tr('start')) + '</button>' +
+              tr(st.run ? 'pause' : st.mini === 2 ? 'goOn' : begun() ? 'resume' : 'start') +
+              '</button>' +
             '<button class="ghost pomo-ico" id="p-skip" aria-label="' + tr('skip') +
               '" title="' + tr('skip') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
               '<path d="M6 5.5l9 6.5-9 6.5z"/><path d="M18.5 5.5v13"/></svg></button>' +
           '</div>' +
+          (canMini() ? '<button type="button" class="pomo-mini" id="p-mini">' +
+            tr('mini') + '</button>' : '') +
+          (st.mini === 2 && !st.run ? '<button type="button" class="pomo-mini" id="p-mini-no">' +
+            tr('miniNo') + '</button>' : '') +
 
           '<div class="pomo-cur">' +
-            '<span class="pomo-n">#' + (st.doneCount + 1) + '</span>' +
+            (st.mode === 'focus' ? '<span class="pomo-n">#' + (st.doneCount + 1) + '</span>' : '') +
             '<span>' + escHTML(curLabel) + '</span>' +
             (st.link && curTk && curTk.txt.toLowerCase() ===
               st.link.title.toLowerCase()
@@ -739,6 +941,7 @@
                 '</span>'
               : '') +
           '</div>' +
+          dayHTML() +
         '</div>' +
 
         '<div class="pomo-head">' +
@@ -841,6 +1044,38 @@
     bind(root);
   }
 
+  /* « Aujourd'hui : 1 h 15 · 3 pomodoros » : le travail fait se voit */
+  function hm(min) {
+    var h = Math.floor(min / 60), m = min % 60;
+    return h ? h + ' h' + (m ? ' ' + pad(m) : '') : m + ' min';
+  }
+  function dayHTML() {
+    var s = store.get(KSTAT, {}) || {};
+    var k = dayKey(new Date());
+    var min = parseInt((s.byDay || {})[k], 10) || 0;
+    var n = parseInt((s.history || {})[k], 10) || 0;
+    if (!min) return '';
+    return '<div class="pomo-day">' + tr('today') + ' <b>' + hm(min) + '</b>' +
+      (n ? ' · ' + n + ' ' + tr(n > 1 ? 'pomoN' : 'pomo1') : '') + '</div>';
+  }
+
+  /* temps restant pour n pomodoros, pauses comprises */
+  function leftSec(n) {
+    var foc = durSec('focus'), c = st.doneCount;
+    var sum = n && st.mode !== 'focus' ? st.rem : 0;
+    for (var i = 0; i < n; i++) {
+      sum += i === 0 && st.mode === 'focus' ? st.rem : foc;
+      c += 1;
+      if (i < n - 1) sum += durSec(st.preset === 'b' || c % cfgP.every === 0 ? 'long' : 'short');
+    }
+    return sum;
+  }
+
+  /* « Juste 5 minutes » : propose tant que rien n'est lance */
+  function canMini() {
+    return st.mode === 'focus' && !st.mini && !begun() && durSec('focus') >= 2 * MINI;
+  }
+
   /* ligne « Fin du focus / Fin de la pause » : liste des sons + bouton Ecouter */
   function slotOf(k) { return k === 'F' ? 'focus' : 'brk'; }
   function mineLabel(k) {
@@ -936,6 +1171,14 @@
     $('#p-toggle', root).onclick = toggleRun;
     $('#p-reset', root).onclick = resetTimer;
     $('#p-skip', root).onclick = function () { complete(true); };
+    if ($('#p-mini', root)) $('#p-mini', root).onclick = startMini;
+    if ($('#p-mini-no', root)) $('#p-mini-no', root).onclick = function () {
+      fresh('focus');
+      saveSt();
+      render();
+      emit('reset');
+      if (window.jdToast) window.jdToast(tr('kept').replace('{n}', MINI / 60));
+    };
 
     var mb = $('#p-menu-btn', root);
     if (mb) mb.onclick = function (e) {
@@ -946,9 +1189,7 @@
 
     var cd = $('#p-clr-done', root);
     if (cd) cd.onclick = function () {
-      tasks = tasks.filter(function (x) { return !x.checked; });
-      menuOpen = false;
-      saveT(); render();
+      dropTasks(function (x) { return x.checked; }, tr('cleared'));
     };
     var ua = $('#p-unchk-all', root);
     if (ua) ua.onclick = function () {
@@ -958,8 +1199,7 @@
     };
     var ca = $('#p-clr-all', root);
     if (ca) ca.onclick = function () {
-      tasks = []; st.activeId = null; menuOpen = false;
-      saveT(); saveSt(); render();
+      dropTasks(function () { return true; }, tr('cleared'));
     };
 
     Array.prototype.forEach.call(root.querySelectorAll('.pomo-from-b'), function (b) {
@@ -996,10 +1236,9 @@
       $('#ed-can', ed).onclick = function () { editId = null; render(); };
       var delBtn = $('#ed-del', ed);
       if (delBtn) delBtn.onclick = function () {
-        tasks = tasks.filter(function (x) { return x.id !== editId; });
-        if (st.activeId === editId) st.activeId = null;
+        var id = editId;
         editId = null;
-        saveT(); saveSt(); render();
+        dropTasks(function (x) { return x.id === id; }, tr('delOne'));
       };
       $('#ed-ok', ed).onclick = function () {
         var txt = $('#ed-txt', ed).value.trim();
@@ -1085,10 +1324,33 @@
       if (window.JustDoSons) window.JustDoSons.stop();
       saveS();
       sortTasks(); saveT();
-      if (!st.run) { st.rem = durSec(st.mode); saveSt(); }
+      if (!begun()) { fresh(st.mode); saveSt(); }
       dlg.close();
       render();
     };
+  }
+
+  /* Suppression de taches, avec « Annuler » */
+  function dropTasks(test, msg) {
+    var old = tasks.slice(), active = st.activeId;
+    var gone = old.filter(test);
+    menuOpen = false;
+    if (!gone.length) { render(); return; }
+    tasks = old.filter(function (x) { return !test(x); });
+    if (gone.some(function (x) { return x.id === active; })) st.activeId = null;
+    saveT(); saveSt(); render();
+    if (!window.jdToast) return;
+    window.jdToast(msg, tr('undo'), function () {
+      var del = store.get(KDEL, {}) || {};
+      gone.forEach(function (x) { delete del[x.id]; });
+      store.set(KDEL, del);
+      var have = {};
+      tasks.forEach(function (x) { have[x.id] = true; });
+      tasks = old.filter(function (x) { return !have[x.id]; }).concat(tasks);
+      st.activeId = active;
+      sortTasks();
+      saveT(); saveSt(); render();
+    });
   }
 
   window.pomoShow = function () { render(); };
@@ -1162,19 +1424,42 @@
     }
     if (o.ref) tk.ref = String(o.ref).slice(0, 60);
     saveT();
+    if (window.JustDoSons) window.JustDoSons.unlock();
+    var keep = st.run && st.mode === 'focus';
+    /* le meme focus, mis en pause : on le reprend ou il en etait */
+    var same = st.mode === 'focus' && begun() && st.activeId === tk.id;
+    if (!keep && !same) {
+      bank();
+      stopLoop();
+      fresh('focus');
+    }
     st.activeId = tk.id;
     st.link = fixLink({ title: title, color: o.color });
-    var keep = st.run && st.mode === 'focus';
-    if (!keep) {
-      stopLoop();
-      st.mode = 'focus';
-      st.rem = durSec('focus');
-      st.run = true;
-      st.endAt = Date.now() + st.rem * 1000;
-    }
+    if (st.mini === 2) st.mini = 0;
+    if (!keep) go();
     saveSt();
     if (window.setView) window.setView('pomo');
     else render();
-    if (!keep) startLoop();
+    if (!keep) emit('start');
   };
+
+  /* Au lancement : le minuteur reprend meme si on n'ouvre pas l'onglet
+     Focus ; s'il a fini pendant l'absence, il est compte et on le dit
+     (une fois l'ecran de demarrage parti). */
+  function wakeUp() {
+    dropStale();
+    if (!st.run) { paintTab(); return; }
+    var was = st.mode, min = Math.round(st.dur / 60), late = st.endAt && st.endAt <= Date.now();
+    syncClock();
+    if (st.run && !tickId) startLoop();
+    paintTab();
+    var v = $('#pomo-view');
+    if (v && !v.classList.contains('hidden')) render();
+    if (late && was === 'focus' && window.jdToast) {
+      var say = function () { window.jdToast(tr('lateF').replace('{n}', min)); };
+      if (window.JustDoAfter) window.JustDoAfter(say, 900); else say();
+    }
+  }
+  paintTab();
+  window.addEventListener('load', function () { setTimeout(wakeUp, 1500); });
 })();
