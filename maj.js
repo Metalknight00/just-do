@@ -13,45 +13,46 @@
 
   var NOTES = [
     {
-      v: '1.8.0',
+      v: '1.10.0',
       fr: {
-        title: 'Ton emploi du temps en une minute, ton focus sans distraction',
+        title: 'Un contrôle ? Donne la date, l\'app place tes révisions',
         items: [
-          'Emploi du temps en une minute : touche ou glisse sur tes heures de ' +
-          'cours, pas besoin des matières. Garde le doigt appuyé sur un cours ' +
-          'pour le déplacer. Gomme, Annuler, semaines A/B et tes vrais horaires ' +
-          '(8 h 00 – 8 h 55…). Planifier, Emploi du temps.',
-          'Mode moine : pendant le focus, l\'écran reste allumé et chaque sortie ' +
-          'de l\'app est comptée. Zéro sortie = focus parfait.',
-          'Ambiance : pluie, vagues, rivière, forêt, feu de bois ou café pendant ' +
-          'ton focus. De vrais enregistrements, même écran verrouillé.',
-          'Compte à rebours : « J-178 · Bac de français » en haut de l\'accueil, ' +
-          'chaque jour. Jusqu\'à 3 dates (examen, contrôle, vacances).',
-          '21 succès à débloquer dans Progrès : séries, focus, nuits, sport, ' +
-          'tâches… Les prochains sont à portée de main.',
-          'Raccourcis : garde le doigt appuyé sur l\'icône de Just do pour lancer ' +
-          'un focus ou noter ta journée en un geste. Sur ordinateur : touche ?.',
-          'Plus fluide : la barre du haut tient sur une ligne, et les boutons du ' +
-          'Pomodoro aussi.'
+          '«\u00a0J\'ai un examen\u00a0» : contrôle, partiel, oral ou bac. Tu donnes la ' +
+          'matière et la date, l\'app place tes séances avant le jour J et te ' +
+          'dit quoi faire à chacune. Tu en rates une ? Elle est replacée.',
+          'Ta journée, en plus clair : ce que tu fais maintenant, ce qu\'il te ' +
+          'reste à faire, puis la suite. Le tuto et les réglages sont en bas, ' +
+          'dans «\u00a0Réglages du planning\u00a0».',
+          'Écris «\u00a0maths demain 17h\u00a0» : la tâche se met au bon jour et à la ' +
+          'bonne heure.',
+          'Pas envie de t\'y mettre ? Dans Focus, lance juste 5 minutes. Après, ' +
+          'tu arrêtes ou tu continues.',
+          'Pluie, vagues, forêt, café… : de vrais sons pendant ton focus. Et le ' +
+          'mode moine compte combien de fois tu sors de l\'app.',
+          'Ton emploi du temps en une minute : glisse ton doigt sur tes heures ' +
+          'de cours, c\'est tout.',
+          'Et aussi : 21 succès dans Progrès, un compte à rebours sur ' +
+          'l\'accueil, et des raccourcis en gardant le doigt sur l\'icône de ' +
+          'Just do.'
         ]
       },
       en: {
-        title: 'Your timetable in a minute, your focus distraction-free',
+        title: 'Got a test? Give the date, the app plans your revision',
         items: [
-          'Timetable in a minute: tap or swipe over your class hours, no need ' +
-          'for subjects. Long-press a class to move it. Eraser, Undo, A/B weeks ' +
-          'and your real class times. Plan, Timetable.',
-          'Monk mode: during focus the screen stays on and every exit from the ' +
-          'app is counted. Zero exits = perfect focus.',
-          'Ambience: rain, waves, river, forest, fireplace or café during your ' +
-          'focus. Real recordings, even with the screen locked.',
-          'Countdown: "178 days · Final exams" at the top of the home screen, ' +
-          'every day. Up to 3 dates.',
-          '21 achievements to unlock in Progress: streaks, focus, nights, ' +
-          'workouts, tasks… The next ones are within reach.',
-          'Shortcuts: long-press the Just do icon to start a focus or log your ' +
-          'day in one move. On a computer: press ?.',
-          'Smoother: the top bar fits on one line, and so do the Pomodoro buttons.'
+          '"I have an exam": test, final, oral or big exam. Give the subject ' +
+          'and the date, the app places your sessions before the day and tells ' +
+          'you what to do in each one. Miss one? It gets moved.',
+          'Your day, made clearer: what you are doing now, what is left to do, ' +
+          'then what comes next. The tutorial and settings are at the bottom, ' +
+          'in "Schedule settings".',
+          'Type "maths tomorrow 5pm": the task goes to the right day and time.',
+          'Not feeling it? In Focus, start just 5 minutes. Then stop or keep ' +
+          'going.',
+          'Rain, waves, forest, café…: real sounds during your focus. And monk ' +
+          'mode counts how many times you leave the app.',
+          'Your timetable in a minute: swipe over your class hours, that\'s it.',
+          'Also: 21 achievements in Progress, a countdown on the home screen, ' +
+          'and shortcuts when you long-press the Just do icon.'
         ]
       }
     },
