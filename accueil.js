@@ -65,7 +65,7 @@
         exam: '{x} : 30 min par jour d\'ici là, ça fait {a}.',
         rank: 'Encore {n} points avant le rang {x}.'
       },
-      actLog: 'Noter {x}', actMini: '5 min de focus', ifThen: 'Si… alors… :', ifAdd: 'Ajoute ton « Si… alors… » pour ce créneau',
+      actLog: 'Noter {x}', actMini: '5 min de focus', ifThen: 'Ton plan :', ifAdd: 'Un plan contre la flemme',
       what: { sleep: 'mon sommeil', gym: 'ma séance', prod: 'mon travail' }
     },
     en: {
@@ -118,7 +118,7 @@
         exam: '{x}: 30 min a day until then adds up to {a}.',
         rank: '{n} points to go before {x}.'
       },
-      actLog: 'Log {x}', actMini: '5 min of focus', ifThen: 'If… then…:', ifAdd: 'Add your "If… then…" for this slot',
+      actLog: 'Log {x}', actMini: '5 min of focus', ifThen: 'Your plan:', ifAdd: 'A plan for lazy moments',
       what: { sleep: 'my sleep', gym: 'my workout', prod: 'my work' }
     }
   };
@@ -260,7 +260,7 @@
         '<span>' + esc(L.openPlan) + '</span>' + svg(ICO_ARR) + '</button>';
     const ift = !s || n.kind === 'after' ? ''
       : s.ifThen ? '<div class="hm-now-if"><b>' + esc(L.ifThen) + '</b> ' + esc(s.ifThen) + '</div>'
-        : (s.type === 'prod' || s.type === 'task' || s.type === 'school') && s.id
+        : (s.type === 'prod' || s.type === 'task') && s.id
           ? '<button type="button" class="hm-now-ifadd" data-ifedit="' + esc(s.id) + '">+ ' +
             esc(L.ifAdd) + '</button>' : '';
     const after = n.after

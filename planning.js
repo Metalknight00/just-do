@@ -2317,7 +2317,7 @@
         'aria-hidden="true"></i>' + t('Maintenant', 'Now') + '</span>' : '') +
       '<span class="pl-ev-title">' + esc(s.title || typeLabel(s.type)) +
       '</span><span class="pl-ev-sub">' + sub.join(' · ') + '</span>' +
-      (s.ifThen ? '<span class="pl-ev-if"><b>' + t('Si… alors…', 'If… then…') + '</b> ' +
+      (s.ifThen ? '<span class="pl-ev-if"><b>' + t('Ton plan :', 'Your plan:') + '</b> ' +
         esc(s.ifThen) + '</span>'
         : (state.hint ? '<span class="pl-ev-if add">+ ' + t('Un plan contre la flemme',
           'A plan for lazy moments') + '</span>' : '')) +
