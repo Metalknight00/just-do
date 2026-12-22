@@ -1075,7 +1075,7 @@
     var l = getLang();
     var nx = RANKS[st.rankId + 1] || null;
     return {
-      points: st.points, streak: st.streak, mult: st.mult,
+      points: st.points, streak: st.streak, mult: st.mult, min: st.rank.min,
       name: l === "en" ? st.rank.en : st.rank.fr, color: st.rank.color,
       quote: l === "en" ? st.rank.dEn : st.rank.dFr,
       next: nx ? { name: l === "en" ? nx.en : nx.fr, min: nx.min } : null,

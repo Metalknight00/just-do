@@ -31,8 +31,17 @@
   margin-top: 4px;
   font-size: 13.5px;
   color: var(--mut);
-  text-transform: capitalize;
 }
+.home-date::first-letter { text-transform: uppercase; }
+/* un fait vrai sur lui (accueil.js, fact) */
+.home-fact {
+  margin-top: 10px;
+  color: #d9dbea;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.home-fact:empty { display: none; }
 
 /* Sections */
 .home-sec { margin-bottom: 26px; }
@@ -465,14 +474,38 @@
 
 /* ===== Aujourd'hui : saisie rapide ===== */
 #hm-log-slot { margin-bottom: 26px; }
-.hm-log-n {
-  order: 2;
-  font-size: 11px;
-  letter-spacing: .06em;
-  color: var(--mut);
-  text-transform: none;
+/* ce qui est deja note aujourd'hui, en une ligne */
+.hm-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  text-align: left;
+  color: #cfd2e2;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.35;
 }
+.hm-done svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: rgba(45, 212, 123, .16);
+  fill: none;
+  stroke: #2dd47b;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hm-done:active { background: rgba(255, 255, 255, .04); }
+.hm-slot > .hm-done:first-child { margin-top: 0; }
+.still .hm-log-c, .still .hm-bilan { animation: none; }
 .hm-log-g {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

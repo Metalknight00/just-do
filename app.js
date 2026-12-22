@@ -234,6 +234,9 @@ const I18N = {
       'Une activité supprimée laisse ses anciennes cases en gris.',
     sessNone: 'Crée une activité pour pouvoir la choisir.',
     sessMulti: 'Tu peux en choisir plusieurs.',
+    sessAdd: '+ Ajouter', sessAddPh: 'Foot, danse, vélo…',
+    dayY: 'Hier', dayT: 'Aujourd\'hui', bedAt: 'Couché', upAt: 'Levé',
+    focusOf: 'Focus : ', entDel: 'Supprimé.', undo: 'Annuler',
     oldSession: 'Ancienne activité',
     perfTitle: 'Mode performance',
     perfDesc:
@@ -323,6 +326,9 @@ const I18N = {
       'A deleted activity leaves its old squares in grey.',
     sessNone: 'Create an activity to be able to pick it.',
     sessMulti: 'You can pick several.',
+    sessAdd: '+ Add', sessAddPh: 'Football, dance, cycling…',
+    dayY: 'Yesterday', dayT: 'Today', bedAt: 'In bed', upAt: 'Up',
+    focusOf: 'Focus: ', entDel: 'Deleted.', undo: 'Undo',
     oldSession: 'Old activity',
     perfTitle: 'Performance mode',
     perfDesc:
@@ -1543,56 +1549,183 @@ function ensurePresets() {
   w.appendChild(st);
   w.appendChild(pr);
 }
-function paintVal() {
+function paintVal(from) {
   const tr = TRACKERS[cur], el = $('#e-val');
-  el.textContent = fmtH(entryVal);
+  const txt = fmtH(entryVal), moved = el.textContent !== txt;
+  el.textContent = txt;
   el.className = 'tx-' + tr.rate(entryVal);
   $$('#e-presets .e-pre').forEach(b => {
     b.classList.toggle('on',
       Math.abs(+b.dataset.v - entryVal) < 0.01);
   });
+  /* sommeil : changer la duree deplace l'heure du coucher */
+  if (cur === 'sleep' && from !== 'hours') paintBed();
+  if (from && moved && !perfMode && !calmMotion() && el.animate) {
+    el.animate([{ transform: 'scale(1.09)' }, { transform: 'none' }],
+      { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
 }
-function openEntry(key) {
+
+/* --- Sommeil : « couché à / levé à » donnent la durée, et l'inverse --- */
+const KUP = 'justdo-lever';   /* derniere heure de lever, sur cet appareil */
+const toMin = s => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(s || '');
+  return m ? (+m[1] * 60 + +m[2]) % 1440 : null;
+};
+const toHM = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+function upTime() {
+  const u = toMin(store.get(KUP, ''));
+  if (u !== null) return u;
+  const p = store.get('justdo-discipline-plan', null);
+  const w = p && p.config ? toMin(p.config.wake) : null;
+  return w === null ? 420 : w;
+}
+function paintBed() {
+  const up = $('#e-up'), bed = $('#e-bed');
+  if (!up || !bed) return;
+  const u = toMin(up.value);
+  if (u === null) return;
+  bed.value = toHM((u - Math.round(entryVal * 60) % 1440 + 1440) % 1440);
+}
+function drawHours() {
+  const box = $('#e-hours');
+  if (cur !== 'sleep') { box.innerHTML = ''; return; }
+  box.innerHTML =
+    `<label><span>${escHTML(t('bedAt'))}</span>` +
+    '<input type="time" id="e-bed"></label><i aria-hidden="true"></i>' +
+    `<label><span>${escHTML(t('upAt'))}</span>` +
+    `<input type="time" id="e-up" value="${toHM(upTime())}"></label>`;
+  paintBed();
+}
+$('#e-hours').addEventListener('input', () => {
+  const b = toMin($('#e-bed').value), u = toMin($('#e-up').value);
+  if (b === null || u === null) return;
+  const m = (u - b + 1440) % 1440;
+  if (!m || m > TRACKERS.sleep.max * 60) return;
+  entryVal = Math.round(m / 60 * 100) / 100;
+  store.set(KUP, toHM(u));
+  paintVal('hours');
+});
+
+/* --- Valeur proposée quand le jour n'est pas encore noté ---
+   sommeil : sa nuit habituelle (milieu des 5 dernières) ; sport : comme le
+   même jour la semaine passée, sinon la dernière fois ; productivité : le
+   focus du jour. */
+function lastEntry(v, key) {
+  const k = Object.keys(data[v] || {}).filter(x => x < key).sort().pop();
+  return k ? data[v][k] : null;
+}
+const focusH = key => {
+  const by = (store.get('justdo-pomo-stats', {}) || {}).byDay || {};
+  return Math.round((parseInt(by[key], 10) || 0) / 60 * 100) / 100;
+};
+function guess(tr, key) {
+  if (cur === 'prod') return Math.min(tr.max, focusH(key)) || tr.def;
+  if (cur === 'sleep') {
+    const v = Object.keys(data.sleep).filter(x => x < key).sort().slice(-5)
+      .map(x => Number(data.sleep[x].value)).filter(x => x > 0).sort((a, b) => a - b);
+    return v.length ? v[Math.floor(v.length / 2)] : tr.def;
+  }
+  return tr.def;
+}
+function guessCats(tr, key) {
+  const ids = tr.cats.map(c => c[0]);
+  const wk = data.gym[iso(addDays(parseISO(key), -7))];
+  const l = catsOf(wk || lastEntry('gym', key)).filter(id => ids.includes(id));
+  return l.length ? l : ids.slice(0, 1);
+}
+
+/* « Nuit du 21 au 22 décembre » : on sait de quelle nuit on parle */
+function entryDate(key) {
+  const d = parseISO(key), y = d.getFullYear() !== today0().getFullYear();
+  if (cur === 'sleep') {
+    const p = addDays(d, -1), same = p.getMonth() === d.getMonth();
+    const m = x => x.toLocaleDateString(locale(), { month: 'long' });
+    const a = p.getDate() + (same ? '' : ' ' + m(p));
+    const b = d.getDate() + ' ' + m(d) + (y ? ' ' + d.getFullYear() : '');
+    return lang === 'fr' ? `Nuit du ${a} au ${b}` : `Night of ${a} to ${b}`;
+  }
+  return d.toLocaleDateString(locale(), {
+    weekday: 'long', day: 'numeric', month: 'long',
+    ...(y ? { year: 'numeric' } : {})
+  });
+}
+
+function drawCats() {
+  const tr = TRACKERS[cur];
+  const has = tr.cats && tr.cats.length;
+  if (!has && cur !== 'gym') { $('#e-cats').innerHTML = ''; return; }
+  $('#e-cats').innerHTML = (has ? tr.cats.map(([id, l]) =>
+    chipHTML('data-c', id, l[lang],
+      cur === 'gym' ? entryCats.indexOf(id) >= 0 : id === entryCat,
+      cur === 'gym' ? sessionColor(id) : null)
+  ).join('') : '') + (cur === 'gym'
+    ? `<button type="button" class="chip e-add">${escHTML(t('sessAdd'))}</button>` +
+      `<span class="cfg-hint e-multi">${escHTML(t(has ? 'sessMulti' : 'sessNone'))}</span>`
+    : '');
+}
+/* un sport qui manque : on l'ajoute ici, sans passer par « Mes activités » */
+function addSport(name) {
+  name = name.trim().replace(/\s+/g, ' ').slice(0, 24);
+  if (!name) { drawCats(); return; }
+  let s = cfg.sessions.find(x => x.name.toLowerCase() === name.toLowerCase());
+  if (!s) {
+    const used = cfg.sessions.map(x => x.color);
+    s = {
+      id: 's' + Date.now().toString(36),
+      name: name,
+      color: PAL.find(c => !used.includes(c)) || PAL[cfg.sessions.length % PAL.length]
+    };
+    cfg.sessions.push(s);
+    saveCfg();
+    syncTrackers();
+  }
+  if (entryCats.indexOf(s.id) < 0) entryCats.push(s.id);
+  drawCats();
+}
+
+function fillEntry(key) {
   ensurePresets();
   const tr = TRACKERS[cur], ex = data[cur][key];
   const has = tr.cats && tr.cats.length;
   editDate = key;
-  entryVal = ex ? ex.value : tr.def;
+  entryVal = ex ? ex.value : guess(tr, key);
   entryCat = ex ? ex.cat : (has ? tr.cats[0][0] : null);
   /* sport : plusieurs activites le meme jour */
   entryCats = cur === 'gym'
-    ? (ex ? catsOf(ex).slice() : (has ? [tr.cats[0][0]] : []))
+    ? (ex ? catsOf(ex).slice() : (has ? guessCats(tr, key) : []))
     : [];
   $('#e-title').textContent = tr.name[lang];
-  $('#e-date').textContent = longDate(parseISO(key));
+  $('#e-date').textContent = entryDate(key);
+  /* hier oublié : un toucher suffit (point = pas encore noté) */
+  const days = [['dayY', iso(addDays(today0(), -1))], ['dayT', iso(today0())]];
+  $('#e-day').innerHTML = days.some(d => d[1] === key)
+    ? days.map(d => `<button type="button" data-day="${d[1]}" class="` +
+      `${d[1] === key ? 'on' : ''}${data[cur][d[1]] ? '' : ' todo'}">` +
+      `${escHTML(t(d[0]))}</button>`).join('')
+    : '';
   $('#e-val-wrap').classList.toggle('hidden',
     tr.kind === 'binary');
-  const pr = $('#e-presets');
-  if (pr && tr.presets) {
-    pr.innerHTML = tr.presets.map(v =>
+  const pr = $('#e-presets'), fh = cur === 'prod' ? focusH(key) : 0;
+  pr.innerHTML = (fh ? `<button type="button" class="e-pre foc" data-v="${fh}">` +
+    `${escHTML(t('focusOf') + fmtH(fh))}</button>` : '') +
+    (tr.presets || []).filter(v => Math.abs(v - fh) > 0.01).map(v =>
       `<button type="button" class="e-pre" data-v="${v}">` +
       `${fmtH(v)}</button>`
     ).join('');
-  } else if (pr) {
-    pr.innerHTML = '';
-  }
-  if (has) {
-    $('#e-cats').innerHTML = tr.cats.map(([id, l]) =>
-      chipHTML('data-c', id, l[lang],
-        cur === 'gym' ? entryCats.indexOf(id) >= 0 : id === entryCat,
-        cur === 'gym' ? sessionColor(id) : null)
-    ).join('') + (cur === 'gym' && tr.cats.length > 1
-      ? `<span class="cfg-hint e-multi">${escHTML(t('sessMulti'))}</span>` : '');
-  } else if (cur === 'gym') {
-    $('#e-cats').innerHTML =
-      `<span class="cfg-hint">${escHTML(t('sessNone'))}</span>`;
-  } else {
-    $('#e-cats').innerHTML = '';
-  }
+  drawCats();
+  drawHours();
   $('#e-del').classList.toggle('hidden', !ex);
   if (tr.kind !== 'binary') paintVal();
+}
+function openEntry(key) {
+  fillEntry(key);
   $('#entry-dlg').showModal();
 }
+$('#e-day').onclick = e => {
+  const b = e.target.closest('[data-day]');
+  if (b && b.dataset.day !== editDate) fillEntry(b.dataset.day);
+};
 $('#fab').onclick = () => {
   page = defaultPage();
   renderTracker();
@@ -1602,17 +1735,32 @@ $('#e-val-wrap').onclick = e => {
   const p = e.target.closest('[data-v]');
   if (p) {
     entryVal = +p.dataset.v;
-    paintVal();
+    paintVal('tap');
     return;
   }
   const b = e.target.closest('[data-d]');
   if (!b) return;
   const tr = TRACKERS[cur];
   const v = entryVal + Number(b.dataset.d) * tr.step;
-  entryVal = Math.min(tr.max, Math.max(0, v));
-  paintVal();
+  entryVal = Math.min(tr.max, Math.max(0, Math.round(v * 100) / 100));
+  paintVal('tap');
 };
 $('#e-cats').onclick = e => {
+  const add = e.target.closest('.e-add');
+  if (add) {
+    const inp = document.createElement('input');
+    inp.className = 'e-new';
+    inp.maxLength = 24;
+    inp.placeholder = t('sessAddPh');
+    inp.enterKeyHint = 'done';
+    let done = false;
+    const ok = () => { if (!done) { done = true; addSport(inp.value); } };
+    inp.onkeydown = k => { if (k.key === 'Enter') { k.preventDefault(); ok(); } };
+    inp.onblur = ok;
+    add.replaceWith(inp);
+    inp.focus();
+    return;
+  }
   const b = e.target.closest('[data-c]');
   if (!b) return;
   const id = b.dataset.c;
@@ -1654,10 +1802,22 @@ $('#e-save').onclick = () => {
   renderTracker();
 };
 $('#e-del').onclick = () => {
-  delete data[cur][editDate];
+  const v = cur, k = editDate, old = data[v][k];
+  /* la serie, les rangs et la synchro suivent aussi une suppression */
+  const told = () => document.dispatchEvent(new CustomEvent('justdo:action',
+    { detail: { kind: 'entry', date: k } }));
+  delete data[v][k];
   saveData();
   $('#entry-dlg').close();
   renderTracker();
+  told();
+  window.jdToast(t('entDel'), t('undo'), () => {
+    if (!data[v]) return;
+    data[v][k] = old;
+    saveData();
+    if (cur === v) renderTracker();
+    told();
+  });
 };
 $('#e-cancel').onclick = () => $('#entry-dlg').close();
 $('#entry-dlg').addEventListener('click', e => {

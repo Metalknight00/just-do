@@ -293,7 +293,7 @@
   const K_LATER = 'justdo-notif-later';
   const GX = {
     fr: {
-      cardT: 'Active les rappels', cardS: 'Un seul rappel le soir si ta série est en danger. Jamais plus.',
+      cardT: 'Active les rappels', cardS: 'Ton objectif le matin, un rappel le soir si ta série est en danger, et la fin de ton minuteur. Tu règles tout dans Paramètres.',
       go: 'Activer', later: 'Plus tard', ok: 'OK', retry: 'C\'est fait, réessayer',
       gT: 'Activer les rappels',
       ios: { intro: 'Sur iPhone, les rappels marchent seulement quand Just do est installé sur ton écran d\'accueil.',
@@ -321,7 +321,7 @@
       copy: 'Copier l\'adresse', copied: 'Adresse copiée'
     },
     en: {
-      cardT: 'Turn on reminders', cardS: 'One reminder in the evening if your streak is in danger. Never more.',
+      cardT: 'Turn on reminders', cardS: 'Your goal in the morning, an evening reminder if your streak is in danger, and the end of your timer. Change it all in Settings.',
       go: 'Turn on', later: 'Later', ok: 'OK', retry: 'Done, try again',
       gT: 'Turn on reminders',
       ios: { intro: 'On iPhone, reminders only work when Just do is installed on your Home Screen.',

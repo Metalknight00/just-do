@@ -182,7 +182,7 @@
   const TX = {
     fr: {
       title: 'Ta série', days: 'jours', day: 'jour', best: 'Record',
-      jokers: 'Jokers', jokerNext: 'Prochain joker dans {n} {d} actif(s)',
+      jokers: 'Jokers', jokerNext: 'Prochain joker dans {n} {d}', act1: 'jour actif', actN: 'jours actifs',
       jokerFull: 'Tu as le maximum de jokers.',
       how: 'Comment ça marche',
       how1: 'Un jour compte dès que tu fais une action : noter une habitude, faire 5 minutes de focus ou cocher une tâche dans Planifier.',
@@ -194,7 +194,7 @@
     },
     en: {
       title: 'Your streak', days: 'days', day: 'day', best: 'Best',
-      jokers: 'Jokers', jokerNext: 'Next joker in {n} active {d}',
+      jokers: 'Jokers', jokerNext: 'Next joker in {n} {d}', act1: 'active day', actN: 'active days',
       jokerFull: 'You have the maximum number of jokers.',
       how: 'How it works',
       how1: 'A day counts as soon as you take one action: log a habit, do 5 minutes of focus or tick a task in Plan.',
@@ -226,7 +226,7 @@
       esc(x.d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric' })) + '"></i>').join('');
     const jk = [0, 1].map((i) => '<span class="sr-jk' + (i < r.jokers ? ' on' : '') + '">' + SHIELD + '</span>').join('');
     const next = r.jokers >= JOKER_MAX ? L.jokerFull
-      : L.jokerNext.replace('{n}', r.toJoker).replace('{d}', r.toJoker > 1 ? L.days : L.day);
+      : L.jokerNext.replace('{n}', r.toJoker).replace('{d}', r.toJoker > 1 ? L.actN : L.act1);
     dlg.innerHTML = '<div class="dlg-in sr">' +
       '<div class="sr-top"><span class="sr-fl">' + FLAME + '</span>' +
       '<div><div class="sr-n">' + r.count + ' <small>' + esc(r.count > 1 ? L.days : L.day) + '</small></div>' +

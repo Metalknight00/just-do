@@ -26,7 +26,8 @@
       cancel: 'Annuler', kicker: 'Ton vœu', tap: 'Touche pour continuer',
       change: 'changer mon vœu', vote: '+1 vote pour ton vœu',
       votes: '{n} votes cette semaine pour la personne que tu veux devenir',
-      vote1: '1 vote cette semaine pour la personne que tu veux devenir'
+      vote1: '1 vote cette semaine pour la personne que tu veux devenir',
+      vote0: 'Pas encore de vote cette semaine. Noter ta nuit en est déjà un.'
     },
     en: {
       q1: 'What is your goal?', q2: 'Who do you want to become?',
@@ -35,7 +36,8 @@
       cancel: 'Cancel', kicker: 'Your vow', tap: 'Tap to continue',
       change: 'change my vow', vote: '+1 vote for your vow',
       votes: '{n} votes this week for the person you want to become',
-      vote1: '1 vote this week for the person you want to become'
+      vote1: '1 vote this week for the person you want to become',
+      vote0: 'No vote yet this week. Logging your sleep already counts as one.'
     }
   };
   function T() {
@@ -262,7 +264,7 @@
   }
   function votesText(n) {
     var L = T();
-    return n === 1 ? L.vote1 : L.votes.replace('{n}', n);
+    return !n ? L.vote0 : n === 1 ? L.vote1 : L.votes.replace('{n}', n);
   }
 
   var lastVotes = null;

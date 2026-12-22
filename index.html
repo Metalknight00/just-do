@@ -201,15 +201,19 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
 
   <dialog id="entry-dlg">
     <div class="dlg-in">
-      <div class="dlg-head">
-        <h3 id="e-title"></h3>
-        <span id="e-date"></span>
+      <div class="dlg-head e-head">
+        <div class="e-tt">
+          <h3 id="e-title"></h3>
+          <span id="e-date"></span>
+        </div>
+        <div id="e-day" class="e-day"></div>
       </div>
       <div id="e-val-wrap" class="e-val-wrap">
         <button class="step" data-d="-1">−</button>
         <div id="e-val"></div>
         <button class="step" data-d="1">+</button>
       </div>
+      <div id="e-hours" class="e-hours"></div>
       <div id="e-cats" class="chips"></div>
       <div class="dlg-actions">
         <button id="e-del" class="ghost danger"
@@ -217,7 +221,7 @@ animation:bsTxt .9s .25s cubic-bezier(.22,1,.36,1) both}
         <span class="sp"></span>
         <button id="e-cancel" class="ghost"
           data-t="cancel"></button>
-        <button id="e-save" class="primary"
+        <button id="e-save" class="primary" autofocus
           data-t="save"></button>
       </div>
     </div>
