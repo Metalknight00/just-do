@@ -571,9 +571,56 @@
 .hm-bilan-go { display: inline-flex; align-items: center; gap: 4px; font-size: 13px;
   font-weight: 700; color: #ff8a8c; }
 
+/* un bandeau juste au-dessus de « A noter » : meme ecart qu'ailleurs */
+.hm-bilan + .hm-log, .hm-exam + .hm-log { margin-top: 26px; }
+.hm-bilan + .hm-cd, .hm-exam + .hm-cd { margin-top: 12px; }
+
+/* Prochain controle : compte a rebours et revisions */
+.hm-exam {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  text-align: left;
+  border: 1px solid color-mix(in srgb, var(--tc) 40%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tc) 15%, transparent),
+    color-mix(in srgb, var(--tc) 3%, transparent) 70%), var(--panel);
+  animation: homeIn .5s var(--ease) .2s backwards;
+}
+.hm-exam-j {
+  flex: none;
+  min-width: 52px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tc) 22%, #0a0a11);
+  color: color-mix(in srgb, var(--tc) 45%, #fff);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.hm-exam.soon .hm-exam-j { background: var(--tc); color: #08080d; }
+.hm-exam-t { flex: 1; min-width: 0; }
+.hm-exam-t b { display: block; color: var(--txt); font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; }
+.hm-exam-t small { display: block; margin-top: 2px; color: var(--mut); font-size: 12.5px; }
+.hm-exam svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: color-mix(in srgb, var(--tc) 60%, #fff);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* Mode Performance */
 html.perf-mode .hm-now, html.perf-mode .hm-log-c, html.perf-mode .hm-bilan,
-html.perf-mode .hm-live { animation: none !important; }
+html.perf-mode .hm-exam, html.perf-mode .hm-live { animation: none !important; }
 html.perf-mode .hm-now { box-shadow: none !important; }
 html.perf-mode #home-view:not(.hidden),
 html.perf-mode .home-app {
@@ -598,7 +645,7 @@ html.perf-mode .home-feat:hover .home-arrow {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hm-now, .hm-log-c, .hm-bilan, .hm-live, .hm-now-bar i,
+  .hm-now, .hm-log-c, .hm-bilan, .hm-exam, .hm-live, .hm-now-bar i,
   .home-app, .home-ico, .home-ico::after, .home-arrow {
     animation: none !important;
     transition: none !important;

@@ -150,8 +150,14 @@ try:
     click(b, '#acc-dlg [data-amode="login"]')
     fill(b, '#acc-email', 'test@example.invalid')
     fill(b, '#acc-pass', 'mdp-de-test')
+    b.ev("window.__avant=1;true")
     click(b, '#acc-submit')
-    b.wait(2.5)   # connexion puis rechargement de la page
+    # connexion, puis la page se recharge (plus lent si l'ordinateur travaille)
+    r.check('la page se recharge avec le compte', b.until(
+        "!window.__avant && document.readyState==='complete' && "
+        "!!document.getElementById('acc-chip') && "
+        "!!localStorage.getItem('justdo-auth-session')", 15))
+    b.wait(0.8)
     r.check('connecte (simulation)', b.ev(
         "!!localStorage.getItem('justdo-auth-session')"))
     click(b, '#acc-chip')

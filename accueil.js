@@ -239,6 +239,7 @@
         esc(L.done) + '</span>' : '';
     const focus = s && s.focus && n.kind !== 'after'
       ? '<button type="button" class="hm-now-go" data-focus="' + esc(s.focus) +
+        '" data-ref="' + esc(s.ref || '') +
         '" data-c="' + esc(c) + '" data-m="' + (s.mins || 0) + '">' + svg(ICO_PLAY) +
         '<span>' + esc(L.focus) + '</span></button>'
       : '<button type="button" class="hm-now-go ghosty" data-home="plan">' +
@@ -288,7 +289,8 @@
   /* ---------- Cartes du moment (3 au plus, par priorite) ----------
      1. « Jamais deux fois » : hier rate (ou sauve par un joker), rien
         aujourd'hui. 2. Serie en danger : le soir, rien aujourd'hui.
-     3. Bilan pret. Elles n'apparaissent que si elles servent. */
+     3. Prochain controle (3 semaines avant). 4. Bilan pret. Elles
+     n'apparaissent que si elles servent. */
   function actButtons(L) {
     const ks = ['sleep', 'prod', 'gym'];
     const k = ks.find(x => !(app.today && app.today(x))) || 'prod';
@@ -316,12 +318,28 @@
         esc(L.dangerT.replace('{n}', r.count)) + '</b></div><p>' + esc(L.dangerS.replace('{h}', h)) + '</p>' +
         actButtons(L) + '</div>');
     }
+    const x = examCard();
+    if (x) out.push(x);
     const b = bilanBanner(L);
     if (b) out.push(b);
     /* la moins prioritaire : activer les rappels */
     const nt = window.JustDoNotif && window.JustDoNotif.homeCardHTML();
     if (nt) out.push(nt);
     return out.slice(0, 3).join('');
+  }
+
+  /* « J-5 · Contrôle de Maths · révisions 1/3 » : ouvre le planning */
+  function examCard() {
+    let e = null;
+    try {
+      e = window.JustDoPlan && window.JustDoPlan.exam ? window.JustDoPlan.exam() : null;
+    } catch (err) { e = null; }
+    if (!e) return '';
+    return '<button type="button" class="hm-exam' + (e.days <= 3 ? ' soon' : '') +
+      '" data-home="plan" style="--tc:' + okColor(e.color) + '"><span class="hm-exam-j">' +
+      esc(e.tag) + '</span><span class="hm-exam-t"><b>' + esc(e.name) + '</b><small>' +
+      esc(e.when) + '</small>' + (e.text ? '<small>' + esc(e.text) + '</small>' : '') +
+      '</span>' + svg(ICO_ARR) + '</button>';
   }
 
   function bilanBanner(L) {
@@ -501,7 +519,7 @@
       if (typeof window.pomoFocus === 'function') {
         const m = +f.dataset.m || 0;
         morph(f.closest('.hm-now'), () => window.pomoFocus({
-          title: f.dataset.focus, color: f.dataset.c,
+          title: f.dataset.focus, color: f.dataset.c, ref: f.dataset.ref || '',
           est: m ? Math.max(1, Math.round(m / 30)) : 1
         }));
       }

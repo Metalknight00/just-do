@@ -57,6 +57,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_rappels_push.py` | rappels du planning quand l'appli est fermée : activation, liste envoyée au serveur (avec et sans compte), réglages, refus, Opera, notification reçue par le service worker et clics |
 | `t_liste.py` | mode Liste : ajout rapide, les 3 importantes, plus tard, report au lendemain, lien avec le Pomodoro, retour au planning, téléphone, anglais |
 | `t_vacances.py` | vacances scolaires : zones, calendrier intégré et officiel, période ajoutée à la main, pas de rappel de cours ces jours-là |
+| `t_controles.py` | contrôles et examens : fenêtre, révisions placées dans les moments libres, changements, « Replacer », accueil, semaine, mois, rappels, agenda, image, mode Liste, téléphone, anglais |
 | `t_nouveautes_180.py` | plusieurs sports le même jour, fête de la série, export en image, sonneries et musique de l'appareil |
 | `t_methodes.py` | méthodes de révision et ressources de chaque matière |
 | `t_nouveautes.py` | nouveautés de la 1.6.0 : premier lancement guidé, vœu (« Plus tard » retenu), 4 onglets, série unique et jokers, Progrès, bilan de la semaine, « Si… alors… », Focus, export vers l'agenda, page pub, confidentialité, aucune mesure d'audience |

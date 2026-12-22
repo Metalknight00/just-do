@@ -77,6 +77,8 @@ try:
     r.check('PC : bouton « Rappels » et bandeau pour les activer', b.ev(
         "!!document.querySelector('#plan-view [data-act=\"remind\"]') && "
         "!!document.querySelector('#plan-view .pl-rem-ban [data-act=\"remOn\"]')"))
+    r.check('PC : bloc « Contrôles et examens »', b.ev(
+        "!!document.querySelector('#plan-view .pl-exs [data-act=\"exAdd\"]')"))
     b.wait(0.6)
     b.shot('en-ligne-1-pc-planning')
     b.ev("setView('meth');true")

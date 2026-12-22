@@ -619,6 +619,19 @@
         });
         plan.agenda = ag;
         plan.someday = sd;
+        // Controles : pour chacun, la version modifiee le plus recemment
+        // gagne ; supprime apres sa derniere modification, il ne revient
+        // pas. Une copie sans « exams » (version d'avant la v1.9.0) n'en
+        // supprime aucun.
+        var exs = {};
+        [plan, other].forEach(function (p) {
+          (Array.isArray(p.exams) ? p.exams : []).forEach(function (x) {
+            if (!x || !x.id) return;
+            if (!exs[x.id] || tsOf(x) > tsOf(exs[x.id])) exs[x.id] = x;
+          });
+        });
+        plan.exams = Object.keys(exs).map(function (id) { return exs[id]; })
+          .filter(function (x) { return !(rem[x.id] && rem[x.id] >= tsOf(x)); });
         plan.deleted = rem;
         plan.removed = keysOf(base.removed, true);
         // liste ou planning : choix garde si la copie la plus recente vient

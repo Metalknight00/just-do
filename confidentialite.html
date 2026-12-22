@@ -39,7 +39,7 @@ html[lang=fr] [data-l=fr],html[lang=en] [data-l=en]{display:block}
 <h1>Confidentialité</h1>
 <p class="date">Dernière mise à jour : décembre 2026</p>
 <section><h2>Tes données restent sur ton téléphone</h2>
-<p>Tout ce que tu notes dans Just do (sommeil, sport, travail, Pomodoro, planning, emploi du temps, ton vœu) est enregistré dans la mémoire de ton navigateur, sur ton appareil. Personne d'autre n'y a accès. Si tu effaces les données du site, elles disparaissent : pense à la sauvegarde dans Paramètres.</p></section>
+<p>Tout ce que tu notes dans Just do (sommeil, sport, travail, Pomodoro, planning, emploi du temps, contrôles, ton vœu) est enregistré dans la mémoire de ton navigateur, sur ton appareil. Personne d'autre n'y a accès. Si tu effaces les données du site, elles disparaissent : pense à la sauvegarde dans Paramètres.</p></section>
 <section><h2>Compte (facultatif)</h2>
 <p>Si tu crées un compte, ton adresse e-mail, ton pseudo et une copie de ta progression sont stockés chez Supabase pour la synchroniser entre tes appareils. Sans compte, rien n'est envoyé. Si tu demandes un nouveau mot de passe, Supabase t'envoie un e-mail avec un lien.</p>
 <p>Tu peux supprimer ton compte et sa copie dans le cloud à tout moment : <b>Compte → Supprimer mon compte</b>. Les données enregistrées sur ton appareil n'y sont pas touchées.</p></section>
@@ -49,7 +49,7 @@ html[lang=fr] [data-l=fr],html[lang=en] [data-l=en]{display:block}
 <p>Si tu utilises l'onglet Amis du classement, le serveur (Supabase) garde ton code ami, la liste de tes amis et, pour eux seulement, ton rang, tes points, ta série et l'heure de ta dernière mise à jour. Tes amis voient aussi ton pseudo. Quelqu'un devient ton ami seulement avec ton code ou ton lien. Tu peux retirer un ami ou changer de code quand tu veux. Rien n'est public, et tout part avec la suppression de ton compte.</p></section>
 <section><h2>Rappels (facultatifs)</h2>
 <p>Si tu actives les rappels, ton navigateur crée un abonnement aux notifications. Pour t'envoyer chaque rappel au bon moment, le serveur (Supabase) garde cet abonnement avec ton fuseau horaire, ta langue, les heures choisies, ton dernier jour actif, ta série et, quand un Pomodoro tourne, son heure de fin (et ton compte, si tu es connecté).</p>
-<p>Rappels du planning : le serveur garde aussi l'heure et le type (travail, sport, cours…) de ce que tu as prévu dans les 14 prochains jours. Avec un compte, il garde en plus les titres et les salles, pour écrire la notification sur tous tes appareils. Sans compte, les titres ne quittent pas ton appareil. Ton vœu n'est jamais envoyé pour les rappels : ton appareil l'ajoute lui-même.</p>
+<p>Rappels du planning : le serveur garde aussi l'heure et le type (travail, sport, cours…) de ce que tu as prévu dans les 14 prochains jours. Avec un compte, il garde en plus les titres, les salles et la date de tes contrôles, pour écrire la notification sur tous tes appareils. Sans compte, les titres ne quittent pas ton appareil. Ton vœu n'est jamais envoyé pour les rappels : ton appareil l'ajoute lui-même.</p>
 <p>Le message passe, chiffré, par le service de notifications de ton navigateur (Google, Apple, Mozilla ou Microsoft). Désactiver les rappels efface l'abonnement du serveur, et la liste de ton planning quand plus aucun de tes appareils n'en a besoin. Si tu supprimes ton compte, cette liste est effacée et l'abonnement n'y est plus lié : il reste sur cet appareil, sans nom, jusqu'à ce que tu désactives les rappels.</p></section>
 <section><h2>Images à partager</h2>
 <p>L'image du bilan, de ta journée ou de tes résultats est fabriquée sur ton appareil. Elle n'est envoyée nulle part, sauf si tu choisis de la partager.</p></section>
@@ -69,7 +69,7 @@ html[lang=fr] [data-l=fr],html[lang=en] [data-l=en]{display:block}
 <h1>Privacy</h1>
 <p class="date">Last updated: December 2026</p>
 <section><h2>Your data stays on your phone</h2>
-<p>Everything you log in Just do (sleep, workouts, study, Pomodoro, plan, timetable, your vow) is stored in your browser's storage, on your device. Nobody else can access it. If you clear the site's data, it is gone: use the backup in Settings.</p></section>
+<p>Everything you log in Just do (sleep, workouts, study, Pomodoro, plan, timetable, tests, your vow) is stored in your browser's storage, on your device. Nobody else can access it. If you clear the site's data, it is gone: use the backup in Settings.</p></section>
 <section><h2>Account (optional)</h2>
 <p>If you create an account, your email, your username and a copy of your progress are stored with Supabase to sync it across your devices. Without an account, nothing is sent. If you ask for a new password, Supabase emails you a link.</p>
 <p>You can delete your account and its cloud copy at any time: <b>Account → Delete my account</b>. The data saved on your device is not touched.</p></section>
@@ -79,7 +79,7 @@ html[lang=fr] [data-l=fr],html[lang=en] [data-l=en]{display:block}
 <p>If you use the Friends tab of the leaderboard, the server (Supabase) keeps your friend code, your list of friends and, for them only, your rank, points, streak and the time of your last update. Your friends also see your username. Someone becomes your friend only with your code or your link. You can remove a friend or change your code at any time. Nothing is public, and everything goes when you delete your account.</p></section>
 <section><h2>Reminders (optional)</h2>
 <p>If you turn on reminders, your browser creates a notification subscription. To send each reminder at the right time, the server (Supabase) keeps this subscription with your time zone, language, chosen hours, last active day, streak and, while a Pomodoro is running, its end time (and your account, if you are signed in).</p>
-<p>Schedule reminders: the server also keeps the time and type (study, workout, class…) of what you planned for the next 14 days. With an account, it also keeps titles and rooms, to write the notification on all your devices. Without an account, titles never leave your device. Your vow is never sent for reminders: your device adds it itself.</p>
+<p>Schedule reminders: the server also keeps the time and type (study, workout, class…) of what you planned for the next 14 days. With an account, it also keeps titles, rooms and the date of your tests, to write the notification on all your devices. Without an account, titles never leave your device. Your vow is never sent for reminders: your device adds it itself.</p>
 <p>The message goes, encrypted, through your browser's notification service (Google, Apple, Mozilla or Microsoft). Turning reminders off deletes the subscription from the server, and the list of your schedule once none of your devices needs it. If you delete your account, this list is deleted and the subscription is unlinked from it: it stays on this device, without a name, until you turn reminders off.</p></section>
 <section><h2>Images to share</h2>
 <p>The image of your recap, your day or your results is made on your device. It is sent nowhere, unless you choose to share it.</p></section>

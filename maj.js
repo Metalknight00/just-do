@@ -18,6 +18,45 @@
 
   var NOTES = [
     {
+      v: '1.9.0',
+      hero: 'exam',
+      fr: {
+        title: 'Tes contrôles, préparés à temps',
+        items: [
+          'Note un contrôle, avec sa matière et sa date : tes révisions se ' +
+          'placent toutes seules 7, 3 et 1 jours avant, et plus tôt pour un ' +
+          'examen. C\'est dans Planifier, « Contrôles et examens ».',
+          'Chaque révision prend une place libre de ta journée : après les ' +
+          'cours, jamais pendant le sport ou un repas. Si les rappels sont ' +
+          'activés, une notification te prévient à l\'heure.',
+          'Une révision manquée ? Touche « Replacer » : elle trouve un autre ' +
+          'moment avant le contrôle.',
+          'Le compte à rebours est sur l\'accueil, et tes contrôles sont ' +
+          'marqués dans la semaine et dans le mois.',
+          'Et aussi : une tâche à heure fixe a maintenant sa place dans ta ' +
+          'journée, et la semaine n\'est plus coupée sur les petits écrans ' +
+          'd\'ordinateur.'
+        ]
+      },
+      en: {
+        title: 'Ready for your tests, in time',
+        items: [
+          'Add a test with its subject and date: your study sessions are ' +
+          'placed by themselves 7, 3 and 1 days before, and earlier for an ' +
+          'exam. It is in Plan, "Tests and exams".',
+          'Each session takes a free moment of your day: after classes, ' +
+          'never during a workout or a meal. If reminders are on, a ' +
+          'notification tells you when it is time.',
+          'Missed a session? Tap "Reschedule": it finds another moment ' +
+          'before the test.',
+          'The countdown is on the home page, and your tests are marked in ' +
+          'the week and in the month.',
+          'Also: a task with a set time now has its place in your day, and ' +
+          'the week is no longer cut off on small computer screens.'
+        ]
+      }
+    },
+    {
       v: '1.8.0',
       hero: 'notif',
       fr: {
@@ -408,6 +447,22 @@
     }).join('') + '</div>';
   }
 
+  /* Annonce des controles (v1.9.0) : les revisions se cochent une a une,
+     jusqu'au jour du controle. */
+  function examHero(L) {
+    var fr = L !== 'en';
+    var ok = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+    var step = function (i, c, ico, txt) {
+      return '<span class="mjx-s' + c + '" style="--i:' + i + '"><i><svg viewBox="0 0 24 24">' +
+        ico + '</svg></i><small>' + esc(txt) + '</small></span>';
+    };
+    return '<div class="mjx" aria-hidden="true">' + [7, 3, 1].map(function (n, i) {
+      return step(i, '', ok, (fr ? 'J-' : 'D-') + n);
+    }).join('') + step(3, ' mjx-e', '<path d="M12 5L2.5 9.5 12 14l9.5-4.5z"/>' +
+      '<path d="M6.5 11.8V16c0 1.4 2.5 2.7 5.5 2.7s5.5-1.3 5.5-2.7v-4.2"/>',
+      fr ? 'Contrôle' : 'Test') + '</div>';
+  }
+
   /* Annonce des rappels (v1.8.0) : deux notifications arrivent l'une apres
      l'autre, comme sur le telephone. */
   function notifHero(L) {
@@ -506,6 +561,7 @@
     var hero = list[0].hero === 'board' ? boardHero() :
       list[0].hero === 'tabs' ? tabsHero() :
       list[0].hero === 'notif' ? notifHero(L) :
+      list[0].hero === 'exam' ? examHero(L) :
       '<div class="maj-ico">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<circle cx="12" cy="12" r="9"/>' +

@@ -360,3 +360,33 @@ html.perf-mode .maj-dot {
 @keyframes mjnIn { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
 html.perf-mode .mjn-c { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mjn-c { animation: none; } }
+
+/* ---------- Annonce v1.9.0 : les revisions, jusqu'au controle ---------- */
+.mjx {
+  position: relative; display: flex; justify-content: space-between;
+  width: min(290px, 100%); margin: 6px auto 18px;
+}
+.mjx::before, .mjx::after {
+  content: ''; position: absolute; top: 20px; left: 30px; right: 30px; height: 3px;
+  border-radius: 3px; background: rgba(255, 255, 255, .1);
+}
+.mjx::after {
+  background: linear-gradient(90deg, #5ee09a 60%, #ffb86b); transform-origin: left;
+  animation: mjxLine 1.9s ease-in-out .5s both;
+}
+.mjx-s { position: relative; z-index: 1; display: grid; justify-items: center; gap: 7px; width: 60px; }
+.mjx-s i {
+  width: 43px; height: 43px; display: grid; place-items: center; border-radius: 50%;
+  border: 1.5px solid #5ee09a; background: #10241b; color: #5ee09a;
+  animation: mjxPop .5s cubic-bezier(.2, .9, .25, 1.35) both;
+  animation-delay: calc(.35s + var(--i) * .6s);
+}
+.mjx-s svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.mjx-s small { color: #a9abbd; font-size: 12.5px; font-weight: 650; }
+.mjx-e i { border-color: #ffb86b; border-radius: 14px; background: #ffb86b; color: #1d1204; }
+.mjx-e svg { stroke-width: 1.9; }
+.mjx-e small { color: #ffd3a1; }
+@keyframes mjxPop { from { opacity: 0; transform: scale(.4); } }
+@keyframes mjxLine { from { transform: scaleX(0); } }
+html.perf-mode .mjx::after, html.perf-mode .mjx-s i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mjx::after, .mjx-s i { animation: none; } }

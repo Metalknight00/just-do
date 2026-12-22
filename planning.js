@@ -1,4 +1,4 @@
-/* Just do - planning.js v1.8.0
+/* Just do - planning.js v1.9.0
    Planifier la discipline : le prolongement de l'emploi du temps.
    - L'eleve donne son emploi du temps (photo, fichier .ics, ou a la main)
    - l'app en deduit ses cours et propose une journee du reveil au coucher
@@ -327,6 +327,41 @@
     return out;
   }
 
+  /* ---------- Controles et examens (voir 4c) ----------
+     { id, kind: 'test' (controle) ou 'exam', subject, topic (chapitre), date,
+       start, end (null : sans heure), offs: [7, 3, 1] (jours avant), dur
+       (minutes d'une revision), ts } */
+  const EX_DEF = {
+    test: { offs: [7, 3, 1], dur: 45 },
+    exam: { offs: [21, 14, 7, 3, 1], dur: 60 }
+  };
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  function fixExam(x) {
+    if (!x || typeof x !== 'object' || !/^ex_[a-z0-9]+$/.test(x.id || '') ||
+        !DATE_RE.test(x.date || '')) return null;
+    const subject = String(x.subject || '').trim().slice(0, 60);
+    if (!subject) return null;
+    const kind = x.kind === 'exam' ? 'exam' : 'test';
+    const min = (v) => (v == null || !isFinite(v) ? null
+      : Math.max(0, Math.min(1439, Math.round(Number(v)))));
+    const start = min(x.start);
+    let end = start == null ? null : min(x.end);
+    if (start != null && (end == null || end <= start)) end = Math.min(1439, start + 60);
+    const offs = {};
+    (Array.isArray(x.offs) ? x.offs : EX_DEF[kind].offs).forEach((n) => {
+      const v = Math.round(Number(n));
+      if (v >= 1 && v <= 60) offs[v] = true;
+    });
+    return {
+      id: x.id, kind: kind, subject: subject,
+      topic: String(x.topic || '').trim().slice(0, 80), date: x.date,
+      start: start, end: end,
+      offs: Object.keys(offs).map(Number).sort((a, b) => b - a),
+      dur: Math.max(15, Math.min(180, Math.round(Number(x.dur)) || EX_DEF[kind].dur)),
+      ts: Number(x.ts) || 0
+    };
+  }
+
   function blankData() {
     return {
       version: 2, updated: Date.now(), config: defaultConfig(),
@@ -337,6 +372,8 @@
       mode: null,
       /* taches « plus tard », sans date */
       someday: [],
+      /* controles et examens ; leurs revisions sont dans l'agenda */
+      exams: [],
       /* 1 : semaine lue avec les regles de la v1.8.0 (voir adoptWeek). Une
          version plus ancienne enleve ce repere quand elle enregistre. */
       wk: 1
@@ -439,6 +476,10 @@
         cat: x.cat || 'prod', done: false, struck: false,
         ts: Number(x.ts) || 0
       }));
+    /* comme l'agenda : on garde 60 jours de passe */
+    const lim = dkey(addD(day0(), -60));
+    o.exams = (Array.isArray(p.exams) ? p.exams : []).map(fixExam)
+      .filter((x) => x && x.date >= lim).slice(0, 100);
     return o;
   }
 
@@ -477,7 +518,8 @@
   /* Date chaque changement pour la synchro entre appareils (compte.js) :
      tache ajoutee ou modifiee (ts), tache supprimee (deleted), creneau
      coche ou decoche (doneTs). La modification la plus recente gagne.
-     Les taches « plus tard » (someday) comptent comme un jour a part. */
+     Les taches « plus tard » (someday) comptent comme un jour a part ; les
+     controles (exams) suivent la meme regle. */
   function stampChanges() {
     let old = null;
     try { old = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); }
@@ -503,6 +545,17 @@
       if (!x.ts || prev[x.id] !== sig(x, k)) x.ts = now;
     });
     Object.keys(prev).forEach((id) => { if (!seen[id]) D.deleted[id] = now; });
+    const sigEx = (x) => JSON.stringify([x.kind, x.subject, x.topic || '', x.date,
+      n0(x.start), n0(x.end), x.offs, x.dur]);
+    const prevEx = {};
+    (Array.isArray(old.exams) ? old.exams : []).forEach((x) => {
+      if (x && x.id) prevEx[x.id] = sigEx(x);
+    });
+    D.exams.forEach((x) => {
+      if (!x.ts || prevEx[x.id] !== sigEx(x)) x.ts = now;
+      delete prevEx[x.id];
+    });
+    Object.keys(prevEx).forEach((id) => { D.deleted[id] = now; });
     D.doneTs = D.doneTs || {};
     const od = old.done || {};
     const keys = {};
@@ -1160,8 +1213,9 @@
     return D.overrides[k];
   }
 
-  /* tous les creneaux d'une date : cours + routine + ajouts ponctuels */
-  function slotsOn(date) {
+  /* tous les creneaux d'une date : cours + routine + ajouts ponctuels.
+     raw : sans tenir compte des revisions (voir makeRoom) */
+  function slotsOn(date, raw) {
     const k = dkey(date);
     const d = dow(date);
     const o = ov(k);
@@ -1189,10 +1243,77 @@
       });
     }
     o.add.forEach((s) => out.push(Object.assign({ src: 'once' }, s)));
-    return out.sort(byStart);
+    /* controle pendant un cours de la matiere : le cours l'annonce */
+    if (D.exams.length) {
+      examsOn(k).forEach((e) => {
+        const c = e.start == null ? null : out.find((s) => s.type === 'school' &&
+          !s.exam && overlaps(s.start, s.end, e.start, e.end) &&
+          sameSubject(s.title, e.subject));
+        if (c) c.exam = e;
+      });
+    }
+    return (raw ? out : makeRoom(out, k)).sort(byStart);
   }
 
   const tasksOn = (date) => D.agenda[dkey(date)] || [];
+
+  /* plage de concentration proposee par l'app, ou rien n'est encore ecrit */
+  function isOpenBlock(s) {
+    return s.type === 'prod' && !!s.auto && !(s.items && s.items.length);
+  }
+  function taskEnd(x) {
+    return x.end != null && x.end > x.start ? x.end : x.start + 30;
+  }
+  /* Une revision (4c) prend la place de la plage de concentration vide ou
+     elle tombe : la plage garde ce qui reste (30 min au moins), sinon elle
+     disparait ce jour-la. Un seul rappel, pas deux a la meme heure. */
+  function makeRoom(list, k) {
+    const rv = (D.agenda[k] || []).filter((x) => x.start != null && !x.struck && exIdOf(x))
+      .sort(byStart);
+    if (!rv.length) return list;
+    return list.filter((s) => {
+      if (!isOpenBlock(s)) return true;
+      const hit = rv.filter((x) => overlaps(x.start, taskEnd(x), s.start, s.end));
+      if (!hit.length) return true;
+      const left = freeIn(s.start, s.end, hit.map((x) => ({ start: x.start, end: taskEnd(x) })))
+        .filter((g) => g[1] - g[0] >= 30)
+        .sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]) || a[0] - b[0])[0];
+      if (!left) return false;
+      s.start = left[0];
+      s.end = left[1];
+      return true;
+    });
+  }
+
+  /* tout ce qui a une heure ce jour-la, pour la frise : les creneaux, les
+     taches a heure fixe et les controles qui ne tombent pas sur un cours */
+  function timelineOn(date) {
+    const k = dkey(date);
+    const out = slotsOn(date);
+    tasksOn(date).forEach((x) => {
+      if (x.start == null || x.struck) return;
+      const ev = {
+        id: 't:' + x.id, src: 'task', task: x, title: x.title,
+        type: TYPE_COL[x.cat] ? x.cat : 'task', color: taskCol(x),
+        start: x.start, end: taskEnd(x), ifThen: ''
+      };
+      /* la revision remplace une plage qui avait un « Si… alors… » */
+      if (exIdOf(x)) {
+        const b = slotsOn(date, true).find((s) => isOpenBlock(s) && s.ifThen &&
+          overlaps(s.start, s.end, ev.start, ev.end));
+        if (b && !out.some((s) => s.id === b.id)) ev.ifThen = b.ifThen;
+      }
+      out.push(ev);
+    });
+    examsOn(k).forEach((e) => {
+      if (e.start == null || out.some((s) => s.exam === e)) return;
+      out.push({
+        id: 'x:' + e.id, src: 'exam', exam: e, type: 'school', title: exName(e),
+        color: exCol(e), start: e.start, end: e.end, room: '', ifThen: ''
+      });
+    });
+    return out.sort(byStart);
+  }
 
   function unitsOf(s) {
     if (!TICK[s.type]) return [];
@@ -1251,7 +1372,17 @@
 
   /* Une tache sans heure, ni faite ni barree, d'un jour passe passe a
      aujourd'hui (« reportee »). Les taches a heure fixe et les taches
-     repetees chaque jour restent ou elles sont. */
+     repetees chaque jour restent ou elles sont. Une revision manquee passe
+     toujours a aujourd'hui, jusqu'a la veille du controle. */
+  /* une tache pas faite passe-t-elle au jour k ? Une revision : seulement
+     avant le controle, et si ce jour-la n'en a pas deja une pour lui */
+  function carries(x, k) {
+    if (x.done || x.struck || x.rep) return false;
+    const e = exOf(x);
+    if (!e) return x.start == null;
+    return e.date > k && !(D.agenda[k] || []).some((y) => y !== x && !y.done &&
+      !y.struck && exIdOf(y) === e.id);
+  }
   function carryOver() {
     const tk = todayKey();
     const lim = dkey(addD(day0(), -30));
@@ -1260,7 +1391,9 @@
       if (k >= tk || k < lim) return;
       const keep = [];
       D.agenda[k].forEach((x) => {
-        if (!x.done && !x.struck && x.start == null && !x.rep) {
+        if (carries(x, tk)) {
+          x.start = null;
+          x.end = null;
           x.late = (x.late || 0) + Math.max(1,
             Math.round((fromKey(tk) - fromKey(k)) / 864e5));
           (D.agenda[tk] || (D.agenda[tk] = [])).push(x);
@@ -1286,7 +1419,7 @@
 
   function listRow(x, k, opt) {
     const today = k === todayKey();
-    const col = TYPE_COL[x.cat] || TYPE_COL.task;
+    const col = taskCol(x);
     const meta = [];
     if (x.start != null) {
       meta.push(ICO.clock + toHHMM(x.start) +
@@ -1303,7 +1436,7 @@
       t('Fait', 'Done') + '">' + ICO.check + '</button>' +
       '<button type="button" class="pl-task-main" data-act="' + (sd ? 'sdEdit' : 'taskEdit') +
       '" data-k="' + k + '" data-id="' + esc(x.id) + '"><span class="pl-task-t">' +
-      esc(x.title) + '</span>' + (meta.length
+      esc(x.title) + '</span>' + exBadge(x, k) + (meta.length
         ? '<span class="pl-task-h">' + meta.join(' · ') + '</span>' : '') + '</button>' +
       (today && !x.done && !x.struck
         ? focusBtn(x.title, col, x.end != null && x.start != null ? x.end - x.start : 0,
@@ -1376,7 +1509,7 @@
         rest.map((x) => listRow(x, tk)).join(''),
         tops.length ? t('Rien d\'autre pour aujourd\'hui.', 'Nothing else today.')
           : t('Rien pour aujourd\'hui. Écris ta première tâche au-dessus.',
-            'Nothing today. Write your first task above.')) +
+            'Nothing today. Write your first task above.')) + examsHtml() +
       sec('pl-ltomorrow', t('Demain', 'Tomorrow'), '',
         tomorrow.map((x) => listRow(x, tm)).join(''),
         t('Rien de prévu.', 'Nothing planned.')) +
@@ -1566,32 +1699,44 @@
       });
       const n = items.filter((x) => x.done).length;
       return { key: k, title: t('Ma journée', 'My day'), date: lab,
-        done: n, total: items.length, items: items };
+        done: n, total: items.length, items: examsOn(k).map(exItem).concat(items) };
     }
     const timed = [];
+    const seen = {};
     slotsOn(date).forEach((s) => {
       if (s.gen && isWakeSlot(s)) return;
+      if (s.exam) seen[s.exam.id] = true;
       const u = unitsOf(s);
       const sub = [];
       if (s.type !== 'school') sub.push(typeLabel(s.type));
+      if (s.exam && s.exam.topic) sub.push(s.exam.topic);
       if (s.room) sub.push(s.room);
       if (s.items && s.items.length) sub.push(u.filter((x) => isDone(k, x)).length + '/' + u.length);
       timed.push({ start: s.start, time: toHHMM(s.start) + (s.end > s.start ? '–' + toHHMM(s.end) : ''),
-        title: s.title || typeLabel(s.type), sub: sub.join(' · '), color: colOf(s),
+        title: s.exam ? exName(s.exam) : s.title || typeLabel(s.type),
+        sub: sub.join(' · '), color: colOf(s),
         done: u.length ? u.every((x) => isDone(k, x)) : null });
     });
     const loose = [];
+    const exams = [];
+    examsOn(k).filter((e) => !seen[e.id]).forEach((e) =>
+      (e.start != null ? timed : exams).push(exItem(e)));
     tasksOn(date).forEach((x) => {
       if (x.struck) return;
       const it = { start: x.start, time: x.start != null ? toHHMM(x.start) : '',
-        title: x.title, sub: typeLabel('task'), color: colOf(Object.assign({ type: 'task' }, x)),
+        title: x.title, sub: exNote(x, k) ? cap(exNote(x, k)) : typeLabel('task'),
+        color: exOf(x) ? taskCol(x) : colOf(Object.assign({ type: 'task' }, x)),
         done: !!x.done };
       (x.start != null ? timed : loose).push(it);
     });
     timed.sort((a, b) => a.start - b.start);
     const pr = progress(date);
     return { key: k, title: t('Ma journée', 'My day'), date: lab,
-      done: pr.done, total: pr.total, items: timed.concat(loose) };
+      done: pr.done, total: pr.total, items: exams.concat(timed, loose) };
+  }
+  function exItem(e) {
+    return { start: e.start, time: e.start != null ? toHHMM(e.start) + '–' + toHHMM(e.end) : '',
+      title: exName(e), sub: e.topic, color: exCol(e), done: null };
   }
 
   function render() {
@@ -1964,6 +2109,7 @@
         dayHtml()) + '</div>' +
       '<div class="pl-tools">' +
       btn('addTask', t('Ajouter une tâche', 'Add a task'), ICO.plus, 'pl-btn-primary') +
+      btn('exAdd', t('Ajouter un contrôle', 'Add a test'), ICO_EXAM, 'pl-btn-gold') +
       btn('export', t('Exporter ma journée', 'Export my day'), ICO.share, 'pl-btn-ghost') +
       '<p class="pl-tools-lab">' + t('Réglages', 'Settings') + '</p>' +
       btn('rhythm', t('Ma journée type', 'My typical day'), ICO.tune, 'pl-btn-ghost') +
@@ -2004,20 +2150,19 @@
 
   function taskRow(x, k) {
     return '<li class="pl-task' + (x.done ? ' is-done' : '') +
-      (x.struck ? ' is-struck' : '') + '" style="--c:' +
-      (TYPE_COL[x.cat] || TYPE_COL.task) + '">' +
+      (x.struck ? ' is-struck' : '') + '" style="--c:' + taskCol(x) + '">' +
       '<button type="button" class="pl-chk" data-act="taskDone" data-k="' + k +
       '" data-id="' + esc(x.id) + '" aria-pressed="' + !!x.done + '" ' +
       'aria-label="' + t('Fait', 'Done') + '">' + ICO.check + '</button>' +
       '<button type="button" class="pl-task-main" data-act="taskEdit" data-k="' +
       k + '" data-id="' + esc(x.id) + '"><span class="pl-task-t">' +
-      esc(x.title) + '</span>' + (x.start != null
+      esc(x.title) + '</span>' + exBadge(x, k) + (x.start != null
         ? '<span class="pl-task-h">' + ICO.clock + toHHMM(x.start) +
           (x.end != null && x.end > x.start ? ' – ' + toHHMM(x.end) : '') +
           '</span>' : '') + '</button>' +
       (k === todayKey() && !x.done && !x.struck &&
         !(x.end != null && x.end <= nowMin())
-        ? focusBtn(x.title, TYPE_COL[x.cat] || TYPE_COL.task,
+        ? focusBtn(x.title, taskCol(x),
           x.end != null && x.start != null ? x.end - x.start : 0, k + '|' + x.id)
         : '') +
       '<button type="button" class="pl-icon-btn pl-strike" data-act="taskStrike" ' +
@@ -2062,7 +2207,8 @@
     const isBed = s.gen && isBedSlot(s) && s.end - s.start === 60;
     return '<li class="pl-ev t-' + s.type + (done ? ' is-done' : '') +
       (state.now ? ' is-now' : '') + (state.past ? ' is-past' : '') +
-      (s.type === 'school' ? ' is-class' : '') + '" style="--c:' + colOf(s) +
+      (s.type === 'school' ? ' is-class' : '') + (s.exam ? ' is-exam' : '') +
+      '" style="--c:' + colOf(s) +
       '" data-s="' + s.start + '" data-e="' + (isBed ? s.start : s.end) + '"' +
       (state.now ? ' data-now' : '') + '>' +
       '<div class="pl-ev-time"><b>' + toHHMM(s.start) + '</b>' +
@@ -2072,7 +2218,9 @@
       (state.now ? '<span class="pl-ev-badge"><i class="pl-live" ' +
         'aria-hidden="true"></i>' + t('Maintenant', 'Now') + '</span>' : '') +
       '<span class="pl-ev-title">' + esc(s.title || typeLabel(s.type)) +
-      '</span><span class="pl-ev-sub">' + sub.join(' · ') + '</span>' +
+      '</span>' + (s.exam ? '<span class="pl-ev-ex">' + ICO_EXAM + esc(exKind(s.exam) +
+        (s.exam.topic ? ' · ' + s.exam.topic : '')) + '</span>' : '') +
+      '<span class="pl-ev-sub">' + sub.join(' · ') + '</span>' +
       (s.ifThen ? '<span class="pl-ev-if"><b>' + t('Si… alors…', 'If… then…') + '</b> ' +
         esc(s.ifThen) + '</span>'
         : ((s.type === 'prod' || s.type === 'task' || s.type === 'school') && !state.past
@@ -2082,6 +2230,35 @@
       ((s.type === 'prod' || s.type === 'task') && !done && !state.past &&
         k === todayKey()
         ? focusBtn(focusTitleOf(s, k), colOf(s), dur) : '') + items +
+      (state.now ? '<div class="pl-ev-now" aria-hidden="true"><i style="' +
+        'transform:scaleX(' + state.ratio.toFixed(3) + ')"></i></div>' : '') +
+      '</div></li>';
+  }
+
+  /* tache a heure fixe, ou controle hors des cours, a sa place dans la frise */
+  function eventRow(s, k, state) {
+    const x = s.task;
+    const done = !!(x && x.done);
+    const note = x ? exNote(x, k) : '';
+    const sub = [note ? cap(note) : x ? t('Tâche', 'Task') : s.exam.topic,
+      fmtDur(s.end - s.start)].filter(Boolean);
+    return '<li class="pl-ev t-' + s.type + (x ? ' is-task' : ' is-class is-exam') +
+      (done ? ' is-done' : '') + (state.now ? ' is-now' : '') +
+      (state.past ? ' is-past' : '') + '" style="--c:' + s.color + '" data-s="' +
+      s.start + '" data-e="' + s.end + '"' + (state.now ? ' data-now' : '') + '>' +
+      '<div class="pl-ev-time"><b>' + toHHMM(s.start) + '</b><span>' + toHHMM(s.end) +
+      '</span></div><div class="pl-ev-card"><button type="button" class="pl-ev-main" ' +
+      'data-act="' + (x ? 'taskEdit' : 'exEdit') + '" data-k="' + k + '" data-id="' +
+      esc(x ? x.id : s.exam.id) + '">' + (state.now ? '<span class="pl-ev-badge"><i ' +
+        'class="pl-live" aria-hidden="true"></i>' + t('Maintenant', 'Now') + '</span>' : '') +
+      '<span class="pl-ev-title">' + esc(s.title) + '</span><span class="pl-ev-sub">' +
+      esc(sub.join(' · ')) + '</span>' + (s.ifThen ? '<span class="pl-ev-if"><b>' +
+        t('Si… alors…', 'If… then…') + '</b> ' + esc(s.ifThen) + '</span>' : '') +
+      '</button>' + (x ? '<button type="button" class="pl-chk" data-act="taskDone" ' +
+        'data-k="' + k + '" data-id="' + esc(x.id) + '" aria-pressed="' + done +
+        '" aria-label="' + t('Fait', 'Done') + '">' + ICO.check + '</button>' : '') +
+      (x && !done && !state.past && k === todayKey() && s.type !== 'sport'
+        ? focusBtn(x.title, s.color, s.end - s.start, k + '|' + x.id) : '') +
       (state.now ? '<div class="pl-ev-now" aria-hidden="true"><i style="' +
         'transform:scaleX(' + state.ratio.toFixed(3) + ')"></i></div>' : '') +
       '</div></li>';
@@ -2164,8 +2341,14 @@
   /* creneau de travail en cours : bouton « Lancer un Pomodoro » dessous */
   function nowBlockHtml(m, nm) {
     if (m.kind !== 'slot' || !isFocus(m.s)) return nowBarHtml(m, nm);
-    return '<div class="pl-nowgrp">' + nowBarHtml(m, nm) + pomoBtnHtml('pl-nowpomo') +
-      '</div>';
+    const x = m.s.task;
+    if (x && x.done) return nowBarHtml(m, nm);
+    const on = typeof window.pomoFocusOn === 'function' && window.pomoFocusOn();
+    /* tache : le Pomodoro porte son nom et la coche a la fin */
+    return '<div class="pl-nowgrp">' + nowBarHtml(m, nm) + pomoBtnHtml('pl-nowpomo', x && !on
+      ? 'data-act="focus" data-ref="' + esc(todayKey() + '|' + x.id) + '" data-title="' +
+        esc(x.title) + '" data-c="' + m.s.color + '" data-m="' + (m.s.end - m.s.start) + '"'
+      : '') + '</div>';
   }
 
   const nowLine = (nm) => '<li class="pl-nowline" aria-hidden="true">' +
@@ -2216,15 +2399,16 @@
     const isToday = k === tk;
     const future = k > tk;
     const slots = slotsOn(date);
+    const evs = timelineOn(date);
     const tasks = tasksOn(date);
     const pr = progress(date, slots);
     const nm = isToday ? nowMin() : -1;
-    const mom = isToday ? currentMoment(slots, nm) : null;
+    const mom = isToday ? currentMoment(evs, nm) : null;
     let lineDone = !mom || mom.kind === 'slot';
     /* trous libres : entre la fin d'un creneau et le debut du suivant */
     let list = '';
     let cursor = null;
-    slots.forEach((s) => {
+    evs.forEach((s) => {
       if (!lineDone && s.start > nm) { list += nowLine(nm); lineDone = true; }
       if (cursor != null && s.start - cursor >= 30) {
         list += '<li class="pl-gap"><button type="button" data-act="addAt" ' +
@@ -2234,7 +2418,7 @@
       }
       const now = !!(mom && mom.kind === 'slot' && mom.s === s);
       const past = (k < tk) || (isToday && nm >= s.end);
-      list += slotRow(s, k, {
+      list += (s.src === 'task' || s.src === 'exam' ? eventRow : slotRow)(s, k, {
         now: now, past: past, future: future,
         ratio: now ? (nm - s.start) / Math.max(1, s.end - s.start) : 0
       });
@@ -2260,7 +2444,7 @@
       ' ' + (all.length > 1 ? t('tâches', 'tasks') : t('tâche', 'task')) +
       '</p></div><div class="pl-ring" style="--p:' + pct + '"><b>' + pct +
       '%</b></div></div>' +
-      (mom ? nowBlockHtml(mom, nm) : '') + (isToday ? remBannerHtml() : '') +
+      (mom ? nowBlockHtml(mom, nm) : '') + (isToday ? remBannerHtml() : examsHtml(k)) +
       '<section class="pl-todo"><div class="pl-todo-head"><h4>' +
       t('À faire ce jour', 'To do this day') + '</h4>' +
       '<button type="button" class="pl-mini" data-act="addTask" data-k="' + k +
@@ -2270,8 +2454,8 @@
         : '<p class="pl-empty">' + t('Rien de prévu. Programme une tâche, ' +
           'un devoir ou une révision pour ce jour.', 'Nothing planned. Add a ' +
           'task, homework or study session for this day.') + '</p>') +
-      '</section>' +
-      (slots.length ? '<ol class="pl-tl">' + list + '</ol>'
+      '</section>' + (isToday ? examsHtml() : '') +
+      (evs.length ? '<ol class="pl-tl">' + list + '</ol>'
         : '<p class="pl-empty">' + t('Aucun créneau ce jour.', 'No slots this day.') +
           '</p>') + '</div>';
   }
@@ -2285,12 +2469,17 @@
     slots.forEach((s) => {
       if (!lineDone && s.start > nm) { h += weekNow(nm); lineDone = true; }
       const on = !!(mom && mom.kind === 'slot' && mom.s === s);
+      const x = s.task;
       h += '<button type="button" class="pl-wev t-' + s.type +
+        (x ? ' is-task' : '') + (x && x.done ? ' is-done' : '') +
+        (s.exam ? ' is-exam' : '') +
         (on ? ' is-now' : '') + (isToday && nm >= s.end ? ' is-past' : '') +
-        '" style="--c:' + colOf(s) + '" data-act="slot" data-k="' + k +
-        '" data-id="' + esc(s.id) + '">' + '<span>' + toHHMM(s.start) +
+        '" style="--c:' + colOf(s) + '" data-act="' + (x ? 'taskEdit'
+        : s.src === 'exam' ? 'exEdit' : 'slot') + '" data-k="' + k +
+        '" data-id="' + esc(x ? x.id : s.src === 'exam' ? s.exam.id : s.id) + '">' +
+        '<span>' + toHHMM(s.start) +
         (on ? ' · ' + t('maintenant', 'now') : '') + '</span><b>' +
-        esc(s.title || typeLabel(s.type)) + '</b></button>';
+        esc(s.exam ? exName(s.exam) : s.title || typeLabel(s.type)) + '</b></button>';
     });
     if (!lineDone) h += weekNow(nm);
     return h;
@@ -2301,7 +2490,7 @@
   function weekNowTick(r) {
     const col = r.querySelector('.pl-wcol.is-today .pl-wlist');
     if (!col) return;
-    const slots = slotsOn(day0()).filter((s) => !(s.type === 'sleep' && s.gen));
+    const slots = timelineOn(day0()).filter((s) => !(s.type === 'sleep' && s.gen));
     col.innerHTML = weekList(slots, todayKey(), true);
   }
 
@@ -2313,7 +2502,7 @@
     for (let i = 0; i < 7; i++) {
       const d = addD(a, i);
       const k = dkey(d);
-      const slots = slotsOn(d).filter((s) => !(s.type === 'sleep' && s.gen));
+      const slots = timelineOn(d).filter((s) => !(s.type === 'sleep' && s.gen));
       const tasks = tasksOn(d).filter((x) => !x.struck);
       const pr = progress(d);
       const pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
@@ -2326,6 +2515,9 @@
         '</b>' + (hol ? '<em>' + t('Vac.', 'Hol.') + '</em>' : '') +
         '<i class="pl-wbar"><i style="transform:scaleX(' + (pct / 100) +
         ')"></i></i></button>' +
+        examsOn(k).map((e) => '<button type="button" class="pl-wexam" style="--c:' +
+          exCol(e) + '" data-act="exEdit" data-id="' + esc(e.id) + '">' + ICO_EXAM +
+          '<span>' + esc(exName(e)) + '</span></button>').join('') +
         (tasks.length ? '<button type="button" class="pl-wtasks" ' +
           'data-act="openDay" data-k="' + k + '">' + tasks.filter((x) => x.done)
           .length + '/' + tasks.length + ' ' + t('tâches', 'tasks') + '</button>'
@@ -2357,11 +2549,13 @@
       const nDone = tasks.filter((x) => x.done).length;
       const pr = progress(d, slots);
       const pct = pr.total ? pr.done / pr.total : 0;
+      const ex = examsOn(k);
       cells += '<button type="button" class="pl-mcell' + (inM ? '' : ' is-out') +
-        (holidayOf(k) ? ' is-holi' : '') +
+        (holidayOf(k) ? ' is-holi' : '') + (ex.length ? ' is-exam' : '') +
         (k === tk ? ' is-today' : '') + (k < tk ? ' is-past' : '') +
         '" data-act="openDay" data-k="' + k + '" aria-label="' +
-        esc(fmtLong(d)) + '"><b>' + d.getDate() + '</b><span class="pl-dots">' +
+        esc([fmtLong(d)].concat(ex.map(exName)).join(', ')) + '"><b>' + d.getDate() +
+        '</b><span class="pl-dots">' + (ex.length ? '<i class="d-exam"></i>' : '') +
         (nCls ? '<i class="d-cls"></i>' : '') +
         (tasks.length > nDone ? '<i class="d-todo"></i>' : '') +
         (nDone ? '<i class="d-done"></i>' : '') + '</span>' +
@@ -2375,24 +2569,33 @@
       if (k < tk) return;
       const d = fromKey(k);
       if (d.getMonth() !== month || d.getFullYear() !== c.getFullYear()) return;
-      D.agenda[k].forEach((x) => { if (!x.done && !x.struck) up.push([k, x]); });
+      D.agenda[k].forEach((x) => {
+        if (!x.done && !x.struck) up.push([k, x.title, taskCol(x), 1]);
+      });
     });
+    examsUp().forEach((e) => {
+      const d = fromKey(e.date);
+      if (d.getMonth() !== month || d.getFullYear() !== c.getFullYear()) return;
+      up.push([e.date, exName(e) + (e.topic ? ' · ' + e.topic : ''), exCol(e), 0]);
+    });
+    up.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[3] - b[3]));
     return '<div class="pl-month"><div class="pl-mhead">' +
       shortDays().map((n) => '<span>' + n + '</span>').join('') + '</div>' +
       '<div class="pl-mgrid">' + cells + '</div>' +
       '<div class="pl-legend">' + (holiOn() || D.config.holiCustom.length
         ? '<span><i class="d-holi"></i>' + t('Vacances', 'Holidays') + '</span>'
-        : '') + '<span><i class="d-cls"></i>' + t('Cours', 'Classes') +
+        : '') + (D.exams.length ? '<span><i class="d-exam"></i>' + t('Contrôle', 'Test') +
+        '</span>' : '') + '<span><i class="d-cls"></i>' + t('Cours', 'Classes') +
       '</span><span><i class="d-todo"></i>' + t('À faire', 'To do') +
       '</span><span><i class="d-done"></i>' + t('Fait', 'Done') + '</span></div>' +
       '</div><section class="pl-todo pl-up"><div class="pl-todo-head"><h4>' +
       t('À venir ce mois-ci', 'Coming up this month') + '</h4></div>' +
       (up.length ? '<ul class="pl-tasks">' + up.slice(0, 30).map((p) =>
-        '<li class="pl-task pl-uptask" style="--c:' +
-        (TYPE_COL[p[1].cat] || TYPE_COL.task) + '"><button type="button" ' +
+        '<li class="pl-task pl-uptask' + (p[3] ? '' : ' is-exam') + '" style="--c:' +
+        p[2] + '"><button type="button" ' +
         'class="pl-task-main" data-act="openDay" data-k="' + p[0] + '">' +
         '<span class="pl-task-d">' + esc(fmtShort(fromKey(p[0]))) + '</span>' +
-        '<span class="pl-task-t">' + esc(p[1].title) + '</span></button></li>')
+        '<span class="pl-task-t">' + esc(p[1]) + '</span></button></li>')
         .join('') + '</ul>'
         : '<p class="pl-empty">' + t('Aucune tâche programmée. Touche un jour ' +
           'pour en ajouter.', 'No tasks scheduled. Tap a day to add one.') +
@@ -2440,8 +2643,7 @@
     if (D.view !== 'day') return;
     if (dkey(ui.cursor) !== todayKey()) return;
     const nm = nowMin();
-    const slots = slotsOn(ui.cursor);
-    const mom = currentMoment(slots, nm);
+    const mom = currentMoment(timelineOn(ui.cursor), nm);
     const want = mom && mom.kind === 'slot' ? mom.s.start + '-' + mom.s.end : '';
     const el = r.querySelector('.pl-ev[data-now]');
     const have = el ? el.getAttribute('data-s') + '-' + el.getAttribute('data-e') : '';
@@ -2466,6 +2668,725 @@
     q('.pl-nowbar-ring').style.setProperty('--p', x.p);
     const lt = r.querySelector('.pl-nowline-t');
     if (lt) lt.textContent = toHHMM(nm);
+  }
+
+
+
+  /* =====================================================================
+     4c. CONTROLES ET EXAMENS
+     L'eleve note la matiere et la date ; l'app place les revisions les jours
+     d'avant. Elles sont dans l'agenda (id « rv_<controle>_<jours avant> ») :
+     elles se cochent, se deplacent, previennent et se synchronisent comme
+     les autres taches. Le lien avec le controle est dans leur id : une
+     version plus ancienne de l'app ne le perd pas.
+     ===================================================================== */
+  const EX_OFFS = [21, 14, 7, 5, 3, 2, 1];
+  const EX_DURS = [30, 45, 60, 90];
+  const EX_SHOWN = 4;
+  const ICO_EXAM = svg('<path d="M2.5 9.5L12 5l9.5 4.5L12 14z"/><path d="M6.5 11.8V16' +
+    'c0 1.2 2.6 2.5 5.5 2.5s5.5-1.3 5.5-2.5v-4.2M21.5 9.5V15"/>');
+
+  /* ---------- Lecture ---------- */
+  function exIdOf(x) {
+    const m = /^rv_([a-z0-9]+)_\d+$/.exec((x && x.id) || '');
+    return m ? 'ex_' + m[1] : '';
+  }
+  function exById(id) {
+    return (id && D.exams.find((e) => e.id === id)) || null;
+  }
+  /* le controle que prepare cette tache ; null : tache ordinaire */
+  function exOf(x) { return exById(exIdOf(x)); }
+  function revId(e, n) { return 'rv_' + e.id.slice(3) + '_' + n; }
+  function examsOn(k) { return D.exams.filter((e) => e.date === k); }
+  function examsUp() {
+    const tk = todayKey();
+    return D.exams.filter((e) => e.date >= tk).sort((a, b) =>
+      (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.start || 0) - (b.start || 0)));
+  }
+  function daysTo(a, b) { return Math.round((fromKey(b) - fromKey(a)) / 864e5); }
+  /* revisions d'un controle, dans l'ordre : [[jour, tache]] */
+  function revsOf(e) {
+    const out = [];
+    Object.keys(D.agenda).sort().forEach((k) => D.agenda[k].slice()
+      .sort((a, b) => (a.start || 0) - (b.start || 0))
+      .forEach((x) => { if (exIdOf(x) === e.id) out.push([k, x]); }));
+    return out;
+  }
+  function revMissed(k, x) {
+    const tk = todayKey();
+    return !x.done && !x.struck && (k < tk || (k === tk && x.start != null &&
+      D.mode !== 'list' && taskEnd(x) <= nowMin()));
+  }
+
+  /* mots d'une matiere, sans accents ni petits mots */
+  const SMALL = /^(?:de|des|du|la|le|les|l|d|et|en|and|of|the|spe|specialite|opt|option|lv[abc123])$/;
+  function wordsOf(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .split(/[^a-z0-9]+/).filter((w) => w && !SMALL.test(w));
+  }
+  /* 2 : meme matiere ; 1 : sans doute (« maths » et « Mathématiques »,
+     « SVT » et « Sciences vie & terre ») ; 0 : non (« Enseignement moral »
+     et « Enseignement scientifique ») */
+  function sameSubject(a, b) {
+    let x = wordsOf(a);
+    let y = wordsOf(b);
+    if (!x.length || !y.length) {
+      return String(a).trim() && String(a).trim() === String(b).trim() ? 2 : 0;
+    }
+    if (x.join('') === y.join('')) return 2;
+    if (x.length > y.length) [x, y] = [y, x];
+    if (x.length === 1 && y.length > 1 && y.map((w) => w[0]).join('') === x[0]) return 1;
+    const near = (v, w) => {
+      const n = Math.min(4, v.length, w.length);
+      return n >= 3 && v.slice(0, n) === w.slice(0, n);
+    };
+    return near(x[0], y[0]) && x.every((v) => y.some((w) => near(v, w))) ? 1 : 0;
+  }
+  /* son nom dans l'emploi du temps : le meme, sinon le plus proche (le plus
+     present si plusieurs : « Maths » n'est pas « Maths expertes ») */
+  function ttSubject(subject) {
+    const min = {};
+    let best = '';
+    let top = 0;
+    (D.timetable ? D.timetable.classes : []).forEach((c) => {
+      const m = sameSubject(c.subject, subject);
+      if (!m) return;
+      min[c.subject] = (min[c.subject] || 0) + c.end - c.start;
+      if (m * 1e5 + min[c.subject] <= top) return;
+      top = m * 1e5 + min[c.subject];
+      best = c.subject;
+    });
+    return best;
+  }
+  /* matieres proposees : celles de l'emploi du temps (les plus presentes
+     d'abord), puis celles des autres controles */
+  function subjectNames() {
+    const all = [];
+    const add = (name, min) => {
+      const s = String(name || '').trim();
+      const had = s && all.find((x) => sameSubject(x.name, s) === 2);
+      if (had) had.min += min;
+      else if (s) all.push({ name: s, min: min });
+    };
+    (D.timetable ? D.timetable.classes : []).forEach((c) => add(c.subject, c.end - c.start));
+    D.exams.forEach((e) => add(e.subject, 0));
+    return all.sort((a, b) => b.min - a.min).slice(0, 16).map((x) => x.name);
+  }
+  /* « ds de maths » devient « Maths », ecrit comme dans l'emploi du temps */
+  function cleanSubject(v) {
+    const s = String(v || '').trim().replace(/\s+/g, ' ').replace(
+      /^(?:(?:contr[ôo]le|interro(?:gation)?|examen|[ée]valuation|test)\s+(?:de\s+|d['’]\s*)|dst?\s+(?:de\s+|d['’]\s*)?)(?=\S)/i, '');
+    return (subjectNames().find((x) => sameSubject(x, s) === 2) || cap(s)).slice(0, 60);
+  }
+  /* cours de cette matiere ce jour-la */
+  function classFor(subject, k) {
+    const name = ttSubject(subject) || subject;
+    return slotsOn(fromKey(k), true).find((s) => s.type === 'school' &&
+      sameSubject(s.title, name) === 2) || null;
+  }
+  /* les prochains cours de la matiere : un controle tombe presque toujours
+     pendant l'un d'eux */
+  function nextClasses(subject, max) {
+    const out = [];
+    if (!hasTT() || !subject) return out;
+    for (let i = 1; i <= 35 && out.length < max; i++) {
+      const k = dkey(addD(day0(), i));
+      const c = classFor(subject, k);
+      if (c) out.push({ k: k, start: c.start });
+    }
+    return out;
+  }
+
+  /* ---------- Textes ---------- */
+  function exCol(e) {
+    const name = ttSubject(e.subject);
+    const c = name && D.timetable.classes.find((x) => x.subject === name);
+    return c ? c.color || subjectColor(name) : subjectColor(e.subject);
+  }
+  function taskCol(x) {
+    const e = exOf(x);
+    return e ? exCol(e) : TYPE_COL[x.cat] || TYPE_COL.task;
+  }
+  function exKind(e) {
+    return e.kind === 'exam' ? t('Examen', 'Exam') : t('Contrôle', 'Test');
+  }
+  /* « Contrôle de Maths », « Contrôle d'Anglais », « Examen : Bac blanc » */
+  function exName(e) {
+    if (e.kind === 'exam') return t('Examen\u00a0: ', 'Exam: ') + e.subject;
+    return isEN() ? e.subject + ' test' : 'Contrôle ' +
+      (/^[aeiouhàâäéèêëîïôöûüœæ]/i.test(e.subject) ? 'd\'' : 'de ') + e.subject;
+  }
+  function revTitle(e) {
+    return (t('Révision ', '') + e.subject + t('', ' revision') +
+      (e.topic ? t('\u00a0: ', ': ') + e.topic : '')).slice(0, 80);
+  }
+  function inDays(n) {
+    return n <= 0 ? t("aujourd'hui", 'today') : n === 1 ? t('demain', 'tomorrow')
+      : t('dans ' + n + ' jours', 'in ' + n + ' days');
+  }
+  /* « J-3 », « Jour J » */
+  function dMinus(n) { return n > 0 ? t('J-', 'D-') + n : t('Jour J', 'D-day'); }
+  /* vu du jour de la revision (rappel, frise) : « contrôle dans 3 jours » */
+  function exNote(x, k) {
+    const e = exOf(x);
+    const n = e ? daysTo(k, e.date) : -1;
+    return n < 0 ? '' : exKind(e).toLowerCase() + ' ' + inDays(n);
+  }
+  function exBadge(x, k) {
+    const e = exOf(x);
+    const n = e && k !== 'someday' ? daysTo(k, e.date) : -1;
+    return n < 0 ? '' : '<span class="pl-task-x" title="' + esc(exName(e) + ', ' +
+      fmtLong(fromKey(e.date))) + '">' + dMinus(n) + '</span>';
+  }
+  /* « demain à 17:30 », « lun. 11 janvier » */
+  function whenTxt(k, start) {
+    const n = daysTo(todayKey(), k);
+    /* la date ne se coupe pas en fin de ligne */
+    return (n === 0 || n === 1 ? inDays(n) : fmtDay(k).replace(/ /g, '\u00a0')) +
+      (start != null ? t(' à ', ' at ') + toHHMM(start) : '');
+  }
+  /* « Révisions 1/3 · prochaine : demain à 17:30 » */
+  function exState(e) {
+    const n = daysTo(todayKey(), e.date);
+    const rv = revsOf(e).filter((p) => !p[1].struck);
+    const miss = n > 0 ? rv.filter((p) => revMissed(p[0], p[1])).length : 0;
+    const next = n > 0 ? rv.find((p) => !p[1].done && !revMissed(p[0], p[1])) : null;
+    const done = rv.filter((p) => p[1].done).length;
+    let txt = '';
+    if (!rv.length) txt = n > 0 ? t('Aucune révision prévue', 'No session planned') : '';
+    else {
+      txt = t('Révisions ', 'Sessions ') + done + '/' + rv.length;
+      if (miss) txt += ' · ' + miss + t(miss > 1 ? '\u00a0manquées' : '\u00a0manquée', '\u00a0missed');
+      if (next) {
+        txt += ' · ' + t('prochaine\u00a0: ', 'next: ') + whenTxt(next[0], next[1].start);
+      }
+    }
+    return { n: n, rv: rv, miss: miss, text: txt };
+  }
+
+  /* ---------- Affichage ---------- */
+  function exRow(e) {
+    const st = exState(e);
+    const n = st.n;
+    const dots = st.rv.map((p) => '<i' + (p[1].done ? ' class="on"'
+      : n > 0 && revMissed(p[0], p[1]) ? ' class="miss"' : '') + '></i>').join('');
+    return '<li class="pl-ex' + (n >= 0 && n <= 3 ? ' is-soon' : '') +
+      (n < 0 ? ' is-past' : '') + '" style="--c:' + exCol(e) + '">' +
+      '<button type="button" class="pl-ex-main" data-act="exEdit" data-id="' +
+      esc(e.id) + '"><span class="pl-ex-j">' + (n < 0 ? ICO.check : dMinus(n)) +
+      '</span><span class="pl-ex-tx"><b>' + esc(e.subject) + (e.topic
+        ? ' <em>' + esc(e.topic) + '</em>' : '') + '</b><small>' + exKind(e) + ' · ' +
+      esc(whenTxt(e.date, e.start)) + '</small>' + (st.text
+        ? '<span class="pl-ex-rv">' + (dots ? '<span class="pl-ex-dots" aria-hidden="true">' +
+          dots + '</span>' : '') + esc(st.text) + '</span>' : '') + '</span></button>' +
+      (st.miss ? '<button type="button" class="pl-mini pl-ex-redo" data-act="exRedo" ' +
+        'data-id="' + esc(e.id) + '">' + t('Replacer', 'Reschedule') + '</button>' : '') +
+      '</li>';
+  }
+
+  /* bloc « Contrôles et examens ». k (autre jour qu'aujourd'hui) : ceux de
+     ce jour seulement, et rien s'il n'y en a pas */
+  function examsHtml(k) {
+    const day = !!k && k !== todayKey();
+    const all = day ? examsOn(k) : examsUp();
+    if (day && !all.length) return '';
+    const list = day || ui.exAll ? all : all.slice(0, EX_SHOWN);
+    return '<section class="pl-todo pl-exs"><div class="pl-todo-head"><h4>' + ICO_EXAM +
+      t('Contrôles et examens', 'Tests and exams') + '</h4>' + (day ? ''
+        : '<button type="button" class="pl-mini" data-act="exAdd">' + ICO.plus +
+          '<span>' + t('Ajouter', 'Add') + '</span></button>') + '</div>' +
+      (list.length ? '<ul class="pl-exl">' + list.map(exRow).join('') + '</ul>' +
+        (list.length < all.length ? '<button type="button" class="pl-link" ' +
+          'data-act="exAll">' + t('Tout voir', 'See all') + ' (' + all.length +
+          ')</button>' : '')
+        : '<p class="pl-empty">' + t('Note ton prochain contrôle : tes révisions se ' +
+          'placent toutes seules les jours d\'avant.', 'Add your next test: your study ' +
+          'sessions are placed by themselves on the days before.') + '</p>') +
+      '</section>';
+  }
+
+  /* ---------- Trouver une place ---------- */
+  /* moments libres entre deux heures : [[debut, fin]] */
+  function freeIn(from, to, busy) {
+    const out = [];
+    let p = from;
+    busy.slice().sort(byStart).forEach((b) => {
+      if (b.end <= p || b.start >= to) return;
+      if (b.start > p) out.push([p, b.start]);
+      p = b.end;
+    });
+    if (to > p) out.push([p, to]);
+    return out;
+  }
+  /* En mode Liste, une revision n'a pas d'heure : comme les autres taches,
+     elle passe au lendemain tant qu'elle n'est pas faite. */
+  function timedMode() { return D.mode !== 'list' && hasRoutine(); }
+  function bedMin() {
+    const w = toMin(D.config.wake);
+    const s = toMin(D.config.sleep);
+    return s <= w ? s + 1440 : s;
+  }
+
+  /* Ou placer une revision ce jour-la : dans une plage de concentration
+     encore vide, sinon dans un trou libre, au plus pres du moment ideal
+     (apres les cours ; 10 h s'il n'y en a pas). Jamais pendant un cours, le
+     sport, un repas, un loisir ou une autre tache, ni dans la derniere heure
+     avant le coucher. skip(x) : taches a ne pas compter (celles que l'on
+     replace). null : pas de place. */
+  function findPlace(date, dur, skip) {
+    const k = dkey(date);
+    let from = toMin(D.config.wake) + 30;
+    const to = Math.min(bedMin() - 60, 1435);
+    if (k === todayKey()) from = Math.max(from, Math.ceil((nowMin() + 10) / 5) * 5);
+    const slots = slotsOn(date, true);
+    const blocks = slots.filter(isOpenBlock);
+    const work = tasksOn(date).filter((x) => x.start != null && !x.struck &&
+      !(skip && skip(x))).map((x) => ({ start: x.start, end: taskEnd(x) }));
+    const busy = slots.filter((s) => !isOpenBlock(s)).concat(work,
+      examsOn(k).filter((e) => e.start != null));
+    const cls = slots.filter((s) => s.type === 'school');
+    const first = cls.length ? Math.min.apply(null, cls.map((s) => s.start)) : 0;
+    const ideal = cls.length ? Math.max.apply(null, cls.map((s) => s.end)) +
+      (parseInt(D.config.travel, 10) || 0) + 20 : 600;
+    const lens = [dur].concat([45, 30].filter((n) => n < dur));
+    for (let i = 0; i < lens.length; i++) {
+      const len = lens[i];
+      let best = null;
+      const tryIn = (g, block) => {
+        if (g[1] - g[0] < len || (!block && g[0] < first && g[1] <= first)) return;
+        /* plage : a son debut ; trou libre : au plus pres du moment ideal */
+        const s = block ? g[0] : Math.min(g[1] - len,
+          Math.max(g[0], Math.ceil(ideal / 5) * 5));
+        const cost = Math.abs(s - ideal) + (block ? 0 : 200) + (s < first ? 240 : 0) +
+          (s >= 1260 ? 90 : 0) +
+          (work.some((w) => overlaps(w.start - 10, w.end + 10, s, s + len)) ? 60 : 0);
+        if (!best || cost < best.cost) best = { start: s, end: s + len, cost: cost };
+      };
+      blocks.forEach((b) => freeIn(Math.max(b.start, from), b.end, busy)
+        .forEach((g) => tryIn(g, true)));
+      freeIn(from, to, busy.concat(blocks).map((b) => ({ start: b.start, end: b.end + 15 })))
+        .forEach((g) => tryIn(g, false));
+      if (best) return { start: best.start, end: best.end };
+    }
+    return null;
+  }
+
+  /* Revisions a faire pour ce controle : [{ n (jours avant), k, start, end }].
+     - journee pleine : la veille ou le lendemain si l'un des deux est libre,
+       sinon une tache sans heure ;
+     - jour deja passe : une seule seance de rattrapage, aujourd'hui, ou
+       demain s'il est trop tard ce soir. */
+  function planRevs(e) {
+    const left = daysTo(todayKey(), e.date);
+    const out = [];
+    if (left < 1) return out;
+    const timed = timedMode();
+    const used = {};
+    const isDoneOff = {};
+    revsOf(e).forEach((p) => {
+      if (!p[1].done) return;
+      used[p[0]] = true;
+      isDoneOff[p[1].id] = true;
+    });
+    const dayOf = (n) => dkey(addD(fromKey(e.date), -n));
+    const mine = (x) => !x.done && exIdOf(x) === e.id;
+    const place = (k) => (timed ? findPlace(fromKey(k), e.dur, mine) : null);
+    const push = (n, k, p) => out.push({ n: n, k: k, start: p ? p.start : null,
+      end: p ? p.end : null });
+    const todayOk = timed ? !!place(dayOf(left)) : nowMin() < bedMin() - 60;
+    const want = e.offs.filter((n) => !isDoneOff[revId(e, n)]);
+    const late = want.filter((n) => n > left || (n === left && !todayOk && left > 1));
+    const ok = want.filter((n) => late.indexOf(n) < 0);
+    ok.forEach((n) => { used[dayOf(n)] = true; });
+    ok.forEach((n) => {
+      let k = dayOf(n);
+      let p = place(k);
+      if (timed && !p) {
+        [n + 1, n - 1].some((m) => {
+          const q = m >= 1 && m <= left && !used[dayOf(m)] ? place(dayOf(m)) : null;
+          if (!q) return false;
+          k = dayOf(m);
+          p = q;
+          used[k] = true;
+          return true;
+        });
+      }
+      push(n, k, p);
+    });
+    if (late.length) {
+      [left, left - 1].some((m) => {
+        if (m < 1 || used[dayOf(m)] || (m === left && !todayOk)) return false;
+        const p = place(dayOf(m));
+        if (timed && !p) return false;
+        push(Math.min.apply(null, late), dayOf(m), p);
+        return true;
+      });
+    }
+    return out.sort((a, b) => (a.k < b.k ? -1 : 1));
+  }
+
+  function dropTask(k, x) {
+    const l = D.agenda[k] || [];
+    const i = l.indexOf(x);
+    if (i >= 0) l.splice(i, 1);
+    if (!l.length) delete D.agenda[k];
+  }
+  function addTaskOn(k, x) {
+    (D.agenda[k] || (D.agenda[k] = [])).push(x);
+    delete D.deleted[x.id];
+  }
+
+  /* ---------- Enregistrer, supprimer, replacer ---------- */
+  /* redo : les revisions pas encore faites sont replacees */
+  function saveExam(draft, redo) {
+    const e = fixExam(draft);
+    if (!e) return;
+    const live = exById(e.id);
+    const before = live ? revTitle(live) : '';
+    if (live) Object.assign(live, e);
+    else D.exams.push(e);
+    const plan = redo ? planRevs(e) : [];
+    const old = {};
+    revsOf(e).forEach((p) => {
+      const x = p[1];
+      /* un titre change a la main reste */
+      if (x.title === before) x.title = revTitle(e);
+      if (!redo || x.done) return;
+      old[x.id] = x;
+      dropTask(p[0], x);
+    });
+    plan.forEach((p) => {
+      const id = revId(e, p.n);
+      const x = old[id] || { id: id, title: revTitle(e), cat: 'prod', done: false };
+      x.start = p.start;
+      x.end = p.end;
+      x.struck = false;
+      delete x.late;
+      addTaskOn(p.k, x);
+    });
+    save();
+    render();
+    vib(10);
+    const n = plan.length;
+    const placed = n + t(n > 1 ? ' révisions placées' : ' révision placée',
+      n > 1 ? ' sessions planned' : ' session planned');
+    toast(live ? (redo && n ? t('Enregistré\u00a0: ', 'Saved: ') + placed
+      : t('Enregistré', 'Saved')) : exName(e) + (n ? t('\u00a0: ', ': ') + placed
+      : t(' noté', ' added')), n && timedMode() ? t('Voir', 'View') : '', () => {
+      ui.cursor = fromKey(plan[0].k);
+      ui.dir = 'u';
+      D.view = 'day';
+      save();
+      render();
+      window.scrollTo(0, 0);
+    });
+  }
+
+  function removeExam(id) {
+    const e = exById(id);
+    if (!e) return;
+    const gone = revsOf(e).filter((p) => !p[1].done);
+    gone.forEach((p) => dropTask(p[0], p[1]));
+    D.exams = D.exams.filter((x) => x.id !== id);
+    save();
+    render();
+    toast(exName(e) + (gone.length ? t(' supprimé, avec ses révisions', ' deleted, with its sessions')
+      : t(' supprimé', ' deleted')), t('Annuler', 'Undo'), () => {
+      if (!exById(id)) D.exams.push(e);
+      delete D.deleted[id];
+      gone.forEach((p) => addTaskOn(p[0], p[1]));
+      save();
+      render();
+    });
+  }
+
+  /* premier jour qui a de la place avant le controle, de preference sans
+     autre revision pour lui */
+  function nextPlace(e, x) {
+    const left = daysTo(todayKey(), e.date);
+    const taken = {};
+    revsOf(e).forEach((p) => {
+      if (p[1] !== x && !p[1].struck && !revMissed(p[0], p[1])) taken[p[0]] = true;
+    });
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < left; i++) {
+        const k = dkey(addD(day0(), i));
+        if (!pass && taken[k]) continue;
+        if (!timedMode()) return { k: k, start: null, end: null };
+        const p = findPlace(fromKey(k), x.start != null && x.end > x.start
+          ? x.end - x.start : e.dur, (y) => y === x);
+        if (p) return { k: k, start: p.start, end: p.end };
+      }
+    }
+    return { k: todayKey(), start: null, end: null };
+  }
+  function redoRevs(id) {
+    const e = exById(id);
+    if (!e || daysTo(todayKey(), e.date) < 1) return;
+    const miss = revsOf(e).filter((p) => revMissed(p[0], p[1]))
+      .map((p) => ({ x: p[1], k: p[0], start: p[1].start, end: p[1].end }));
+    if (!miss.length) return;
+    miss.forEach((m) => {
+      m.to = nextPlace(e, m.x);
+      dropTask(m.k, m.x);
+      m.x.start = m.to.start;
+      m.x.end = m.to.end;
+      addTaskOn(m.to.k, m.x);
+    });
+    save();
+    render();
+    vib(8);
+    toast(miss.length > 1 ? miss.length + t(' révisions replacées', ' sessions rescheduled')
+      : t('Révision replacée\u00a0: ', 'Session rescheduled: ') +
+        whenTxt(miss[0].to.k, miss[0].to.start), t('Annuler', 'Undo'), () => {
+      miss.forEach((m) => {
+        dropTask(m.to.k, m.x);
+        m.x.start = m.start;
+        m.x.end = m.end;
+        addTaskOn(m.k, m.x);
+      });
+      save();
+      render();
+    });
+  }
+
+  /* Passage au planning ou nouvel emploi du temps : les revisions a venir
+     sans heure, ou qui tombent maintenant sur un cours, trouvent une place
+     dans leur journee. Renvoie leur nombre. */
+  function placeLoose() {
+    if (!timedMode()) return 0;
+    const tk = todayKey();
+    let n = 0;
+    examsUp().forEach((e) => revsOf(e).forEach((p) => {
+      const x = p[1];
+      if (p[0] < tk || x.done || x.struck) return;
+      const d = fromKey(p[0]);
+      if (x.start != null && !slotsOn(d, true).some((s) => s.type === 'school' &&
+          overlaps(s.start, s.end, x.start, taskEnd(x)))) return;
+      const to = findPlace(d, e.dur, (y) => y === x);
+      x.start = to ? to.start : null;
+      x.end = to ? to.end : null;
+      if (to) n++;
+    }));
+    return n;
+  }
+
+  /* ---------- Fenetre « Contrôle ou examen » ---------- */
+  function openExam(id, date) {
+    const cur = exById(id);
+    const e = cur ? JSON.parse(JSON.stringify(cur)) : {
+      id: uid('ex'), kind: 'test', subject: '', topic: '', date: date || '',
+      start: null, end: null, offs: EX_DEF.test.offs.slice(), dur: EX_DEF.test.dur
+    };
+    const tk = todayKey();
+    const subs = subjectNames();
+    const offs = EX_OFFS.concat(e.offs.filter((n) => EX_OFFS.indexOf(n) < 0))
+      .sort((a, b) => b - a);
+    const durs = EX_DURS.concat(EX_DURS.indexOf(e.dur) < 0 ? [e.dur] : [])
+      .sort((a, b) => a - b);
+    const clsOf = () => (e.date && e.subject ? classFor(e.subject, e.date) : null);
+    /* l'heure suit le cours de ce jour, et les jours de revision suivent le
+       type, tant qu'on ne les a pas changes a la main */
+    const c0 = cur ? clsOf() : null;
+    let autoTime = !cur || (c0 ? cur.start === c0.start && cur.end === c0.end
+      : cur.start == null);
+    let autoDef = !cur;
+    let force = false;
+    let shown = null;
+    const redo = () => force || !cur || e.date !== cur.date || e.dur !== cur.dur ||
+      e.offs.join() !== cur.offs.join();
+    const chip = (type, name, v, label, on, col) => '<label class="pl-cat"' +
+      (col ? ' style="--c:' + col + '"' : '') + '><input type="' + type + '" name="' +
+      name + '" value="' + v + '"' + (on ? ' checked' : '') + '><span>' + label +
+      '</span></label>';
+
+    openDlg('<div class="dlg-head"><h3>' + (cur ? esc(exName(cur))
+      : t('Contrôle ou examen', 'Test or exam')) + '</h3></div>' +
+      '<div class="pl-cats">' +
+      chip('radio', 'kind', 'test', t('Contrôle', 'Test'), e.kind === 'test', '#ffb86b') +
+      chip('radio', 'kind', 'exam', t('Examen', 'Exam'), e.kind === 'exam', '#ff6b6f') +
+      '</div>' +
+      '<label class="pl-flab" for="pl-exs">' + t('Matière', 'Subject') + '</label>' +
+      '<input class="pl-input pl-wide" id="pl-exs" name="subject" maxlength="60" required ' +
+      'autocomplete="off" placeholder="' + t('Ex. : Maths', 'E.g. Maths') + '" value="' +
+      esc(e.subject) + '">' +
+      (subs.length ? '<div class="pl-exrow" data-x="subs">' + subs.map((s) =>
+        '<button type="button" class="pl-pill" data-sub="' + esc(s) + '">' + esc(s) +
+        '</button>').join('') + '</div>' : '') +
+      '<label class="pl-flab" for="pl-ext">' + t('Chapitre (facultatif)', 'Topic (optional)') +
+      '</label><input class="pl-input pl-wide" id="pl-ext" name="topic" maxlength="80" ' +
+      'autocomplete="off" placeholder="' + t('Ex. : Fonctions', 'E.g. Functions') +
+      '" value="' + esc(e.topic) + '">' +
+      '<label class="pl-flab" for="pl-exd">' + t('Quand ?', 'When?') + '</label>' +
+      '<input class="pl-input pl-wide" id="pl-exd" type="date" name="date" required min="' +
+      (cur && cur.date < tk ? cur.date : tk) + '" value="' + e.date + '">' +
+      '<div class="pl-exrow" data-x="next" hidden></div>' +
+      '<p class="pl-hint" data-x="when"></p>' +
+      '<div class="pl-extime"><label class="pl-check"><input type="checkbox" name="timed">' +
+      '<span>' + t('À une heure précise', 'At a set time') + '</span></label>' +
+      '<div class="pl-times" data-x="times">' + timeIn('name="start"', '') +
+      '<span>→</span>' + timeIn('name="end"', '') + '</div></div>' +
+      '<section class="pl-explan"><div class="pl-todo-head"><h4>' +
+      t('Tes révisions', 'Your sessions') + '</h4><button type="button" class="pl-mini" ' +
+      'data-x="redo" hidden>' + t('Replacer', 'Reschedule') + '</button></div>' +
+      '<ul data-x="plan" aria-live="polite"></ul>' +
+      '<details><summary>' + t('Changer les jours ou la durée', 'Change the days or the length') +
+      '</summary><label class="pl-flab">' + t('Combien de jours avant ?',
+        'How many days before?') + '</label><div class="pl-cats pl-exoffs">' +
+      offs.map((n) => chip('checkbox', 'off', n, dMinus(n), e.offs.indexOf(n) >= 0)).join('') +
+      '</div><label class="pl-flab">' + t('Durée d\'une révision', 'Length of a session') +
+      '</label><div class="pl-cats pl-exoffs">' +
+      durs.map((n) => chip('radio', 'dur', n, fmtDur(n), n === e.dur)).join('') +
+      '</div></details></section>' +
+      '<div class="dlg-actions">' + (cur ? '<button type="button" class="ghost danger" ' +
+        'data-x="del">' + t('Supprimer', 'Delete') + '</button>' : '') +
+      '<span class="sp"></span><button type="button" class="ghost" data-x="cancel">' +
+      t('Annuler', 'Cancel') + '</button><button type="submit" class="primary">' +
+      t('Enregistrer', 'Save') + '</button></div>', (dlg) => {
+      dlg.classList.add('pl-exdlg');
+      const f = dlg.querySelector('form');
+      const q = (x) => dlg.querySelector('[data-x="' + x + '"]');
+      const el = f.elements;
+      /* n'ecrit que ce qui change : une rangee garde son defilement */
+      const last = {};
+      const put = (x, h) => {
+        if (last[x] === h) return;
+        last[x] = h;
+        q(x).innerHTML = h;
+      };
+      /* puce choisie : en couleur, et amenee dans la partie visible */
+      const pick = (x, is) => {
+        const row = q(x);
+        let on = null;
+        row.querySelectorAll('button').forEach((b) => {
+          const y = is(b);
+          b.classList.toggle('on', y);
+          if (y && !on) on = b;
+        });
+        if (!on) return;
+        const a = on.offsetLeft - row.offsetLeft, z = a + on.offsetWidth;
+        if (a < row.scrollLeft || z > row.scrollLeft + row.clientWidth) {
+          row.scrollLeft = a - (row.clientWidth - on.offsetWidth) / 2;
+        }
+      };
+
+      const showTime = () => {
+        el.timed.checked = e.start != null;
+        q('times').hidden = e.start == null;
+        if (e.start != null) {
+          el.start.value = toHHMM(e.start);
+          el.end.value = toHHMM(e.end);
+        }
+      };
+      const planRow = (r) => '<li' + (r.done ? ' class="is-done"' : '') + '><b>' +
+        esc(cap(fmtDay(r.k))) + '</b><span>' + (r.done ? t('faite', 'done')
+        : r.start != null ? toHHMM(r.start) + ' – ' + toHHMM(r.end)
+          : timedMode() ? t('sans heure', 'no set time') : '') + '</span>' +
+        (r.miss ? '<em>' + t('manquée', 'missed') + '</em>' : '') + '<small>' +
+        (r.left === 1 ? t('la veille', 'the day before')
+          : r.left > 0 ? r.left + t(' jours avant', ' days before') : '') + '</small></li>';
+
+      const paint = () => {
+        if (q('subs')) pick('subs', (b) => sameSubject(b.dataset.sub, e.subject) === 2);
+        const next = nextClasses(e.subject, 6);
+        q('next').hidden = !next.length;
+        put('next', next.length ? '<span>' + t('Prochains cours :', 'Next classes:') +
+          '</span>' + next.map((c) => '<button type="button" class="pl-pill" data-day="' +
+            c.k + '">' + esc(fromKey(c.k).toLocaleDateString(loc(), { weekday: 'short',
+              day: 'numeric', month: 'short' })) + '</button>').join('') : '');
+        pick('next', (b) => b.dataset.day === e.date);
+        const n = e.date ? daysTo(tk, e.date) : -1;
+        const hol = e.date ? holidayOf(e.date) : null;
+        q('when').textContent = n < 0 ? '' : cap(fmtLong(fromKey(e.date))) + ', ' + inDays(n) +
+          (hol ? t(' (pendant les vacances)', ' (during the holidays)') : '');
+        q('when').hidden = n < 0;
+        const again = redo();
+        const rows = (cur ? revsOf(cur) : []).filter((p) => !p[1].struck &&
+          (!again || p[1].done)).map((p) => ({ k: p[0], start: p[1].start,
+          end: p[1].start != null ? taskEnd(p[1]) : null, done: p[1].done,
+          miss: n > 0 && revMissed(p[0], p[1]) }))
+          .concat(again && n > 0 ? planRevs(e) : [])
+          .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : (a.start || 0) - (b.start || 0)));
+        rows.forEach((r) => { r.left = e.date ? daysTo(r.k, e.date) : 0; });
+        q('redo').hidden = !cur || again || n < 1;
+        put('plan', rows.length ? rows.map(planRow).join('') : '<li class="pl-empty">' +
+          (!e.date ? t('Choisis la date pour voir tes révisions.', 'Pick the date to see ' +
+            'your sessions.') : n < 0 ? t('Ce jour est passé.', 'This day is over.')
+            : n < 1 ? t('C\'est aujourd\'hui : plus de jour pour réviser ' +
+            'avant.', 'It\'s today: no day left to study before.')
+            : t('Aucune : choisis au moins un jour.', 'None: pick at least one day.')) +
+          '</li>');
+      };
+
+      const read = (ev) => {
+        const name = ev && ev.target ? ev.target.name : '';
+        e.kind = el.kind.value === 'exam' ? 'exam' : 'test';
+        if (name === 'kind' && autoDef) {
+          e.offs = EX_DEF[e.kind].offs.slice();
+          e.dur = EX_DEF[e.kind].dur;
+          f.querySelectorAll('input[name="off"]').forEach((c) => {
+            c.checked = e.offs.indexOf(+c.value) >= 0;
+          });
+          f.querySelectorAll('input[name="dur"]').forEach((c) => {
+            c.checked = +c.value === e.dur;
+          });
+        }
+        if (name === 'off' || name === 'dur') autoDef = false;
+        e.offs = Array.from(f.querySelectorAll('input[name="off"]:checked'))
+          .map((c) => +c.value).sort((a, b) => b - a);
+        e.dur = +el.dur.value || e.dur;
+        e.subject = cleanSubject(el.subject.value);
+        e.topic = el.topic.value.trim();
+        e.date = DATE_RE.test(el.date.value) ? el.date.value : '';
+        if (name === 'timed') {
+          autoTime = false;
+          const c = clsOf();
+          e.start = el.timed.checked ? (c ? c.start : 480) : null;
+          e.end = el.timed.checked ? (c ? c.end : 540) : null;
+          showTime();
+        } else if (name === 'start' || name === 'end') {
+          autoTime = false;
+          e.start = toMin(el.start.value);
+          e.end = toMin(el.end.value);
+        } else if (autoTime) {
+          const c = clsOf();
+          if ((c ? c.start : null) !== e.start || (c ? c.end : null) !== e.end) {
+            e.start = c ? c.start : null;
+            e.end = c ? c.end : null;
+            showTime();
+          }
+        }
+        paint();
+      };
+      f.addEventListener('input', read);
+      f.addEventListener('click', (ev) => {
+        const b = ev.target.closest('button');
+        if (!b) return;
+        if (b.dataset.sub) {
+          el.subject.value = b.dataset.sub;
+          read();
+        } else if (b.dataset.day) {
+          el.date.value = b.dataset.day;
+          read();
+        }
+      });
+      q('redo').onclick = () => { force = true; paint(); };
+      q('cancel').onclick = () => dlg.close();
+      if (cur) q('del').onclick = () => { dlg.close(); removeExam(cur.id); };
+      f.onsubmit = (ev) => {
+        ev.preventDefault();
+        read();
+        if (!e.subject || !e.date) return;
+        const again = redo();
+        dlg.close();
+        saveExam(e, again);
+      };
+      showTime();
+      read();
+      shown = paint;
+    });
+    /* fenetre ouverte : les puces choisies peuvent etre amenees a l'ecran */
+    shown();
   }
 
 
@@ -2522,7 +3443,9 @@
       '<label class="pl-flab">' + t('Quoi ?', 'What?') + '</label>' +
       '<input class="pl-input pl-wide" name="title" maxlength="80" required ' +
       'placeholder="' + t('Ex. : Exercices de maths p. 42', 'E.g. Maths exercises p. 42') +
-      '" value="' + esc(x.title) + '">' +
+      '" value="' + esc(x.title) + '">' + (exOf(x) ? '<p class="pl-hint pl-exfor">' +
+        ICO_EXAM + '<span>' + esc(exName(exOf(x)) + ', ' + whenTxt(exOf(x).date,
+        exOf(x).start)) + '</span></p>' : '') +
       '<label class="pl-flab">' + t('Quand ?', 'When?') + '</label>' +
       '<input class="pl-input pl-wide" type="date" name="date" value="' + k + '">' +
       '<label class="pl-check pl-timed"><input type="checkbox" name="timed"' +
@@ -2705,8 +3628,9 @@
   }
 
   /* ---------- Creneau (cours / routine / ponctuel) ---------- */
+  /* avec ses vraies heures, meme si une revision prend une partie du creneau */
   function findSlot(k, id) {
-    return slotsOn(fromKey(k)).find((s) => s.id === id) || null;
+    return slotsOn(fromKey(k), true).find((s) => s.id === id) || null;
   }
 
   function openSlot(k, id) {
@@ -3055,7 +3979,7 @@
     if (edtLoading) return edtLoading;
     edtLoading = new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'edt.js?v=1.8.0';
+      s.src = 'edt.js?v=1.9.0';
       s.onload = () => (window.JustDoEDT ? res(window.JustDoEDT) : rej(new Error('edt')));
       s.onerror = () => { edtLoading = null; rej(new Error('edt')); };
       document.head.appendChild(s);
@@ -3151,6 +4075,7 @@
     } else {
       /* les cours ont change : on replace les propositions autour */
       rebuildRoutine();
+      placeLoose();
       ui.screen = null;
       toast(t('Emploi du temps enregistré, ta semaine a été réajustée.',
         'Timetable saved, your week was adjusted.'));
@@ -3246,10 +4171,26 @@
         break;
       }
       case 'taskEdit': openTask(k, id); break;
+      case 'exAdd':
+        openExam(null, D.mode !== 'list' && D.view === 'day' &&
+          dkey(ui.cursor) > todayKey() ? dkey(ui.cursor) : '');
+        break;
+      case 'exEdit': openExam(id); break;
+      case 'exRedo': redoRevs(id); break;
+      case 'exAll':
+        ui.exAll = true;
+        render();
+        break;
       case 'mode': {
         const v = el.getAttribute('data-v') === 'list' ? 'list' : 'plan';
         D.mode = v;
         ui.screen = null;
+        const n = placeLoose();
+        if (n) {
+          toast(n + t(n > 1 ? ' révisions placées dans ton planning'
+            : ' révision placée dans ton planning', n > 1 ? ' sessions placed in your ' +
+            'schedule' : ' session placed in your schedule'));
+        }
         save();
         document.dispatchEvent(new CustomEvent('justdo:planmode', { detail: { mode: v } }));
         render();
@@ -3424,6 +4365,7 @@
         const first = !hasRoutine();
         const run = () => {
           rebuildRoutine(true);
+          placeLoose();
           ui.screen = null;
           ui.cursor = day0();
           D.view = 'day';
@@ -3609,12 +4551,29 @@
       'END:VEVENT'
     ].filter(Boolean);
   }
+  /* evenement d'une journee entiere, rappel la veille a 18 h */
+  function icsDay(d, uid, title, desc) {
+    return [
+      'BEGIN:VEVENT',
+      'UID:' + uid + '-' + dkey(d) + '@justdo',
+      'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''),
+      'DTSTART;VALUE=DATE:' + dkey(d).replace(/-/g, ''),
+      'DTEND;VALUE=DATE:' + dkey(addD(d, 1)).replace(/-/g, ''),
+      'SUMMARY:' + icsEsc(title),
+      desc ? 'DESCRIPTION:' + icsEsc(desc) : '',
+      'BEGIN:VALARM', 'ACTION:DISPLAY',
+      'DESCRIPTION:' + icsEsc(title),
+      'TRIGGER:-PT6H', 'END:VALARM',
+      'END:VEVENT'
+    ].filter(Boolean);
+  }
   function buildICS() {
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0',
       'PRODID:-//Just do//Planifier//FR', 'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH', 'X-WR-CALNAME:Just do'];
     const today = day0();
     const nm = nowMin();
+    const seen = {};
     let n = 0;
     for (let i = 0; i < ICS_DAYS; i++) {
       const d = addD(today, i);
@@ -3625,8 +4584,9 @@
         if (s.type === 'sleep' && !isBed) return;
         if (i === 0 && s.start <= nm) return;
         const title = isBed ? t('Coucher', 'Bedtime')
-          : (s.title || typeLabel(s.type));
-        const desc = [typeLabel(s.type), s.room || '',
+          : s.exam ? exName(s.exam) : (s.title || typeLabel(s.type));
+        if (s.exam) seen[s.exam.id] = true;
+        const desc = [typeLabel(s.type), s.room || '', s.exam ? s.exam.topic : '',
           s.items && s.items.length ? s.items.join(' / ') : '']
           .filter(Boolean).join(' · ');
         lines.push.apply(lines, icsEvent(d, s.id, title, s.start,
@@ -3638,10 +4598,19 @@
         if (i === 0 && x.start <= nm) return;
         const end = x.end != null && x.end > x.start ? x.end : x.start + 30;
         lines.push.apply(lines, icsEvent(d, x.id, x.title, x.start, end,
-          t('Tâche', 'Task'), 10));
+          exNote(x, k) ? cap(exNote(x, k)) : t('Tâche', 'Task'), 10));
         n++;
       });
     }
+    /* les controles, meme au-dela de 14 jours, avec un rappel la veille */
+    examsUp().forEach((e) => {
+      if (seen[e.id] || (e.date === todayKey() && e.start != null && e.start <= nm)) return;
+      const d = fromKey(e.date);
+      lines.push.apply(lines, e.start != null
+        ? icsEvent(d, e.id, exName(e), e.start, e.end, e.topic, 1440)
+        : icsDay(d, e.id, exName(e), e.topic));
+      n++;
+    });
     lines.push('END:VCALENDAR');
     return { text: lines.map(icsFold).join('\r\n') + '\r\n', count: n };
   }
@@ -3770,14 +4739,16 @@
   function remEvents(date) {
     const k = dkey(date);
     const out = [];
+    const told = {};
     if (D.mode !== 'list') {
       slotsOn(date).forEach((s) => {
+        if (s.exam) told[s.exam.id] = true;
         const u = unitsOf(s);
         if (u.length && u.every((x) => isDone(k, x))) return;
         out.push({
           key: k + '|' + s.id + '|' + s.start, start: s.start, end: s.end,
-          title: s.title || typeLabel(s.type), room: s.room || '',
-          kind: remKind(s.type), focus: isFocus(s)
+          title: s.exam ? exName(s.exam) : s.title || typeLabel(s.type),
+          room: s.room || '', kind: remKind(s.type), focus: isFocus(s)
         });
       });
     }
@@ -3785,8 +4756,18 @@
       if (x.start == null || x.done || x.struck) return;
       out.push({
         key: k + '|' + x.id + '|' + x.start, start: x.start, end: x.end,
-        title: x.title, room: '', kind: x.cat === 'hobby' ? 'other' : remKind(x.cat),
+        /* « Révision Maths », puis « contrôle dans 3 jours » apres l'heure */
+        title: x.title, room: exNote(x, k),
+        kind: x.cat === 'hobby' ? 'other' : remKind(x.cat),
         focus: x.cat === 'prod'
+      });
+    });
+    /* controle hors des cours (bac blanc…) : prevenu comme un cours */
+    examsOn(k).forEach((e) => {
+      if (e.start == null || told[e.id]) return;
+      out.push({
+        key: k + '|' + e.id + '|' + e.start, start: e.start, end: e.end,
+        title: exName(e), room: e.topic, kind: 'school', focus: false
       });
     });
     return out;
@@ -3803,7 +4784,8 @@
   let pushT = null;
   let pushDay = '';
 
-  /* « Cours 08:00–17:00 · 17:30 Révisions maths » puis « À faire : … » */
+  /* « Contrôle de Maths à 10:00 », « Cours 08:00–17:00 · 17:30 Révision
+     Anglais » puis « À faire : … » */
   function dayText(date) {
     const k = dkey(date);
     const tk = todayKey();
@@ -3830,11 +4812,13 @@
     let todo = left.filter((x) => x.start == null);
     /* mode Liste : ce qui n'est pas fait aujourd'hui passera au lendemain */
     if (D.mode === 'list' && k > tk) {
-      todo = todo.concat((D.agenda[tk] || []).filter((x) => !x.done && !x.struck &&
-        x.start == null && !x.rep));
+      todo = todo.concat((D.agenda[tk] || []).filter((x) => x.start == null &&
+        carries(x, k)));
     }
     todo = todo.filter((x) => x.top).concat(todo.filter((x) => !x.top));
-    return [cut(at.sort((a, b) => a[0] - b[0]).map((x) => x[1]), 6, ' · '),
+    const exams = examsOn(k).map((e) => exName(e) + (e.start != null
+      ? t(' à ', ' at ') + toHHMM(e.start) : ''));
+    return [cut(exams, 3, ', '), cut(at.sort((a, b) => a[0] - b[0]).map((x) => x[1]), 6, ' · '),
       todo.length ? t('À faire : ', 'To do: ') + cut(todo.map((x) => x.title), 4, ', ') : '']
       .filter(Boolean).join('\n').slice(0, 380);
   }
@@ -4169,7 +5153,7 @@
     const kinds = [['prod', t('Travail perso', 'Study'), TYPE_COL.prod],
       ['sport', t('Sport', 'Workout'), TYPE_COL.sport],
       ['task', t('Tâches', 'Tasks'), TYPE_COL.task],
-      ['school', t('Cours', 'Classes'), TYPE_COL.school],
+      ['school', t('Cours et contrôles', 'Classes and tests'), TYPE_COL.school],
       ['other', t('Le reste (repas, trajets, loisirs…)',
         'Everything else (meals, commutes, free time…)'), TYPE_COL.travel]];
     const leads = [[0, t('Au début du créneau', 'When it starts')],
@@ -4447,12 +5431,20 @@
       return { total: a.length, done: a.filter((x) => x.done).length,
         next: next ? next.title : null };
     },
+    /* prochain controle (accueil), s'il est dans les 3 semaines */
+    exam: function () {
+      const e = examsUp()[0];
+      const st = e ? exState(e) : null;
+      if (!st || st.n > 21) return null;
+      return { days: st.n, tag: dMinus(st.n), name: exName(e), color: exCol(e),
+        when: cap(whenTxt(e.date, e.start)), text: st.text };
+    },
     today: function () {
       if (!hasRoutine() || D.mode === 'list') return null;
       const d = day0();
       const slots = slotsOn(d);
       const nm = nowMin();
-      const next = slots.find((s) => s.end > nm && s.type !== 'sleep') || null;
+      const next = timelineOn(d).find((s) => s.end > nm && s.type !== 'sleep') || null;
       return {
         progress: progress(d, slots), tasks: tasksOn(d).length,
         next: next ? { title: next.title, start: toHHMM(next.start) } : null
@@ -4463,7 +5455,7 @@
       if (!hasRoutine() || D.mode === 'list') return null;
       const d = day0();
       const k = dkey(d);
-      const slots = slotsOn(d).filter((s) => !(s.gen && isWakeSlot(s)));
+      const slots = timelineOn(d).filter((s) => !(s.gen && isWakeSlot(s)));
       const nm = nowMin();
       const m = currentMoment(slots, nm);
       if (!m) return null;
@@ -4473,9 +5465,13 @@
         typeLabel: typeLabel(x.type), color: colOf(x),
         start: toHHMM(x.start), end: toHHMM(x.end),
         startMin: x.start, endMin: x.end,
-        focus: (x.type === 'prod' || x.type === 'task') &&
+        focus: x.task ? (x.task.done || x.type === 'sport' ? null : x.title)
+          : (x.type === 'prod' || x.type === 'task') &&
           !unitsOf(x).every((u) => isDone(k, u)) ? focusTitleOf(x, k) : null,
-        mins: x.end - x.start, ifThen: x.ifThen || '', id: x.id
+        /* tache : Focus la cochera a la fin (« date|id ») */
+        ref: x.task ? k + '|' + x.task.id : '',
+        mins: x.end - x.start, ifThen: x.ifThen || '',
+        id: x.task || x.src === 'exam' ? '' : x.id
       } : null;
       return {
         kind: m.kind, nowMin: nm, slot: pack(s),

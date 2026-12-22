@@ -127,6 +127,38 @@ try:
     r.check('creneau decoche plus recemment sur le telephone : decoche',
             p['done'].get(D) == {'s1': True}, p['done'])
 
+    print('[Controles et examens (v1.9.0)]')
+    def ex(i, ts, **k):
+        return dict({'id': 'ex_' + i, 'kind': 'test', 'subject': 'Maths',
+                     'topic': '', 'date': '2027-01-14', 'start': None,
+                     'end': None, 'offs': [7, 3, 1], 'dur': 45, 'ts': ts}, **k)
+    def rv(i, n, ts):
+        return tk('rv_%s_%d' % (i, n), ts, cat='prod')
+    pc = dict(v2(5000, {D: [rv('a', 7, 100), rv('b', 7, 100)]}, {}),
+              exams=[ex('a', 100), ex('b', 100), ex('c', 900, topic='Suites')])
+    tel = dict(v2(4000, {D: [rv('a', 7, 100), rv('d', 7, 200)]}, {}),
+               exams=[ex('a', 700, date='2027-01-21'), ex('c', 300),
+                      ex('d', 200, subject='SVT')],
+               deleted={'ex_b': 600, 'rv_b_7': 600})
+    p = run(pc, tel)['plan']
+    e = {x['id'][3:]: x for x in p.get('exams', [])}
+    r.check('controle ajoute sur le telephone : aussi sur le PC, avec sa revision',
+            e.get('d', {}).get('subject') == 'SVT' and
+            'rv_d_7' in [x['id'] for x in p['agenda'].get(D, [])], sorted(e))
+    r.check('pour chacun, le changement le plus recent gagne',
+            e.get('a', {}).get('date') == '2027-01-21' and
+            e.get('c', {}).get('topic') == 'Suites', e)
+    r.check('supprime sur le telephone : supprime sur le PC, avec sa revision',
+            'b' not in e and 'rv_b_7' not in [
+                x['id'] for x in p['agenda'].get(D, [])], sorted(e))
+    # l'autre appareil n'a pas encore la v1.9.0 : sa copie, plus recente,
+    # n'a pas de liste de controles
+    p = run(pc, v2(9000, {D: [rv('a', 7, 100)]}, {}, wake='06:15'))['plan']
+    r.check('appareil encore en v1.8.0 : aucun controle perdu',
+            sorted(x['id'] for x in p.get('exams', [])) == [
+                'ex_a', 'ex_b', 'ex_c'] and p['config']['wake'] == '06:15',
+            p.get('exams'))
+
     print('[Activites de sport reglees avant la date de changement]')
     defs = [{'id': i, 'name': i, 'color': '#ffffff'} for i in
             ['push', 'pull', 'legs', 'cardio', 'other']]
