@@ -338,3 +338,124 @@ html.perf-mode .maj-dot {
   .mjb * { animation: none !important; }
   .gold .mjb-one { opacity: 1; }
 }
+
+/* ---------- « J'ai un examen » : veille de controle (v1.10) ----------
+   Une boucle de 6 s : il se tient la tete, regarde l'heure, puis tombe le
+   front sur sa feuille. Seulement transform et opacity. */
+.mje { flex-shrink: 0; width: 100%; max-width: 330px; margin: -8px auto 6px; }
+.mje svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mje path, .mje circle, .mje rect {
+  fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+}
+.mje-man { stroke: #eef0ff; }
+.mje-man circle { fill: #0b0b14; }
+.mje-man .hair { stroke-width: 2.2; }
+.mje-face circle { fill: #eef0ff; stroke: none; }
+.mje-face path { stroke: #eef0ff; stroke-width: 1.8; }
+.mje-floor { stroke: rgba(255, 255, 255, .12); }
+.mje-desk { stroke: #7d84b8; }
+.mje .mje-desk.top { fill: #171a2c; stroke-width: 2.6; }
+.mje-sheet { stroke: #7d84b8; }
+.mje-sheet path { stroke-width: 1.6; }
+.mje .mje-sheet .p { fill: #eef0ff; stroke: none; }
+.mje-pen { stroke: #ffb27a; }
+.mje-cal { stroke: #ff9a5c; }
+.mje-cal rect, .mje-cal path { stroke-width: 2.2; }
+.mje .mje-cal .band { fill: #ff9a5c; stroke: none; }
+.mje-cal text { fill: #ffb27a; stroke: none; font: 800 17px system-ui, sans-serif; }
+.mje-cal text.en { font-size: 14px; }
+.mje-cal text.s { fill: #1c0f06; font-size: 9px; letter-spacing: .06em; }
+.mje-clock { stroke: #ff6b70; }
+.mje-clock path { stroke-width: 2.6; }
+.mje .mje-knot { stroke: #ff9a5c; stroke-width: 2.2; }
+.mje .mje-drop { fill: #7ec8ff; opacity: 0; }
+.mje .mje-hit { stroke: #ffd479; stroke-width: 2.4; opacity: 0; }
+.mje-bang { fill: #ff6b70; font: 900 24px system-ui, sans-serif; opacity: 0; }
+.mje-b { opacity: 0; }
+.mje-a { animation: mjeA 6s linear infinite; }
+.mje-b { animation: mjeB 6s linear infinite; }
+.mje-shake { animation: mjeShake .3s steps(1) infinite; }
+.mje-face { animation: mjeFace 6s ease-in-out infinite; }
+.mje-knee { animation: mjeKnee .26s steps(2) infinite alternate; }
+.mje-head { animation: mjeHead 6s linear infinite; }
+.mje-knot { transform-origin: 149px 13px; animation: mjeKnot .9s steps(6) infinite; }
+.mje-drop { animation: mjeDropL 1.2s ease-out infinite; }
+.mje-drop.d2 { animation-name: mjeDropR; animation-delay: -.5s; }
+.mje-drop.d3 { animation-delay: -.8s; }
+.mje-bang { transform-origin: 194px 38px; animation: mjeBang 6s ease-out infinite; }
+.mje-hit { transform-origin: 150px 90px; animation: mjeHit 6s ease-out infinite; }
+.mje-pen { transform-origin: 198px 104px; animation: mjePen 6s ease-out infinite; }
+.mje-clock { transform-origin: 248px 42px; animation: mjeClock 6s linear infinite; }
+.mje-clock .m { transform-origin: 248px 42px; animation: mjeTurn 1.5s steps(12) infinite; }
+.mje-clock .h { transform-origin: 248px 42px; animation: mjeTurn 18s steps(72) infinite; }
+@keyframes mjeA {
+  0%, 62% { transform: none; opacity: 1; }
+  66% { transform: translateY(-4px); opacity: 1; }
+  69% { transform: translateY(36px); opacity: 1; }
+  69.1%, 93% { transform: translateY(36px); opacity: 0; }
+  93.1% { transform: translateY(30px); opacity: 1; }
+  98% { transform: translateY(-2px); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes mjeB {
+  0%, 69% { opacity: 0; transform: translateY(0); }
+  69.1% { opacity: 1; transform: translateY(2px); }
+  72% { opacity: 1; transform: translateY(-3px); }
+  75%, 93% { opacity: 1; transform: none; }
+  93.1%, 100% { opacity: 0; transform: none; }
+}
+@keyframes mjeShake {
+  0% { transform: translate(.9px, 0); }
+  25% { transform: translate(-.8px, .5px); }
+  50% { transform: translate(.6px, -.5px); }
+  75% { transform: translate(-1px, 0); }
+}
+@keyframes mjeFace {
+  0%, 44% { transform: none; }
+  48%, 61% { transform: translate(4.5px, -2.5px); }
+  65%, 100% { transform: none; }
+}
+@keyframes mjeKnee { to { transform: translateY(-4px); } }
+@keyframes mjeHead {
+  0%, 62% { opacity: 1; }
+  66%, 96% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes mjeKnot { to { transform: rotate(360deg); } }
+@keyframes mjeDropL {
+  0% { opacity: 0; transform: translate(9px, 3px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-9px, 8px); }
+}
+@keyframes mjeDropR {
+  0% { opacity: 0; transform: translate(-9px, 3px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(9px, 8px); }
+}
+@keyframes mjeBang {
+  0%, 46% { opacity: 0; transform: scale(.3); }
+  50% { opacity: 1; transform: scale(1.2); }
+  53%, 61% { opacity: 1; transform: none; }
+  64%, 100% { opacity: 0; transform: none; }
+}
+@keyframes mjeHit {
+  0%, 69% { opacity: 0; transform: scale(.8); }
+  70% { opacity: 1; transform: scale(.9); }
+  77%, 100% { opacity: 0; transform: scale(1.2); }
+}
+@keyframes mjePen {
+  0%, 69% { transform: none; }
+  72% { transform: translateY(-11px) rotate(40deg); }
+  75% { transform: rotate(-8deg); }
+  77%, 100% { transform: none; }
+}
+@keyframes mjeClock {
+  0%, 46%, 62%, 100% { transform: none; }
+  49%, 55% { transform: scale(1.12) rotate(5deg); }
+  52%, 58% { transform: scale(1.12) rotate(-5deg); }
+}
+@keyframes mjeTurn { to { transform: rotate(360deg); } }
+html.perf-mode .mje * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .mje * { animation: none !important; }
+}
