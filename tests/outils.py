@@ -28,6 +28,12 @@ LIVE_URL = os.environ.get('JUSTDO_LIVE_URL',
 SB_URL = 'https://eluxmkhubmxrczeqllqd.supabase.co'
 
 
+def partie(n):
+    """Cette partie du fichier est-elle a faire ? run.py lance en meme temps
+    les parties d'un test marque « @parties-N ». Lance seul, il fait tout."""
+    return os.environ.get('JUSTDO_PARTIE', str(n)) == str(n)
+
+
 def lire(nom):
     with open(os.path.join(ROOT, nom), encoding='utf-8') as f:
         return f.read()

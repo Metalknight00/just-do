@@ -14,25 +14,32 @@ try:
     start(b)
     b.ev("document.getElementById('nav-plan').click();true")
     b.wait(0.6)
+    b.ev("document.querySelector('#plan-view [data-act=\"mode\"][data-v=\"plan\"]')"
+         ".click();true")
+    b.wait(0.5)
+    # emploi du temps comme sur un vrai logiciel de lycee : cases colorees avec
+    # la matiere, le professeur (inventes) et la salle ; heures a gauche
     b.ev("""(function(){
-      var W=1400,H=900,c=document.createElement('canvas');c.width=W;c.height=H;
+      var W=1400,H=1000,c=document.createElement('canvas');c.width=W;c.height=H;
       var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
-      var days=['LUNDI','MARDI','MERCREDI','JEUDI','VENDREDI'];
-      var x0=150,cw=250,y0=90,rh=100;
-      g.fillStyle='#000';g.font='bold 30px Arial';g.textBaseline='middle';
-      days.forEach(function(d,i){g.fillText(d,x0+i*cw+30,50);});
-      var hours=['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00'];
-      g.font='26px Arial';
-      hours.forEach(function(h,i){g.fillText(h,25,y0+i*rh);});
-      g.strokeStyle='#888';g.lineWidth=2;
-      for(var i=0;i<=5;i++){g.beginPath();g.moveTo(x0+i*cw,20);g.lineTo(x0+i*cw,H-20);g.stroke();}
-      var cl=[[0,0,2,'MATHS','#cfe3ff'],[0,3,1,'ANGLAIS','#ffe0c4'],
-              [1,1,2,'FRANCAIS','#d8f5d0'],[2,0,1,'SVT','#f6d0f0'],
-              [3,2,2,'HISTOIRE','#fff3b0'],[4,5,2,'PHYSIQUE','#d0f0f0']];
-      cl.forEach(function(k){var x=x0+k[0]*cw+6,y=y0+k[1]*rh,h=k[2]*rh;
-        g.fillStyle=k[4];g.fillRect(x,y,cw-12,h);g.strokeStyle='#333';
-        g.strokeRect(x,y,cw-12,h);g.fillStyle='#000';g.font='bold 30px Arial';
-        g.fillText(k[3],x+20,y+h/2);});
+      var x0=150,cw=245,y0=90,rh=95,i,h;g.textBaseline='middle';
+      g.fillStyle='#000';g.font='24px Arial';
+      ['lundi','mardi','mercredi','jeudi','vendredi'].forEach(function(d,k){
+        g.fillText(d,x0+k*cw+70,50);});
+      g.font='20px Arial';
+      for(h=0;h<10;h++) g.fillText((8+h)+'h00',25,y0+h*rh);
+      g.strokeStyle='#bbb';g.lineWidth=1;
+      function trait(x,y,x2,y2){g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke();}
+      for(i=0;i<=5;i++) trait(x0+i*cw,20,x0+i*cw,H-20);
+      for(h=0;h<10;h++) trait(x0,y0+h*rh,x0+5*cw,y0+h*rh);
+      [[0,0,2,'MATHS','#cfe3ff','M. DURAND','B12'],[0,3,1,'ANGLAIS','#ffe0c4','Mme LEROY','C04'],
+       [1,1,2,'FRANCAIS','#d8f5d0','M. PETIT','A21'],[2,0,1,'SVT','#f6d0f0','Mme MOREL','L02'],
+       [3,2,2,'HISTOIRE','#fff3b0','M. GARNIER','B07'],[4,5,2,'PHYSIQUE','#d0f0f0','Mme FAURE','L05']
+      ].forEach(function(k){var x=x0+k[0]*cw+2,y=y0+k[1]*rh+1,w=cw-4,t=k[2]*rh-2;
+        g.fillStyle=k[4];g.fillRect(x,y,w,t);g.strokeStyle='#333';g.strokeRect(x,y,w,t);
+        g.fillStyle='#000';g.textAlign='center';var m=x+w/2,n=y+t/2;
+        g.font='bold 21px Arial';g.fillText(k[3],m,n-24);
+        g.font='18px Arial';g.fillText(k[5],m,n+2);g.fillText(k[6],m,n+26);g.textAlign='left';});
       window.__edt=c.toDataURL('image/png');
       return true;})()""")
     b.ev("""(function(){
@@ -62,7 +69,14 @@ try:
     subj = b.ev("Array.from(document.querySelectorAll('#plan-view "
                 "[data-act=\"editClass\"]')).map(e=>e.innerText.replace(/\\n/g,' '))")
     print('  cours lus :', subj)
-    r.check('cours reconnus', bool(subj) and len(subj) >= 3, len(subj or []))
+    voulu = ['Mathématiques 08:00 – 10:00', 'Anglais 11:00 – 12:00',
+             'Français 09:00 – 11:00', 'SVT 08:00 – 09:00',
+             'Histoire 10:00 – 12:00', 'Physique 13:00 – 15:00']
+    r.check('les 6 cours reconnus, aux bonnes heures',
+            [v for v in voulu if not any(x.startswith(v) for x in subj or [])] == []
+            and len(subj) == 6, subj)
+    r.check('salles lues', sum(x in ' '.join(subj or []) for x in (
+        'B12', 'C04', 'A21', 'B07')) >= 3, subj)
     b.wait(0.5)
     b.shot('photo-2-verification')
     cdn = b.ev("performance.getEntriesByType('resource').map(e=>e.name)"

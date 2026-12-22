@@ -86,7 +86,17 @@ def tags(path):
     return set(re.findall(r'@([\w.-]+)', head)) if head.startswith('#') else set()
 
 
+def parties(path):
+    """Un test « @parties-N » est lance N fois, chaque fois pour une partie
+    (voir outils.partie) : la suite finit plus vite."""
+    for t in tags(path):
+        if t.startswith('parties-'):
+            return [(path, k + 1) for k in range(int(t[8:]))]
+    return [(path, 0)]
+
+
 def main():
+    debut = time.time()
     for f in (sys.stdout, sys.stderr):
         if hasattr(f, 'reconfigure'):
             f.reconfigure(encoding='utf-8', errors='replace')
@@ -99,7 +109,7 @@ def main():
     ap.add_argument('-v', action='store_true', help='affiche tout le detail')
     ap.add_argument('-j', type=int, metavar='N',
                     default=max(1, min(6, (os.cpu_count() or 2) // 2)),
-                    help='tests lances en meme temps (4 par defaut)')
+                    help='tests lances en meme temps (6 au plus par defaut)')
     a = ap.parse_args()
 
     tous = sorted(glob.glob(os.path.join(HERE, 't_*.py')))
@@ -134,13 +144,16 @@ def main():
     print('Site servi sur http://localhost:%d/  (%d test%s)\n'
           % (port, len(voulus), 's' if len(voulus) > 1 else ''))
     rates = []
+    controles = []
 
-    def lance(p):
+    def lance(job):
         """Un test, dans son propre programme et son propre Chrome."""
+        p, k = job
+        ici = dict(env, JUSTDO_PARTIE=str(k)) if k else env
         t0 = time.time()
         try:
             res = subprocess.run([sys.executable, '-u', p], cwd=HERE,
-                                 env=env, capture_output=True,
+                                 env=ici, capture_output=True,
                                  text=True, encoding='utf-8',
                                  errors='replace', timeout=900)
             out, code = res.stdout + res.stderr, res.returncode
@@ -149,11 +162,13 @@ def main():
             if isinstance(out, bytes):
                 out = out.decode('utf-8', 'replace')
             out, code = out + '\nTEMPS DEPASSE', 1
-        return p, out, code, time.time() - t0
+        return job, out, code, time.time() - t0
 
-    def montre(p, out, code, duree):
-        nom = os.path.basename(p)[:-3]
+    def montre(job, out, code, duree):
+        p, k = job
+        nom = os.path.basename(p)[:-3] + (' (%d)' % k if k else '')
         m = re.search(r'(\d+) OK, (\d+) FAIL', out)
+        controles.append(int(m.group(1)) if m else 0)
         if code == 0:
             print('OK     %-18s %s, %ds' % (
                 nom, ('%s controles' % m.group(1)) if m else 'pas de bilan', duree))
@@ -170,6 +185,12 @@ def main():
                 print('       ' + l)
         sys.stdout.flush()
 
+    def groupe(jobs, n):
+        with concurrent.futures.ThreadPoolExecutor(max(1, n)) as ex:
+            for f in concurrent.futures.as_completed(
+                    [ex.submit(lance, j) for j in jobs]):
+                montre(*f.result())
+
     try:
         prets = []
         for p in voulus:
@@ -179,17 +200,15 @@ def main():
                       % (os.path.basename(p)[:-3], manque[0]))
             else:
                 prets.append(p)
-        # @seul : ce test mesure des durees, il passe apres les autres
-        # (les plus gros fichiers d'abord : ce sont a peu pres les plus longs)
-        ensemble = sorted((p for p in prets if 'seul' not in tags(p)),
-                          key=os.path.getsize, reverse=True)
-        with concurrent.futures.ThreadPoolExecutor(max(1, a.j)) as ex:
-            for f in concurrent.futures.as_completed(
-                    [ex.submit(lance, p) for p in ensemble]):
-                montre(*f.result())
+        # les plus gros morceaux d'abord : a peu pres les plus longs
+        ensemble = [j for p in prets if 'seul' not in tags(p) for j in parties(p)]
+        ensemble.sort(key=lambda j: -os.path.getsize(j[0]) / len(parties(j[0])))
+        groupe(ensemble, a.j)
+        # @seul : ce test mesure des durees, il passe apres les autres (ses
+        # parties, deux a la fois : l'ordinateur reste au calme)
         for p in prets:
-            if p not in ensemble:
-                montre(*lance(p))
+            if 'seul' in tags(p):
+                groupe(parties(p), min(2, a.j))
     finally:
         srv.shutdown()
         for d in vieux.values():
@@ -199,7 +218,8 @@ def main():
     if rates:
         print('A corriger : ' + ', '.join(sorted(rates)))
         return 1
-    print('Tout est bon.')
+    print('Tout est bon : %d controles en %d s.'
+          % (sum(controles), time.time() - debut))
     return 0
 
 

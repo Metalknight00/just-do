@@ -89,4 +89,5 @@ Chrome dans `cdp.py`. Un test se termine par `sys.exit(1)` s'il a vu une
 erreur. Sur la première ligne, `# @reseau` marque un test qui utilise
 Internet, `# @version-1.3.0` ou `# @version-1.7.0` un test qui a besoin de
 cette ancienne version, et `# @seul` un test qui mesure des durées : il passe
-après les autres.
+après les autres. Un test long peut être coupé avec `# @parties-3` : le lanceur
+fait passer ses trois parties en même temps (`if partie(1):`… dans le fichier).
