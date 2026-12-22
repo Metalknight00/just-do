@@ -468,7 +468,11 @@ const DEF_COLORS = {
 const safeColor = c =>
   (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : BAD_COLOR);
 let cfg = null;
-const saveCfg = () => store.set(KCFG, cfg);
+/* mine = changement voulu : date, pour que l'autre appareil le reprenne */
+const saveCfg = mine => {
+  if (mine) cfg.at = Date.now();
+  store.set(KCFG, cfg);
+};
 
 function defaultSessions() {
   const fr = lang === 'fr';
@@ -506,7 +510,8 @@ function loadCfg() {
       name: String(u.name).slice(0, 24),
       type: u.type === 'binary' ? 'binary' : 'hours',
       goal: Math.min(16, Math.max(0.5, Number(u.goal) || 2)),
-      color: ucol
+      color: ucol,
+      at: Number(u.at) || 0
     };
   } else {
     c.custom = null;
@@ -567,6 +572,20 @@ let data = store.get('justdo-data', {});
   if (!data[k] || typeof data[k] !== 'object') data[k] = {};
 });
 const saveData = () => store.set('justdo-data', data);
+
+/* Journal des corrections et des suppressions { 'sleep|date': quand },
+   synchronise (compte.js) : sans lui, l'autre appareil remettait l'ancienne
+   valeur. Une simple nouvelle saisie n'a pas besoin d'y etre. */
+const KLOG = 'justdo-data-log';
+function markEdit(v, k, old) {
+  const log = store.get(KLOG, null) || {};
+  const id = v + '|' + k, now = Date.now();
+  if (old === undefined && !log[id]) return;
+  if (old !== undefined && data[v] && JSON.stringify(old) === JSON.stringify(data[v][k])) return;
+  log[id] = now;
+  Object.keys(log).forEach(x => { if (now - log[x] > 365 * 864e5) delete log[x]; });
+  store.set(KLOG, log);
+}
 
 const small = () =>
   !!(window.matchMedia && matchMedia('(max-width: 700px)').matches);
@@ -1730,7 +1749,7 @@ function addSport(name) {
       color: PAL.find(c => !used.includes(c)) || PAL[cfg.sessions.length % PAL.length]
     };
     cfg.sessions.push(s);
-    saveCfg();
+    saveCfg(true);
     syncTrackers();
   }
   if (entryCats.indexOf(s.id) < 0) entryCats.push(s.id);
@@ -1835,6 +1854,7 @@ $('#e-cats').onclick = e => {
   });
 };
 $('#e-save').onclick = () => {
+  const old = data[cur][editDate];
   if (cur === 'gym') {
     /* dans l'ordre des activites ; cat = la premiere (ancien format,
        lu par le bilan, les rangs et les anciennes versions) */
@@ -1848,6 +1868,7 @@ $('#e-save').onclick = () => {
     data[cur][editDate] = { value: entryVal, cat: entryCat };
   }
   saveData();
+  markEdit(cur, editDate, old);
   if (parseISO(editDate) < start) { setStart(); page = defaultPage(); }
   document.dispatchEvent(new CustomEvent('justdo:entry',
     { detail: { tracker: cur, date: editDate } }));
@@ -1862,6 +1883,7 @@ $('#e-del').onclick = () => {
     { detail: { kind: 'entry', date: k } }));
   delete data[v][k];
   saveData();
+  markEdit(v, k, old);
   $('#entry-dlg').close();
   renderTracker();
   told();
@@ -1869,9 +1891,30 @@ $('#e-del').onclick = () => {
     if (!data[v]) return;
     data[v][k] = old;
     saveData();
+    markEdit(v, k);
     if (cur === v) renderTracker();
     told();
   });
+};
+/* La synchro a ramene quelque chose d'un autre appareil : on le reprend en
+   memoire, sinon la prochaine saisie remettait l'ancien etat par-dessus. */
+window.jdReload = () => {
+  if (!start) return;
+  data = store.get('justdo-data', {});
+  ['sleep', 'gym', 'prod'].forEach(k => {
+    if (!data[k] || typeof data[k] !== 'object') data[k] = {};
+  });
+  loadCfg();
+  setStart();
+  renderCustomNav();
+  paintStreak();
+  if (curView === 'custom' && !cfg.custom) { setView('sleep'); return; }
+  /* l'ecran affiche se met a jour, sauf si on est en train d'ecrire */
+  if ($('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(
+    (document.activeElement || {}).tagName || '')) return;
+  const ex = extras()[curView];
+  if (!ex) renderTracker();
+  else if (curView === 'home' || curView === 'prog') ex.show();
 };
 $('#e-cancel').onclick = () => $('#entry-dlg').close();
 $('#entry-dlg').addEventListener('click', e => {
@@ -1986,12 +2029,16 @@ function sessClick(b) {
     const last = ins[ins.length - 1];
     if (last) { last.focus(); last.select(); }
   } else if (a === 'save') {
+    /* activites retirees : notees, sinon l'autre appareil les remettait */
+    cfg.sessions.forEach(s => {
+      if (!draft.some(d => d.id === s.id)) (cfg.gone = cfg.gone || {})[s.id] = Date.now();
+    });
     cfg.sessions = draft.map(s => ({
       id: s.id,
       name: s.name.trim().slice(0, 24) || t('sessDefault'),
       color: s.color
     }));
-    saveCfg();
+    saveCfg(true);
     syncTrackers();
     if (filter !== 'all' &&
         !cfg.sessions.some(s => s.id === filter)) {
@@ -2076,9 +2123,11 @@ function customClick(b) {
       return;
     }
     cfg.custom = null;
+    cfg.cdel = Date.now();
     delete data.custom;
     saveData();
-    saveCfg();
+    markEdit('custom', '*', 1);
+    saveCfg(true);
     syncTrackers();
     dlg.close();
     renderCustomNav();
@@ -2086,11 +2135,11 @@ function customClick(b) {
   } else if (a === 'save') {
     cfg.custom = {
       name: cu.name.trim().slice(0, 24) || t('trkDefault'),
-      type: cu.type, goal: cu.goal, color: cu.color
+      type: cu.type, goal: cu.goal, color: cu.color, at: Date.now()
     };
     if (cuNew) data.custom = {};
     saveData();
-    saveCfg();
+    saveCfg(true);
     syncTrackers();
     dlg.close();
     renderCustomNav();

@@ -308,7 +308,7 @@
     return {
       version: 2, updated: Date.now(), config: defaultConfig(),
       timetable: null, routine: null, agenda: {}, overrides: {}, done: {},
-      deleted: {}, removed: {}, view: 'day',
+      deleted: {}, removed: {}, ticks: {}, view: 'day',
       /* 'list' (liste de taches) ou 'plan' (planning heure par heure) ;
          null = pas encore choisi */
       mode: null,
@@ -381,6 +381,7 @@
       };
     });
     o.done = prune(p.done);
+    o.ticks = prune(p.ticks);
     /* taches supprimees { id: date } : la synchro cloud ne les remet pas */
     const lim = Date.now() - 365 * 864e5;
     if (p.deleted && typeof p.deleted === 'object') {
@@ -1060,6 +1061,7 @@
   }
   const isDone = (k, u) => !!(D.done[k] && D.done[k][u]);
   function setDone(k, u, on) {
+    if (!on || D.ticks[k + '|' + u]) D.ticks[k + '|' + u] = Date.now();
     if (on) {
       if (!D.done[k]) D.done[k] = {};
       D.done[k][u] = true;
@@ -1067,6 +1069,7 @@
         { detail: { kind: 'plan', date: k } })), 0);
     } else if (D.done[k]) {
       delete D.done[k][u];
+      /* decoche : note, sinon l'autre appareil remettait la coche */
       if (!Object.keys(D.done[k]).length) delete D.done[k];
     }
   }

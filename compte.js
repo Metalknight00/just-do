@@ -9,13 +9,14 @@
 
   var K_AUTH = 'justdo-auth-session';
   var K_LOCAL = 'justdo-local-profile';
-  var K_RELOAD = 'justdo-sync-reload';
   /* { rev, hash } : version du cloud et empreinte du local au dernier
      envoi. Permet de ne rien telecharger quand rien n'a bouge. */
   var K_META = 'justdo-sync-meta';
 
   var SYNC_KEYS = [
     'justdo-data',
+    'justdo-data-log',
+    'justdo-cfg',
     'justdo-cats',
     'justdo-custom-trackers',
     'justdo-visits',
@@ -202,19 +203,102 @@
     return out;
   }
 
+  function asMap(m) {
+    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  }
+  function stamp(m, id) { return Number(m[id]) || 0; }
+
+  /* La meme saisie faite des deux cotes avant de se synchroniser : les deux
+     appareils doivent garder LA MEME, sinon points et serie different.
+     Sport : toutes les activites ; le reste : la plus grande valeur. */
+  function sameEntry(x, y) {
+    if (x === undefined) return y;
+    if (y === undefined) return x;
+    var sx = JSON.stringify(x);
+    var sy = JSON.stringify(y);
+    if (sx === sy) return x;
+    var cats = function (e) { return e && Array.isArray(e.cats) ? e.cats : e && e.cat ? [e.cat] : []; };
+    var all = cats(x).concat(cats(y)).filter(function (c, i, l) { return l.indexOf(c) === i; }).sort();
+    var vx = Number(x && x.value) || 0;
+    var vy = Number(y && y.value) || 0;
+    if (all.length > 1) return { value: Math.max(vx, vy), cat: all[0], cats: all };
+    return vx !== vy ? (vx > vy ? x : y) : (sx > sy ? x : y);
+  }
+  /* Reunit deux listes { cle: valeur }. Les journaux la et lb { cle: quand }
+     disent qui a corrige ou supprime en dernier : celui-la gagne. L'ordre
+     des cles d'ici est garde (sinon la page se rechargeait pour rien). */
+  function mergeLogged(a, b, la, lb, pre) {
+    var out = {};
+    Object.keys(Object.assign({}, a, b)).forEach(function (k) {
+      var ta = stamp(la, pre + k);
+      var tb = stamp(lb, pre + k);
+      var v = ta > tb ? a[k] : tb > ta ? b[k] : sameEntry(a[k], b[k]);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  function mergeLogs(la, lb, oldest) {
+    var out = {};
+    Object.keys(Object.assign({}, la, lb)).forEach(function (id) {
+      var t = Math.max(stamp(la, id), stamp(lb, id));
+      if (t > oldest) out[id] = t;
+    });
+    return out;
+  }
+
+  /* Activites sportives et tableau perso (justdo-cfg, app.js). Le reglage le
+     plus recent decide des noms et des couleurs ; une activite creee sur
+     l'autre appareil est gardee, une activite retiree ne revient pas. */
+  function mergeCfg(l, c) {
+    var ids = function (x) { return x.sessions.map(function (s) { return s.id; }).sort().join(); };
+    var fresh = function (x) { return !Number(x.at) && ids(x) === 'cardio,legs,other,pull,push'; };
+    var la = Number(l.at) || 0;
+    var ca = Number(c.at) || 0;
+    var base = ca > la || (ca === la && fresh(l) && !fresh(c)) ? c : l;
+    var other = base === c ? l : c;
+    var out = Object.assign({}, base);
+    var gone = Object.assign({}, asMap(other.gone), asMap(base.gone));
+    out.sessions = base.sessions.concat(fresh(other) ? [] : other.sessions.filter(function (s) {
+      return s && !base.sessions.some(function (b) { return b.id === s.id; });
+    })).filter(function (s) { return s && !gone[s.id]; });
+    if (Object.keys(gone).length) out.gone = gone;
+    var cdel = Math.max(Number(l.cdel) || 0, Number(c.cdel) || 0);
+    if (cdel) out.cdel = cdel;
+    var cu = [base.custom, other.custom].filter(function (x) {
+      return x && x.name && (Number(x.at) || 0) >= cdel;
+    });
+    out.custom = cu.length > 1 && (Number(cu[1].at) || 0) > (Number(cu[0].at) || 0)
+      ? cu[1] : cu[0] || null;
+    return out;
+  }
+
   /* Fusionne le cloud dans le local. Renvoie true si le local a change. */
   function mergeSnapshot(cloudSnap) {
     if (!cloudSnap || typeof cloudSnap !== 'object') return false;
     var before = JSON.stringify(collectSnapshot());
     var localSnap = collectSnapshot();
 
-    var lData = localSnap['justdo-data'] || {};
-    var cData = cloudSnap['justdo-data'] || {};
+    var lData = asMap(localSnap['justdo-data']);
+    var cData = asMap(cloudSnap['justdo-data']);
+    var lLog = asMap(localSnap['justdo-data-log']);
+    var cLog = asMap(cloudSnap['justdo-data-log']);
+    /* tableau perso supprime : ses anciennes saisies ne reviennent pas */
+    var lWipe = stamp(lLog, 'custom|*');
+    var cWipe = stamp(cLog, 'custom|*');
     var mData = {};
-    Object.keys(cData).concat(Object.keys(lData)).forEach(function (tk) {
-      mData[tk] = Object.assign({}, cData[tk] || {}, lData[tk] || {});
+    Object.keys(Object.assign({}, lData, cData)).forEach(function (tk) {
+      var cu = tk === 'custom';
+      mData[tk] = mergeLogged(cu && lWipe < cWipe ? {} : asMap(lData[tk]),
+        cu && cWipe < lWipe ? {} : asMap(cData[tk]), lLog, cLog, tk + '|');
     });
     writeJSON('justdo-data', mData);
+    var mLog = mergeLogs(lLog, cLog, Date.now() - 365 * 864e5);
+    if (Object.keys(mLog).length) writeJSON('justdo-data-log', mLog);
+
+    var lG = localSnap['justdo-cfg'];
+    var cG = cloudSnap['justdo-cfg'];
+    var okG = function (x) { return !!x && typeof x === 'object' && Array.isArray(x.sessions); };
+    if (okG(cG)) writeJSON('justdo-cfg', okG(lG) ? mergeCfg(lG, cG) : cG);
 
     /* justdo-visits vaut { count, last } (app.js) : on garde le plus
        grand compteur et la date la plus recente. L'ancien format
@@ -369,10 +453,14 @@
           });
         });
         plan.someday = sd;
+        /* coches : reunies ; une coche retiree en dernier reste retiree */
         plan.done = plan.done || {};
-        Object.keys(other.done || {}).forEach(function (k) {
-          plan.done[k] = Object.assign({}, other.done[k], plan.done[k]);
+        Object.keys(other.done || {}).concat(Object.keys(plan.done)).forEach(function (k) {
+          plan.done[k] = mergeLogged(asMap(plan.done[k]), asMap(asMap(other.done)[k]),
+            asMap(base.ticks), asMap(other.ticks), k + '|');
+          if (!Object.keys(plan.done[k]).length) delete plan.done[k];
         });
+        plan.ticks = mergeLogs(asMap(base.ticks), asMap(other.ticks), 0);
         writeJSON('justdo-discipline-plan', plan);
       }
     }
@@ -416,13 +504,10 @@
   }
 
   function refreshAppUI() {
+    if (typeof window.jdReload === 'function') window.jdReload();
     if (typeof window.rangsRefresh === 'function') window.rangsRefresh();
     if (typeof window.planReload === 'function') window.planReload();
-    var pv = document.getElementById('pomo-view');
-    if (typeof window.pomoShow === 'function' && pv &&
-        !pv.classList.contains('hidden')) {
-      window.pomoShow();
-    }
+    if (typeof window.pomoReload === 'function') window.pomoReload();
     paintChip();
   }
 
@@ -600,7 +685,8 @@
       return pushProfile(pName);
     }).then(function () {
       syncedOnce = true;
-      refreshAppUI();
+      if (changed) refreshAppUI();
+      else paintChip();
       return changed;
     }).catch(function (e) {
       if (e && e.code === 'expired') dropSession();
@@ -608,28 +694,14 @@
     });
   }
 
-  function reloadOnce() {
-    try { sessionStorage.setItem(K_RELOAD, '1'); } catch (e) {}
-    window.location.reload();
-  }
-
-  function justReloaded() {
-    try {
-      var v = sessionStorage.getItem(K_RELOAD);
-      sessionStorage.removeItem(K_RELOAD);
-      return v === '1';
-    } catch (e) { return false; }
-  }
-
   function runSync(pseudoOverride) {
     if (busy) return;
     busy = true;
-    syncWithCloud(pseudoOverride).then(function (changed) {
+    syncWithCloud(pseudoOverride).then(function () {
       busy = false;
       msgState = { type: 'ok', text: t('okSync') };
       paintChip();
       renderDialog();
-      if (changed) setTimeout(reloadOnce, 900);
     }).catch(function (e) {
       busy = false;
       lostNotice = false;
@@ -646,13 +718,13 @@
        secondes plus tard ;
      - quand on quitte l'app, envoi de ce qui reste ;
      - quand on revient dans l'app, on recupere ce que l'autre appareil
-       a envoye (et la page se recharge si quelque chose a change).
+       a envoye. L'ecran se met a jour sur place (refreshAppUI) : avant,
+       toute la page se rechargeait, ecran de demarrage compris.
      Chaque fois, on demande d'abord la version du cloud (minuscule) :
      on ne telecharge tout que si elle a change. */
   var autoBusy = null;
   var autoTimer = 0;
   var lastAuto = 0;
-  var staleUI = false;
 
   function quickSync() {
     if (!session || !session.access_token || !session.user || busy) {
@@ -684,20 +756,14 @@
     clearTimeout(autoTimer);
     autoTimer = setTimeout(function () {
       autoTimer = 0;
-      quickSync().then(function (changed) {
-        /* pas de rechargement en pleine action : au prochain retour */
-        if (changed) { staleUI = true; refreshAppUI(); }
-      });
+      quickSync();
     }, ms);
   }
 
   function onReturn() {
     if (!session || !session.access_token) return;
-    if (staleUI) { staleUI = false; reloadOnce(); return; }
     if (Date.now() - lastAuto < 30000) return;
-    quickSync().then(function (changed) {
-      if (changed) reloadOnce();
-    });
+    quickSync();
   }
 
   function bindAutoSync() {
@@ -1072,16 +1138,12 @@
 
   function init() {
     paintChip();
-    var already = justReloaded();
     if (session && session.access_token) {
       /* la fenetre des nouveautes (maj.js) attend la fin de la synchro */
       window.JustDoSyncPending = true;
       var done = function () { window.JustDoSyncPending = false; };
       setTimeout(done, 15000);
-      quickSync().then(function (changed) {
-        if (changed && !already) reloadOnce();
-        else done();
-      });
+      quickSync().then(done);
     }
     bindAutoSync();
     document.addEventListener('click', function (e) {

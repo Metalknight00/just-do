@@ -111,7 +111,9 @@
       const had = get(K, null);
       const got = Object.assign({}, had || {});
       const fresh = [];
-      const today = new Date().toISOString().slice(0, 10);
+      /* date d'ici : a 0 h 30, l'heure anglaise donnait encore la veille */
+      const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+      const today = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
       (Array.isArray(list) ? list : LIST()).forEach((a) => {
         if (a.val >= a.goal && !got[a.id]) { got[a.id] = today; fresh.push(a); }
       });

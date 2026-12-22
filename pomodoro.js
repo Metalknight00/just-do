@@ -1356,6 +1356,14 @@
   }
 
   window.pomoShow = function () { render(); };
+  /* La synchro a ramene des taches d'un autre appareil : les reprendre tout
+     de suite. Sinon saveT(), qui ne les voyait pas ici, les croyait
+     supprimees et les effacait partout. */
+  window.pomoReload = function () {
+    tasks = loadT();
+    var v = $('#pomo-view');
+    if (v && !v.classList.contains('hidden') && editId === null) render();
+  };
 
   /* taches du jour de la liste (Planifier) pas encore dans Focus */
   function fromList() {
