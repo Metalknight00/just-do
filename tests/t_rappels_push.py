@@ -276,7 +276,11 @@ if partie(1):
         n0 = len(p.rpc('push_plan_set'))
         p.view('plan')
         click(b, '#plan-view [data-act="mode"][data-v="list"]')
-        ev = p.wait_rpc('push_plan_set', n0 + 1, 8)[-1]['p_events']
+        for _ in range(3):       # un envoi d'avant peut arriver en retard
+            ev = p.wait_rpc('push_plan_set', n0 + 1, 8)[-1]['p_events']
+            if len(ev) == 1:
+                break
+            n0 = len(p.rpc('push_plan_set'))
         r.check('seules les taches a heure fixe previennent', [e['k'] for e in ev] ==
                 [day + '|t-expo|960'], ev)
         m = p.idb('plan') or {}

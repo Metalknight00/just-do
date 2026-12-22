@@ -31,6 +31,7 @@ ROOT = os.path.dirname(HERE)
 ANCIENNES = {
     'version-1.3.0': ('1.3.0', 'ec6cd49', 'JUSTDO_OLD_URL'),
     'version-1.7.0': ('1.7.0', 'e5c41d1', 'JUSTDO_V170_URL'),
+    'version-1.9.0': ('1.9.0', 'f71e1d0', 'JUSTDO_V190_URL'),
 }
 
 

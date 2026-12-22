@@ -390,3 +390,24 @@ html.perf-mode .mjn-c { animation: none; }
 @keyframes mjxLine { from { transform: scaleX(0); } }
 html.perf-mode .mjx::after, html.perf-mode .mjx-s i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mjx::after, .mjx-s i { animation: none; } }
+
+/* ---------- Annonce v1.10.0 : les scores passent l'objectif ---------- */
+.mjs { width: min(300px, 100%); margin: 0 auto 14px; }
+.mjs svg { display: block; width: 100%; height: auto; }
+.mjs-g { fill: none; stroke: #a4a4b4; stroke-width: 1.5; stroke-dasharray: 6 4; }
+.mjs-t { fill: #f4f4f8; font: 700 12.5px system-ui, sans-serif; }
+.mjs-v { fill: #f4f4f8; font: 750 14px system-ui, sans-serif; animation: mjsIn .4s ease 2.1s both; }
+.mjs-l {
+  fill: none; stroke: #6c8cff; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round;
+  stroke-dasharray: 1; animation: mjsDraw 1.5s linear .5s both;
+}
+.mjs-p {
+  fill: #6c8cff; stroke: #0b0b12; stroke-width: 2; transform-box: fill-box; transform-origin: center;
+  animation: mjxPop .35s cubic-bezier(.2, .9, .25, 1.35) both;
+  animation-delay: calc(.42s + var(--i) * .25s);
+}
+.mjs-p.win { fill: #5ee09a; }
+@keyframes mjsDraw { from { stroke-dashoffset: 1; } }
+@keyframes mjsIn { from { opacity: 0; } }
+html.perf-mode .mjs * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mjs * { animation: none; } }

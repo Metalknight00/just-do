@@ -423,15 +423,27 @@
         if (k === 'justdo-discipline-plan' &&
             ((isObj(lv) && lv.version === 2) ||
              (isObj(cv) && cv.version === 2))) return;
+        if (k === 'justdo-cfg' && isObj(cv) && isObj(lv)) {
+          var win = tsOf(cv) > tsOf(lv) ? cv : lv;
+          var oth = win === cv ? lv : cv;
+          if (!tsOf(cv) && !tsOf(lv) && customSess(cv) && !customSess(lv)) {
+            // Reglages d'avant la date de changement (aucune date des deux
+            // cotes) : des activites de sport personnalisees l'emportent
+            // sur celles par defaut, sinon chaque appareil gardait les siennes.
+            win = Object.assign({}, lv, { sessions: cv.sessions,
+              ts: Date.now() });
+          }
+          // Tableaux perso (app.js) : reunis un par un, chacun dans sa
+          // version la plus recente. Deux tableaux crees sur deux appareils
+          // sont donc gardes tous les deux.
+          writeJSON(k, window.JustDoTrackers
+            ? window.JustDoTrackers.merge(win, oth,
+              { data: mData, back: opts.restore ? cv : null })
+            : win);
+          return;
+        }
         if (isObj(cv) && (!isObj(lv) || tsOf(cv) > tsOf(lv))) {
           writeJSON(k, cv);
-        } else if (k === 'justdo-cfg' && isObj(cv) && isObj(lv) &&
-            !tsOf(cv) && !tsOf(lv) && customSess(cv) && !customSess(lv)) {
-          // Reglages d'avant la date de changement (aucune date des deux
-          // cotes) : des activites de sport personnalisees l'emportent
-          // sur celles par defaut, sinon chaque appareil gardait les siennes.
-          writeJSON(k, Object.assign({}, lv, { sessions: cv.sessions,
-            ts: Date.now() }));
         }
       });
 

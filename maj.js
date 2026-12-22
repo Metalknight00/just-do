@@ -18,6 +18,43 @@
 
   var NOTES = [
     {
+      v: '1.10.0',
+      hero: 'score',
+      fr: {
+        title: 'Tes tableaux, à ta façon',
+        items: [
+          'Crée jusqu\'à 5 tableaux à toi : lecture, code de la route, eau, ' +
+          'anglais… Chacun a sa couleur et son icône. Dans le menu, touche ' +
+          '« + Nouveau tableau ».',
+          'Sur téléphone, tous tes tableaux sont maintenant en haut de ' +
+          'l\'onglet Suivi, avec un « + » pour en ajouter un.',
+          'Nouveau type « En nombre » : un score, comme 32 sur 40, ou une ' +
+          'quantité, comme 20 pages. Tu peux noter plusieurs scores le même ' +
+          'jour, et une courbe montre ta progression vers ton objectif.',
+          'Tu avais déjà un tableau ? Il est gardé avec toutes ses notes, et ' +
+          'tu peux maintenant changer son type : ouvre-le, puis « Modifier ».',
+          'Tes tableaux sont aussi sur l\'accueil et dans le bilan de la ' +
+          'semaine.'
+        ]
+      },
+      en: {
+        title: 'Your trackers, your way',
+        items: [
+          'Create up to 5 trackers of your own: reading, driving theory, ' +
+          'water, languages… Each one has its colour and icon. In the menu, ' +
+          'tap "+ New tracker".',
+          'On phones, all your trackers are now at the top of the Track ' +
+          'tab, with a "+" to add one.',
+          'New type "A number": a score, like 32 out of 40, or a quantity, ' +
+          'like 20 pages. You can log several scores on the same day, and a ' +
+          'curve shows your progress towards your goal.',
+          'Already had a tracker? It is kept with all its entries, and you ' +
+          'can now change its type: open it, then "Edit".',
+          'Your trackers are also on the home page and in the weekly recap.'
+        ]
+      }
+    },
+    {
       v: '1.9.0',
       hero: 'exam',
       fr: {
@@ -447,6 +484,19 @@
     }).join('') + '</div>';
   }
 
+  /* Annonce des tableaux « En nombre » (v1.10.0) : les scores montent
+     jusqu'a passer l'objectif. */
+  function scoreHero() {
+    var pts = [[46, 100], [84, 86], [122, 92], [160, 68], [198, 75], [236, 52], [274, 30]];
+    return '<div class="mjs" aria-hidden="true"><svg viewBox="0 0 300 116">' +
+      '<path class="mjs-g" d="M36 44H290"/><text class="mjs-t" x="28" y="48.5" text-anchor="end">35</text>' +
+      '<path class="mjs-l" pathLength="1" d="M' + pts.map(function (p) { return p.join(' '); }).join('L') + '"/>' +
+      pts.map(function (p, i) {
+        return '<circle class="mjs-p' + (i === pts.length - 1 ? ' win' : '') + '" style="--i:' + i +
+          '" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (i === pts.length - 1 ? 6 : 4) + '"/>';
+      }).join('') + '<text class="mjs-v" x="274" y="17" text-anchor="middle">37/40</text></svg></div>';
+  }
+
   /* Annonce des controles (v1.9.0) : les revisions se cochent une a une,
      jusqu'au jour du controle. */
   function examHero(L) {
@@ -562,6 +612,7 @@
       list[0].hero === 'tabs' ? tabsHero() :
       list[0].hero === 'notif' ? notifHero(L) :
       list[0].hero === 'exam' ? examHero(L) :
+      list[0].hero === 'score' ? scoreHero() :
       '<div class="maj-ico">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<circle cx="12" cy="12" r="9"/>' +

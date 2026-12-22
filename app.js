@@ -146,8 +146,70 @@ const planIsList = () => {
     return !!(p && p.mode === 'list');
   } catch (e) { return false; }
 };
-const icoOf = v => (v === 'plan' && planIsList()
-  ? NAV_ICO.planList : NAV_ICO[v] || NAV_ICO.custom);
+/* Icones au choix des tableaux perso (v1.10.0) */
+const TRK_ICO = {
+  check: NAV_ICO.custom,
+  book: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 ' +
+    '0-7 .5-9 2z"/><path d="M12 6.5v14"/>',
+  car: '<path d="M5 11l1.7-4.4A2 2 0 0 1 8.6 5.3h6.8a2 2 0 0 1 1.9 1.3L19 11"/>' +
+    '<path d="M3 17v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4z"/>' +
+    '<path d="M5.5 17v2.2M18.5 17v2.2M7 14h.01M17 14h.01"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>' +
+    '<path d="M9 10.5h7M9 14h4"/>',
+  pen: '<path d="M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/>' +
+    '<path d="M14 6.5l3.5 3.5"/>',
+  code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>',
+  phone: '<path d="M8 3h7a2 2 0 0 1 2 2v7M17 17v2a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7"/>' +
+    '<path d="M3.5 3.5l17 17"/>',
+  drop: '<path d="M12 3s6.5 6.7 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 9.7 12 3 12 3z"/>',
+  apple: '<path d="M12 8c-2-1.7-7.5-1.5-7.5 4.5 0 4.4 3 8 5.2 8 .9 0 1.4-.5 2.3-.5s1.4.5 ' +
+    '2.3.5c2.2 0 5.2-3.6 5.2-8 0-6-5.5-6.2-7.5-4.5z"/><path d="M12 8c0-2.5 1-4 3-4.7"/>',
+  heart: '<path d="M12 20S3.5 15 3.5 9.2A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2.2C20.5 ' +
+    '15 12 20 12 20z"/>',
+  leaf: '<path d="M5.5 18.5C4 10 9.5 4.5 20 4.5c0 10-5.5 15.5-14.5 14z"/>' +
+    '<path d="M4 21c2-5 5.5-8.5 10-10.5"/>',
+  gym: NAV_ICO.gym,
+  run: '<circle cx="14.5" cy="4.5" r="1.7"/>' +
+    '<path d="M6.5 10.5L10 8l4 1.5-3 5 3.5 2.5v4.5M9.7 14.7L8 18H4.5M14 9.5l2 2.5h3.5"/>',
+  music: '<path d="M9 18V5.5L20 3.5V16"/><circle cx="6.5" cy="18" r="2.5"/>' +
+    '<circle cx="17.5" cy="16" r="2.5"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M15 9a3.7 3.7 0 1 0 0 6M7.5 11h5M7.5 13.3h4.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2' +
+    'M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  home: NAV_ICO.home,
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'
+};
+/* Sans choix, l'icone vient du nom : « Code de la route » -> voiture */
+const TRK_GUESS = [
+  ['code', /python|program|coder|coding|\bdev\b|\bnsi\b|informat|javascript/],
+  ['car', /\bcode\b|permis|condui|auto.?ecole|driv|voiture/],
+  ['phone', /telephone|\btel\b|phone|ecran|screen|reseaux|tiktok|insta|snap/],
+  ['drop', /\beau\b|hydrat|\bboire\b|water|drink/],
+  ['chat', /anglais|english|espagnol|spanish|allemand|german|italien|langue|language|vocab|duolingo/],
+  ['book', /lecture|\blire\b|\blue?s?\b|livre|\bpages?\b|chapitre|read|book|roman|manga|revis/],
+  ['pen', /ecri|journal|writ|dessin|draw|devoir|homework/],
+  ['music', /musi|guitar|piano|chant|violon|batterie/],
+  ['leaf', /medit|respir|yoga|zen|breath|gratitud/],
+  ['gym', /pompe|push.?up|abdo|muscu|squat|traction|gainage|plank|etirement|stretch/],
+  ['run', /march|courir|course a pied|\bpas\b(?! d)|steps|walk|running|velo|bike/],
+  ['apple', /mang|repas|fruit|legume|sucre|calori|food|sugar|cuisin/],
+  ['heart', /sante|health|medic|vitamin|dent|teeth|peau|skin/],
+  ['coin', /argent|econom|epargn|money|saving|budget|depens/],
+  ['sun', /reveil|matin|se lever|wake|morning/],
+  ['home', /menage|ranger|rangement|chambre|clean|vaisselle|tidy/]
+];
+const plain = s => String(s).toLowerCase().normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+const guessIco = name => {
+  const s = plain(name), g = TRK_GUESS.find(x => x[1].test(s));
+  return g ? g[0] : 'check';
+};
+const icoOf = v => {
+  if (v === 'plan' && planIsList()) return NAV_ICO.planList;
+  const tr = TRACKERS[v];
+  if (tr && tr.custom) return TRK_ICO[tr.icon];
+  return NAV_ICO[v] || NAV_ICO.custom;
+};
 const navBtnHTML = (v, label) => {
   const p = icoOf(v);
   return `<svg class="nav-ico" viewBox="0 0 24 24" ` +
@@ -183,17 +245,26 @@ const I18N = {
     tabHome: 'Aujourd\'hui',
     tabHabit: 'Suivi', tabPomo: 'Focus', tabProg: 'Progrès',
     tabMeth: 'Méthodes', tabMenu: 'Menu',
-    trkNew: '+ Nouveau tableau', trkSoon: 'Bientôt plus',
+    trkNew: '+ Nouveau tableau', trkFull: '5 tableaux au maximum',
     trkTitleNew: 'Nouveau tableau',
     trkTitleEdit: 'Modifier le tableau',
     trkName: 'Nom du tableau', trkNamePh: 'Ex. Lecture',
     trkDefault: 'Mon tableau',
     trkType: 'Type', typeHours: 'En heures',
-    typeYes: 'Oui / non',
-    trkGoal: 'Objectif par jour', trkColor: 'Couleur',
+    typeYes: 'Oui / non', typeNum: 'En nombre',
+    numScore: 'Un score', numQty: 'Une quantité',
+    numAim: 'Score visé', numOutOf: 'Sur combien ?',
+    numUnit: 'Unité (facultatif)', numUnitPh: 'pages, verres…',
+    trkGoal: 'Objectif par jour', trkColor: 'Couleur', trkIcon: 'Icône',
+    trkIdeas: 'Des idées',
     hintHours:
       "Vert à l'objectif, jaune à la moitié, rouge en dessous.",
     hintYes: 'Une case colorée pour chaque jour fait.',
+    hintScore: 'Tu peux noter plusieurs scores le même jour : la case prend ' +
+      'la couleur du meilleur.',
+    bestScore: 'Meilleur score', total: 'Total', add: 'Ajouter',
+    newScore: '+ Nouveau score', delScore: 'Supprimer ce score',
+    oldNotes: 'Anciennes notes', done: 'Fait',
     trkDel: 'Supprimer le tableau',
     trkSure: 'Confirmer la suppression',
     create: 'Créer', edit: 'Modifier',
@@ -275,17 +346,26 @@ const I18N = {
     tabHome: 'Today',
     tabHabit: 'Track', tabPomo: 'Focus', tabProg: 'Progress',
     tabMeth: 'Methods', tabMenu: 'Menu',
-    trkNew: '+ New tracker', trkSoon: 'More soon',
+    trkNew: '+ New tracker', trkFull: '5 trackers at most',
     trkTitleNew: 'New tracker',
     trkTitleEdit: 'Edit tracker',
     trkName: 'Tracker name', trkNamePh: 'E.g. Reading',
     trkDefault: 'My tracker',
     trkType: 'Type', typeHours: 'In hours',
-    typeYes: 'Yes / no',
-    trkGoal: 'Daily goal', trkColor: 'Colour',
+    typeYes: 'Yes / no', typeNum: 'A number',
+    numScore: 'A score', numQty: 'A quantity',
+    numAim: 'Target score', numOutOf: 'Out of',
+    numUnit: 'Unit (optional)', numUnitPh: 'pages, glasses…',
+    trkGoal: 'Daily goal', trkColor: 'Colour', trkIcon: 'Icon',
+    trkIdeas: 'Some ideas',
     hintHours:
       'Green at the goal, yellow at half, red below.',
     hintYes: 'One coloured square for each day done.',
+    hintScore: 'You can log several scores on the same day: the square takes ' +
+      'the colour of the best one.',
+    bestScore: 'Best score', total: 'Total', add: 'Add',
+    newScore: '+ New score', delScore: 'Delete this score',
+    oldNotes: 'Older entries', done: 'Done',
     trkDel: 'Delete tracker',
     trkSure: 'Confirm deletion',
     create: 'Create', edit: 'Edit',
@@ -411,7 +491,49 @@ const catsOf = r => {
 };
 /* nombre de seances d'un jour : au moins 1 si le jour est note */
 const sessCount = r => Math.max(1, catsOf(r).length);
+/* ===== Nombres : « 32/40 », « 20 pages », « 1,5 L » ===== */
+const NF = {};
+const fmtN = v => (NF[lang] || (NF[lang] = new Intl.NumberFormat(locale(),
+  { maximumFractionDigits: 2 }))).format(Number(v) || 0);
+/* « 1 page lue » mais « 20 pages lues » ; quelques mots gardent leur s */
+const UNIT_S = new RegExp('^(fois|pas|repas|cours|parcours|concours|mois|pois|bras|' +
+  'temps|corps|jus|bus|ananas|colis|avis|os|dos|tapis|anglais|relais|progrès|' +
+  'succès|des|les|mes|tes|ses|sans|sous|très|plus|moins|chips|series)$', 'i');
+const unitOf = (v, u) => {
+  if (lang === 'fr' ? Math.abs(v) >= 2 : v !== 1) return u;
+  return u.split(' ').map(w => {
+    if (UNIT_S.test(w) || /ss$/i.test(w)) return w;
+    if (lang === 'en' && /(ss|sh|ch|x)es$/i.test(w)) return w.slice(0, -2);
+    return /([a-zà-ÿ]{2}s|eaux)$/i.test(w) ? w.slice(0, -1) : w;
+  }).join(' ');
+};
+const fmtQ = (v, max, unit) => (max ? `${fmtN(v)}/${fmtN(max)}`
+  : unit ? `${fmtN(v)} ${unitOf(v, unit)}` : fmtN(v));
+
+/* Une saisie d'un tableau perso garde le type du jour ou elle a ete notee
+   (k ; m = sur combien) : si le tableau change de type, elle reste lisible
+   et ne fausse pas la moyenne. Sans k : notee par une version d'avant la
+   v1.10.0, qui ne connait que les heures et oui / non ; ce n'est donc
+   jamais un score. */
+const kindOf = (tr, r) => r.k ||
+  (tr.type === 'number' ? (r.value === 1 ? 'binary' : 'hours') : tr.type);
+const isNow = (tr, r) => !tr.custom || (kindOf(tr, r) === tr.type &&
+  (tr.type !== 'number' || r.m === undefined || (r.m || 0) === (tr.max || 0)));
+/* Plusieurs scores possibles le meme jour (vs) ; value = le meilleur. Une
+   valeur abimee (fichier modifie a la main) est ignoree. */
+const valuesOf = r => (Array.isArray(r.vs) && r.vs.length ? r.vs : [r.value])
+  .filter(Number.isFinite);
+function trkText(tr, r) {
+  const k = kindOf(tr, r);
+  if (k === 'hours') return fmtH(r.value);
+  if (k === 'binary') return tr.type === 'binary' ? tr.name[lang] : t('done');
+  const m = r.m === undefined ? tr.max : r.m;
+  const s = fmtQ(r.value, m, m ? '' : r.u || tr.unit || '');
+  const vs = valuesOf(r);
+  return vs.length > 1 ? `${s} (${vs.map(fmtN).join(' · ')})` : s;
+}
 const valueText = (tr, r) => {
+  if (tr.custom) return trkText(tr, r);
   if (tr.kind === 'binary') {
     if (tr === TRACKERS.gym) {
       const names = catsOf(r).map(id => catLabel(tr, id) || t('oldSession'));
@@ -436,7 +558,174 @@ const DEF_COLORS = {
 const safeColor = c =>
   (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : BAD_COLOR);
 let cfg = null;
-const saveCfg = () => store.set(KCFG, cfg);
+
+/* ===== Tableaux perso : jusqu'a 5 (v1.10.0) =====
+   cfg.trackers : { id, name, type, goal, max, unit, color, icon, at, ts }
+     type : 'hours', 'binary' (oui / non) ou 'number' (max : un score, « sur
+     40 » ; sinon une quantite, avec son unite) ; at : cree le ; ts : change le.
+   cfg.trkDel : tableaux supprimes { id: date }.
+   Le tableau d'avant la v1.10.0 garde l'identifiant « custom » : ses saisies
+   restent dans data.custom. cfg.custom en est une copie simplifiee, pour un
+   appareil encore en v1.9.0 (un nombre y devient « oui / non »). */
+const TRK_MAX = 5;
+const NUM_MAX = 1000000;
+const RE_TRK = /^(custom|t_[a-z0-9]{4,24})$/;
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+const r2 = v => Math.round(v * 100) / 100;
+
+function cleanTrk(u, id) {
+  if (!u || typeof u !== 'object') return null;
+  const i = id || u.id;
+  const name = String(u.name || '').trim().slice(0, 24);
+  if (!name || typeof i !== 'string' || !RE_TRK.test(i)) return null;
+  const type = u.type === 'binary' || u.type === 'number' ? u.type : 'hours';
+  const col = safeColor(u.color);
+  const g = r2(Number(u.goal) || 0);
+  let max = null, goal = g > 0 ? lim(g, 0.25, 16) : 2;
+  if (type === 'number') {
+    const m = r2(Number(u.max) || 0);
+    max = m > 0 ? Math.min(m, NUM_MAX) : null;
+    goal = g > 0 ? Math.min(g, max || NUM_MAX) : (max || 10);
+  }
+  /* toujours les memes cles dans le meme ordre : deux appareils ecrivent le
+     meme texte. Une cle inconnue (version future) est gardee. */
+  const out = {
+    id: i, name, type, goal, max,
+    unit: type === 'number' && !max ? String(u.unit || '').trim().slice(0, 12) : '',
+    color: col === BAD_COLOR ? PAL[5] : col,
+    icon: typeof u.icon === 'string' && own(TRK_ICO, u.icon) ? u.icon : '',
+    at: Number(u.at) || 0, ts: Number(u.ts) || 0
+  };
+  Object.keys(u).sort().forEach(k => { if (!own(out, k)) out[k] = u[k]; });
+  return out;
+}
+/* La copie simplifiee, et la comparaison avec ce qu'une ancienne version en
+   a fait */
+const oldTrk = u => (u ? {
+  name: u.name, type: u.type === 'number' ? 'binary' : u.type,
+  goal: u.type === 'hours' ? lim(u.goal, 0.5, 16) : 2, color: u.color
+} : null);
+const sameOld = (a, b) => a.name === b.name && a.type === b.type &&
+  a.color === b.color && (a.type !== 'hours' || a.goal === b.goal);
+/* Nom, couleur ou objectif changes par une ancienne version : on les prend,
+   sans perdre le type « En nombre » qu'elle ne connait pas */
+function adoptOld(u, old) {
+  const m = oldTrk(u);
+  u.name = old.name;
+  u.color = old.color;
+  if (old.type !== m.type) {
+    Object.assign(u, { type: old.type, goal: old.goal, max: null, unit: '' });
+  } else if (old.type === 'hours' && old.goal !== m.goal) {
+    u.goal = old.goal;
+  }
+  u.ts = Math.max(u.ts, old.ts);
+}
+const trkSort = list => list.sort((a, b) =>
+  a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+/* Lit les tableaux d'un reglage, meme ecrit par une ancienne version.
+   had : ce reglage est deja passe par la v1.10.0 */
+function readTrk(c) {
+  const cts = Number(c.ts) || 0, del = {};
+  if (c.trkDel && typeof c.trkDel === 'object') {
+    Object.keys(c.trkDel).sort().forEach(k => {
+      const d = Number(c.trkDel[k]) || 0;
+      if (RE_TRK.test(k) && d > 0) del[k] = d;
+    });
+  }
+  const had = Array.isArray(c.trackers);
+  let list = [];
+  (had ? c.trackers : []).forEach(x => {
+    const u = cleanTrk(x);
+    if (u && !(del[u.id] >= u.ts) && !list.some(y => y.id === u.id)) list.push(u);
+  });
+  const old = cleanTrk(c.custom, 'custom');
+  if (old) Object.assign(old, { at: 0, ts: cts });
+  const cur = list.find(u => u.id === 'custom');
+  if (!had) {
+    if (old) list.push(old);
+  } else if (old && !cur) {             /* cree par une ancienne version */
+    if (!(del.custom >= cts)) list.push(old);
+  } else if (cur && !old) {             /* supprime par une ancienne version */
+    list = list.filter(u => u !== cur);
+    del.custom = Math.max(cts, cur.ts);
+  } else if (cur && !sameOld(oldTrk(cur), oldTrk(old))) {
+    adoptOld(cur, old);
+  }
+  return { had, cts, list: trkSort(list), del };
+}
+/* Supprimes : gardes 400 jours, sauf s'ils sont revenus */
+function pruneDel(del, list) {
+  const min = Date.now() - 400 * 86400000, out = {};
+  Object.keys(del).sort().forEach(k => {
+    if (del[k] > min && !list.some(u => u.id === k)) out[k] = del[k];
+  });
+  return out;
+}
+
+/* Synchro (compte.js) : win = le reglage change le plus recemment, il donne
+   les activites de sport ; chaque tableau est pris dans sa version la plus
+   recente. Une copie d'avant la v1.10.0 ne connait que « custom » : elle ne
+   supprime aucun autre tableau et ne change pas le type d'un tableau « En
+   nombre ». opts.data : saisies fusionnees ; opts.back : sauvegarde
+   restauree, ses tableaux reviennent meme s'ils avaient ete supprimes. */
+function mergeCfg(win, other, opts) {
+  const o = opts || {};
+  const sig = r => JSON.stringify([r.list, r.del]);
+  const A = readTrk(win), B = readTrk(other), was = sig(A);
+  const del = Object.assign({}, A.del);
+  Object.keys(B.del).forEach(k => { del[k] = Math.max(del[k] || 0, B.del[k]); });
+  if (!A.had && !B.had) B.list = [];    /* deux anciennes copies : comme avant */
+  [[A, B], [B, A]].forEach(([old, now]) => {
+    if (old.had || !now.had) return;
+    const u = old.list[0], cur = now.list.find(x => x.id === 'custom');
+    if (!u) {
+      /* supprime par l'ancienne version : plus recent, et plus de saisies */
+      if (cur && old.cts > cur.ts && !Object.keys((o.data && o.data.custom) || {}).length) {
+        now.list = now.list.filter(x => x !== cur);
+        del.custom = old.cts;
+      }
+      return;
+    }
+    if (cur) {
+      if (u.ts > cur.ts && !(cur.type === 'number' && u.type !== 'binary') &&
+          !sameOld(oldTrk(cur), oldTrk(u))) adoptOld(cur, u);
+      old.list = [];
+    } else if (del.custom) {
+      old.list = [];
+    }
+  });
+  const by = {};
+  A.list.concat(B.list).forEach(u => {
+    const p = by[u.id];
+    if (!p || u.ts > p.ts ||
+        (u.ts === p.ts && JSON.stringify(u) > JSON.stringify(p))) by[u.id] = u;
+  });
+  if (o.back) {
+    readTrk(o.back).list.forEach(u => {
+      if (!(del[u.id] >= u.ts)) return;
+      delete del[u.id];
+      by[u.id] = Object.assign({}, by[u.id] || u, { ts: Date.now() });
+    });
+  }
+  const list = trkSort(Object.keys(by).map(k => by[k])
+    .filter(u => !(del[u.id] >= u.ts)));
+  const out = Object.assign({}, win, { trackers: list, trkDel: pruneDel(del, list) });
+  out.custom = oldTrk(list.find(u => u.id === 'custom'));
+  /* autre chose que le plus recent des deux : une date de plus, pour qu'un
+     appareil en v1.9.0 (le plus recent gagne) prenne bien la fusion */
+  if (sig({ list, del: out.trkDel }) !== was) {
+    out.ts = Math.max(A.cts, B.cts) + 1;
+  }
+  return out;
+}
+window.JustDoTrackers = { merge: mergeCfg };
+
+const saveCfg = () => {
+  cfg.custom = oldTrk(cfg.trackers.find(u => u.id === 'custom'));
+  store.set(KCFG, cfg);
+};
 // Changement fait par l'utilisateur : la date sert a la synchro Cloud
 // (la version la plus recente gagne entre deux appareils)
 const touchCfg = () => { cfg.ts = Date.now(); saveCfg(); };
@@ -469,24 +758,13 @@ function loadCfg() {
         color: col
       };
     });
-  const u = c.custom;
-  if (u && typeof u === 'object' && u.name) {
-    let ucol = safeColor(u.color);
-    if (ucol === BAD_COLOR) ucol = PAL[5];
-    c.custom = {
-      name: String(u.name).slice(0, 24),
-      type: u.type === 'binary' ? 'binary' : 'hours',
-      goal: Math.min(16, Math.max(0.5, Number(u.goal) || 2)),
-      color: ucol
-    };
-  } else {
-    c.custom = null;
-  }
+  const T = readTrk(c);
+  c.trackers = T.list;
+  c.trkDel = pruneDel(T.del, T.list);
   cfg = c;
-  if (cfg.custom &&
-      (!data.custom || typeof data.custom !== 'object')) {
-    data.custom = {};
-  }
+  cfg.trackers.forEach(u => {
+    if (!data[u.id] || typeof data[u.id] !== 'object') data[u.id] = {};
+  });
   saveCfg();
   syncTrackers();
 }
@@ -501,32 +779,67 @@ function syncTrackers() {
   TRACKERS.gym.cats = cfg.sessions.map(
     s => [s.id, { fr: s.name, en: s.name }]
   );
-  const c = cfg.custom;
-  if (!c) { delete TRACKERS.custom; return; }
-  const nm = { fr: c.name, en: c.name };
-  const none = { fr: 'Aucun enregistrement', en: 'No entry' };
-  if (c.type === 'hours') {
-    const g = c.goal, h = g / 2;
-    const L = s => ({ fr: s, en: s });
-    TRACKERS.custom = {
-      name: nm, kind: 'hours', max: 16, step: 0.25, def: g,
-      presets: [h, g, g * 1.5],
-      cats: null, goal: g, color: c.color,
-      rate: v => (v >= g ? 'g' : v >= h ? 'y' : 'r'),
-      legend: [
-        ['g', L(`${fmtH(g)} +`)],
-        ['y', L(`${fmtH(h)} – ${fmtH(g)}`)],
-        ['r', L(`< ${fmtH(h)}`)]
-      ],
-      empty: none
-    };
-  } else {
-    TRACKERS.custom = {
-      name: nm, kind: 'binary', def: 1, cats: null,
-      color: c.color, cnt: 'daysDone',
-      rate: () => 'g', legend: [], empty: none
-    };
+  Object.keys(TRACKERS).forEach(k => {
+    if (TRACKERS[k].custom) delete TRACKERS[k];
+  });
+  cfg.trackers.forEach(u => { TRACKERS[u.id] = trkDef(u); });
+}
+
+const uniq = a => a.filter((x, i) => a.indexOf(x) === i);
+/* Jaune : a la moitie de l'objectif ; pour un score, des 80 % (28 pour un
+   objectif de 35). En nombres entiers si l'objectif est entier. */
+const halfOf = u => {
+  const y = u.goal * (u.type === 'number' && u.max ? 0.8 : 0.5);
+  return u.type === 'number' && Number.isInteger(u.goal)
+    ? Math.ceil(y - 1e-9) : r2(y);
+};
+/* Pas des boutons - et + : 1 en general, plus large pour 10 000 pas */
+const numStep = u => (!Number.isInteger(u.goal) ? (u.goal < 5 ? 0.25 : 0.5)
+  : u.max || u.goal < 200 ? 1 : u.goal < 2000 ? 10 : u.goal < 5000 ? 100 : 500);
+function numPresets(u) {
+  const g = u.goal, m = u.max;
+  if (m) {
+    const s = m >= 30 ? 5 : m >= 12 ? 2 : 1;
+    return uniq([g - 2 * s, g - s, g, m].filter(v => v > 0 && v <= m));
   }
+  const k = v => (Number.isInteger(g) ? Math.round(v) : r2(v));
+  return uniq([k(g / 2), g, k(g * 1.5)].filter(v => v > 0));
+}
+
+/* Un tableau perso, au format de TRACKERS */
+function trkDef(u) {
+  const one = s => ({ fr: s, en: s });
+  const g = u.goal, h = halfOf(u);
+  const d = {
+    custom: true, id: u.id, type: u.type, name: one(u.name),
+    icon: u.icon || guessIco(u.name), color: u.color, cats: null, goal: g,
+    rate: v => (v >= g ? 'g' : v >= h ? 'y' : 'r'), legend: [],
+    empty: { fr: 'Aucun enregistrement', en: 'No entry' }
+  };
+  if (u.type === 'hours') {
+    return Object.assign(d, {
+      kind: 'hours', max: 16, step: 0.25, def: g,
+      presets: uniq([h, g, g * 1.5].map(v => Math.max(0.25, Math.round(v * 4) / 4))),
+      legend: [
+        ['g', one(`${fmtH(g)} +`)],
+        ['y', one(`${fmtH(h)} – ${fmtH(g)}`)],
+        ['r', one(`< ${fmtH(h)}`)]
+      ]
+    });
+  }
+  if (u.type === 'number') {
+    const whole = Number.isInteger(g), top = whole ? g - 1 : g;
+    const leg = [['g', one(`${fmtN(g)} +`)]];
+    if (h < g) {
+      leg.push(['y', one(h === top ? fmtN(h) : `${fmtN(h)} – ${fmtN(top)}`)]);
+    }
+    leg.push(['r', one(`< ${fmtN(Math.min(h, g))}`)]);
+    return Object.assign(d, {
+      kind: 'number', max: u.max, unit: u.unit, def: null,
+      step: numStep(u), presets: numPresets(u), legend: leg
+    });
+  }
+  return Object.assign(d, { kind: 'binary', def: 1, cnt: 'daysDone', rate: () => 'g' });
 }
 
 /* ===== État ===== */
@@ -565,7 +878,7 @@ let editDate = null, entryVal = 0, entryCat = null, entryCats = [];
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 let lastStats = [];   /* chiffres affichés, pour « Exporter mes résultats » */
 
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -978,22 +1291,59 @@ function applyStatic() {
   renderCustomNav();
 }
 
-/* Entrée du tableau perso dans le tiroir + bouton d'ajout */
+/* Tableaux perso dans le tiroir + bouton d'ajout */
+const canAdd = () => cfg.trackers.length < TRK_MAX;
 function renderCustomNav() {
   const box = $('#custom-nav');
-  const c = cfg.custom;
-  box.innerHTML = c
-    ? '<button class="nav-item" data-view="custom"></button>'
-    : '';
-  const b = $('.nav-item', box);
-  if (b) {
-    b.innerHTML = navBtnHTML('custom', c.name);
-    b.onclick = () => setView('custom');
-  }
+  box.innerHTML = cfg.trackers.map(u =>
+    `<button class="nav-item${curView === u.id ? ' active' : ''}" ` +
+    `data-view="${u.id}">${navBtnHTML(u.id, u.name)}</button>`
+  ).join('');
+  $$('.nav-item', box).forEach(b => {
+    b.onclick = () => setView(b.dataset.view);
+  });
   const add = $('#trk-add');
-  add.textContent = c ? t('trkSoon') : t('trkNew');
-  add.disabled = !!c;
+  add.textContent = t(canAdd() ? 'trkNew' : 'trkFull');
+  add.disabled = !canAdd();
 }
+
+/* Couleur d'un tableau (pastilles, image exportee, halo) */
+const EXP_COL = { sleep: '#7891ff', gym: '#ff6b6b', prod: '#2dd47b' };
+const colOf = v => EXP_COL[v] ||
+  (TRACKERS[v] && TRACKERS[v].color) || '#9aa4ff';
+
+/* Telephone : tous les tableaux en haut de l'onglet Suivi (le menu n'y
+   existe pas), a faire glisser sur le cote */
+let swKey = '';
+function renderSwitch() {
+  const el = $('#trk-sw');
+  if (!el) return;
+  const ks = Object.keys(TRACKERS);
+  const key = JSON.stringify([lang, cur, canAdd(),
+    ks.map(k => [k, navLabel(k), colOf(k), TRACKERS[k].icon])]);
+  if (key === swKey) return;
+  swKey = key;
+  el.innerHTML = ks.map(k =>
+    `<button type="button" class="ts-b${k === cur ? ' on' : ''}" data-v="${k}" ` +
+    `style="--tc:${colOf(k)}"${k === cur ? ' aria-current="page"' : ''}>` +
+    `<svg viewBox="0 0 24 24" aria-hidden="true">${icoOf(k)}</svg>` +
+    `<span>${escHTML(navLabel(k))}</span></button>`
+  ).join('') + (canAdd()
+    ? '<button type="button" class="ts-b add" data-v="+" ' +
+      `aria-label="${escHTML(t('trkTitleNew'))}">+</button>` : '');
+  requestAnimationFrame(() => {
+    const b = $('.ts-b.on', el);
+    if (b && el.clientWidth) {
+      el.scrollLeft = b.offsetLeft - (el.clientWidth - b.offsetWidth) / 2;
+    }
+  });
+}
+$('#trk-sw').onclick = e => {
+  const b = e.target.closest('[data-v]');
+  if (!b) return;
+  if (b.dataset.v === '+') openCustom('');
+  else if (b.dataset.v !== cur) setView(b.dataset.v);
+};
 
 /* ===== Navigation ===== */
 const openDrawer = () => {
@@ -1028,9 +1378,9 @@ $$('.grp-head').forEach(b => {
   };
 });
 $('#trk-add').onclick = () => {
-  if (cfg.custom) return;
+  if (!canAdd()) return;
   closeDrawer();
-  openCustom(true);
+  openCustom('');
 };
 
 /* Barre du bas (mobile) */
@@ -1081,8 +1431,15 @@ const mobileQuery = window.matchMedia
   ? matchMedia('(max-width: 899px)') : null;
 
 let ambColor = '';
+/* tableau perso : un halo de sa couleur */
+const ambOf = v => {
+  const tr = TRACKERS[v];
+  if (AMB[v] || !tr || !tr.custom) return AMB[v] || 'rgba(154, 164, 255, .15)';
+  const n = parseInt(tr.color.slice(1), 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, .14)`;
+};
 function setAmbient(v) {
-  const c = AMB[v] || 'rgba(154, 164, 255, .15)';
+  const c = ambOf(v);
   if (c === ambColor) return;
   ambColor = c;
   const layers = $$('#amb i');
@@ -1212,9 +1569,11 @@ function setView(v) {
 
 /* ===== Rendu du tableau ===== */
 function renderTracker() {
+  renderSwitch();
   renderToolbar();
   renderFilters();
   renderStats();
+  renderCurve();
   renderHeat();
   renderLegend();
   renderExportBtn();
@@ -1226,7 +1585,6 @@ function renderTracker() {
 }
 
 /* « Exporter mes résultats » : image 3:4 du suivi (export.js) */
-const EXP_COL = { sleep: '#7891ff', gym: '#ff6b6b', prod: '#2dd47b' };
 function renderExportBtn() {
   const b = $('#export-btn');
   if (!b) return;
@@ -1245,7 +1603,7 @@ $('#export-btn').onclick = () => {
   }
   window.JustDoExport.tracker({
     title: $('#page-title').textContent,
-    color: EXP_COL[cur] || safeColor(tr.color) || '#9aa4ff',
+    color: colOf(cur),
     range: sub, stats: lastStats, heat: $('#heat')
   });
 };
@@ -1306,7 +1664,7 @@ function renderFilters() {
     h += `<button class="chip edit chip-accent" ` +
       `data-act="sessions">${escHTML(t('sessEdit'))}</button>`;
   }
-  if (cur === 'custom') {
+  if (tr.custom) {
     h += `<button class="chip edit chip-accent" ` +
       `data-act="custom">${escHTML(t('edit'))}</button>`;
   }
@@ -1316,7 +1674,7 @@ $('#filters').onclick = e => {
   const a = e.target.closest('[data-act]');
   if (a) {
     if (a.dataset.act === 'sessions') openSessions();
-    if (a.dataset.act === 'custom') openCustom(false);
+    if (a.dataset.act === 'custom') openCustom(cur);
     return;
   }
   const b = e.target.closest('[data-f]');
@@ -1368,10 +1726,28 @@ function renderStats() {
       f: int, l: t('last7')
     });
   } else {
-    const sum = keys.reduce((s, k) => s + rec[k].value, 0);
-    const avg = keys.length ? sum / keys.length : 0;
-    cards.push({ v: keys.length, f: int, l: t('logged') });
-    cards.push({ v: avg, f: fmtH, l: t('avg') });
+    /* tableau perso qui a change de type : ses anciennes notes comptent
+       dans les jours, pas dans la moyenne ni le meilleur */
+    const nat = keys.filter(k => isNow(tr, rec[k]));
+    const none = { v: 0, f: () => '–' };
+    if (tr.kind === 'number') {
+      const vals = nat.reduce((a, k) => a.concat(valuesOf(rec[k])), []);
+      const sum = vals.reduce((a, v) => a + v, 0);
+      const top = tr.max ? Math.max(0, ...vals) : sum;
+      const whole = Number.isInteger(top);
+      const f = v => fmtQ(whole ? Math.round(v) : v, tr.max);
+      cards.push(Object.assign({}, vals.length ? { v: top, f } : none, {
+        l: tr.max ? t('bestScore') : t('total') + (tr.unit ? ' · ' + tr.unit : '')
+      }));
+      cards.push(Object.assign({}, vals.length
+        ? { v: sum / vals.length, f: v => fmtQ(Math.round(v * 10) / 10, tr.max) }
+        : none, { l: t('avg') }));
+    } else {
+      const sum = nat.reduce((s, k) => s + rec[k].value, 0);
+      cards.push({ v: keys.length, f: int, l: t('logged') });
+      cards.push(Object.assign({}, nat.length || !keys.length
+        ? { v: nat.length ? sum / nat.length : 0, f: fmtH } : none, { l: t('avg') }));
+    }
   }
   lastStats = cards.map(c => ({ val: c.f(c.v), lab: c.l }));
   $('#stats').innerHTML = cards.map((c, i) =>
@@ -1399,7 +1775,10 @@ function countUp(el, to, f) {
 
 /* Classe et style d'une case remplie */
 function cellOf(tr, rc) {
-  if (tr.kind === 'hours') return ['c-' + tr.rate(rc.value), ''];
+  if (tr.custom && (tr.kind === 'binary' || !isNow(tr, rc))) {
+    return ['c-s dot', `--cc:${safeColor(tr.color)};`];
+  }
+  if (tr.kind !== 'binary') return ['c-' + tr.rate(rc.value), ''];
   if (cur === 'gym') {
     const cols = catsOf(rc).map(sessionColor).filter(Boolean);
     if (!cols.length) return ['c-x dot', ''];
@@ -1500,9 +1879,37 @@ function legendItems(tr) {
       l: tr.name[lang]
     }];
   }
-  return tr.legend.map(([c, l]) => ({
+  const items = tr.legend.map(([c, l]) => ({
     c: 'c-' + c, st: '', l: l[lang]
   }));
+  if (tr.custom && Object.keys(data[cur]).some(k => !isNow(tr, data[cur][k]))) {
+    items.push({ c: 'c-s dot', st: `--cc:${safeColor(tr.color)}`, l: t('oldNotes') });
+  }
+  return items;
+}
+
+/* ===== Courbe d'un tableau « En nombre » (courbe.js) ===== */
+let curveList = false;   /* « Voir les notes » reste ouvert */
+function renderCurve() {
+  const el = $('#curve'), tr = TRACKERS[cur], rec = data[cur];
+  const on = !!(window.JustDoCourbe && tr.kind === 'number');
+  el.classList.toggle('hidden', !on);
+  if (!on) { el.innerHTML = ''; return; }
+  /* la meme periode que la grille ; un point par score, ou par jour note */
+  const first = iso(addDays(start, page * periodW * 7));
+  const last = iso(addDays(start, (page + 1) * periodW * 7 - 1));
+  const pts = [];
+  Object.keys(rec).filter(k => k >= first && k <= last && isNow(tr, rec[k])).sort()
+    .forEach(k => valuesOf(rec[k]).forEach((v, i, a) =>
+      pts.push({ k, v, n: a.length > 1 ? i + 1 : 0 })));
+  window.JustDoCourbe.draw(el, {
+    pts, total: Object.keys(rec).filter(k => isNow(tr, rec[k])).length,
+    goal: tr.goal, max: tr.max, color: safeColor(tr.color), en: lang === 'en',
+    text: v => fmtQ(v, tr.max, tr.unit), num: fmtN,
+    day: (k, long) => (long ? longDate(parseISO(k)) : parseISO(k)
+      .toLocaleDateString(locale(), { day: 'numeric', month: 'short' })),
+    open: curveList, onOpen: v => { curveList = v; }, onPick: k => openEntry(k)
+  });
 }
 
 function renderLegend() {
@@ -1575,6 +1982,94 @@ function ensurePresets() {
   w.appendChild(st);
   w.appendChild(pr);
 }
+/* --- Saisie d'un nombre : un champ a remplir, avec - et + ---
+   Un score (« sur 40 ») : plusieurs par jour, entryVals les garde tous et
+   entryI est celui qu'on modifie (a la fin : un nouveau). Une quantite : un
+   seul total par jour. entryVal est null tant que rien de valable n'est
+   ecrit : le bouton Enregistrer attend. */
+let entryVals = [], entryI = 0, entryOld = '';
+const VS_MAX = 20;
+const parseNum = s => {
+  const x = String(s).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+  return /^\d*\.?\d*$/.test(x) && /\d/.test(x) ? r2(Number(x)) : NaN;
+};
+const numText = v => (v === null ? '' : String(v).replace('.', lang === 'fr' ? ',' : '.'));
+/* Point de depart des boutons : le dernier score note, sinon l'objectif */
+function lastNum(tr) {
+  const rec = data[cur];
+  const ks = Object.keys(rec).filter(k => kindOf(tr, rec[k]) === 'number' && isNow(tr, rec[k])).sort();
+  const vs = ks.length ? valuesOf(rec[ks[ks.length - 1]]) : [];
+  return vs.length ? vs[vs.length - 1] : tr.goal;
+}
+function pickScore(i) {
+  entryI = i;
+  entryVal = i < entryVals.length ? entryVals[i] : null;
+  $('#e-num').value = numText(entryVal);
+  paintNum();
+}
+function paintNum() {
+  const tr = TRACKERS[cur], inp = $('#e-num');
+  const raw = inp.value.trim(), v = raw === '' ? null : parseNum(raw);
+  const bad = v !== null && (isNaN(v) || v > (tr.max || NUM_MAX));
+  entryVal = bad || v === null || (!tr.max && !v) ? null : v;
+  $('#e-num-w').className = 'e-num' +
+    (bad ? ' bad' : entryVal === null ? '' : ' tx-' + tr.rate(entryVal));
+  inp.style.width = Math.max(tr.max ? 2 : 3, Math.min(8, inp.value.length || 1)) + 'ch';
+  $$('#e-presets .e-pre').forEach(b => {
+    b.classList.toggle('on', entryVal !== null && Math.abs(+b.dataset.v - entryVal) < 0.001);
+  });
+  if (!tr.max) $('#e-num-s').textContent = unitOf(entryVal === null ? 2 : entryVal, tr.unit);
+  const many = !!tr.max && entryVals.length > 0;
+  $('#e-vals').classList.toggle('hidden', !many);
+  if (many) {
+    $('#e-vals').innerHTML = entryVals.map((x, i) =>
+      `<button type="button" class="chip${i === entryI ? ' on' : ''}" data-i="${i}" ` +
+      `aria-pressed="${i === entryI}">${escHTML(fmtQ(x, tr.max))}</button>`).join('') +
+      (entryVals.length < VS_MAX
+        ? `<button type="button" class="chip edit${entryI >= entryVals.length ? ' on' : ''}" ` +
+          `data-i="${entryVals.length}">${escHTML(t('newScore'))}</button>` : '');
+  }
+  const isNew = entryI >= entryVals.length;
+  $('#e-save').disabled = entryVal === null;
+  $('#e-save').textContent = t(many && isNew ? 'add' : 'save');
+  $('#e-del').textContent = t(entryVals.length > 1 ? 'delScore' : 'del');
+  $('#e-del').classList.toggle('hidden',
+    !(data[cur][editDate] && (entryOld || !isNew)));
+  const top = tr.max || NUM_MAX;
+  entryNote(!bad ? entryOld : isNaN(v)
+    ? L('Écris un nombre, par exemple 32 ou 1,5.', 'Type a number, for example 32 or 1.5.')
+    : tr.max ? L(`Ce score va de 0 à ${fmtN(top)}.`, `This score goes from 0 to ${fmtN(top)}.`)
+      : L(`Le maximum est ${fmtN(top)}.`, `The maximum is ${fmtN(top)}.`), bad);
+}
+function entryNote(txt, bad) {
+  const n = $('#e-note');
+  n.textContent = txt || '';
+  n.classList.toggle('hidden', !txt);
+  n.classList.toggle('bad', !!bad);
+}
+function stepNum(d) {
+  const tr = TRACKERS[cur];
+  const from = parseNum($('#e-num').value);
+  const v = isNaN(from) ? (tr.max ? lastNum(tr) : d > 0 ? tr.step : 0) : from + d * tr.step;
+  $('#e-num').value = numText(r2(lim(v, 0, tr.max || NUM_MAX)));
+  paintNum();
+}
+$('#e-num').addEventListener('input', () => paintNum());
+$('#e-num').addEventListener('focus', e => e.target.select());
+$('#e-num').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (!$('#e-save').disabled) $('#e-save').click();
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    stepNum(e.key === 'ArrowUp' ? 1 : -1);
+  }
+});
+$('#e-vals').onclick = e => {
+  const b = e.target.closest('[data-i]');
+  if (b) pickScore(+b.dataset.i);
+};
+
 function paintVal() {
   const tr = TRACKERS[cur], el = $('#e-val');
   el.textContent = fmtH(entryVal);
@@ -1589,7 +2084,12 @@ function openEntry(key) {
   const tr = TRACKERS[cur], ex = data[cur][key];
   const has = tr.cats && tr.cats.length;
   editDate = key;
-  entryVal = ex ? ex.value : tr.def;
+  /* note d'avant un changement de type : elle reste, sauf si on la remplace */
+  const mine = !ex || isNow(tr, ex);
+  entryOld = mine ? '' : L(`Déjà noté ce jour-là : ${valueText(tr, ex)}. ` +
+    'Enregistrer remplace cette note.', `Already logged that day: ${valueText(tr, ex)}. ` +
+    'Saving replaces it.');
+  entryVal = ex && mine ? ex.value : tr.def;
   entryCat = ex ? ex.cat : (has ? tr.cats[0][0] : null);
   /* sport : plusieurs activites le meme jour */
   entryCats = cur === 'gym'
@@ -1599,11 +2099,19 @@ function openEntry(key) {
   $('#e-date').textContent = longDate(parseISO(key));
   $('#e-val-wrap').classList.toggle('hidden',
     tr.kind === 'binary');
+  const isNum = tr.kind === 'number';
+  $('#e-val').classList.toggle('hidden', isNum);
+  $('#e-num-w').classList.toggle('hidden', !isNum);
+  $('#e-vals').classList.add('hidden');
+  $('#e-save').disabled = false;
+  $('#e-save').textContent = t('save');
+  $('#e-del').textContent = t('del');
+  entryNote(entryOld);
   const pr = $('#e-presets');
   if (pr && tr.presets) {
     pr.innerHTML = tr.presets.map(v =>
       `<button type="button" class="e-pre" data-v="${v}">` +
-      `${fmtH(v)}</button>`
+      `${escHTML(isNum ? fmtN(v) : fmtH(v))}</button>`
     ).join('');
   } else if (pr) {
     pr.innerHTML = '';
@@ -1622,8 +2130,24 @@ function openEntry(key) {
     $('#e-cats').innerHTML = '';
   }
   $('#e-del').classList.toggle('hidden', !ex);
-  if (tr.kind !== 'binary') paintVal();
+  if (isNum) {
+    entryVals = ex && mine ? valuesOf(ex).slice() : [];
+    $('#e-num').setAttribute('aria-label', tr.name[lang]);
+    $('#e-num-s').textContent = tr.max ? '/' + fmtN(tr.max) : tr.unit;
+    /* aujourd'hui, on vient surtout ajouter un score ; un autre jour, le relire */
+    pickScore(tr.max && (key === iso(today0()) || !entryVals.length)
+      ? Math.min(entryVals.length, VS_MAX - 1) : Math.max(0, entryVals.length - 1));
+  } else if (tr.kind !== 'binary') paintVal();
   $('#entry-dlg').showModal();
+  if (isNum) focusField($('#e-num'));
+}
+/* Ordinateur : on peut taper tout de suite dans le champ ; au doigt, le
+   clavier ne s'ouvre pas tout seul par-dessus la fenetre */
+const mouseUser = () => !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
+function focusField(el) {
+  const a = document.activeElement;
+  if (el && mouseUser()) el.focus();
+  else if (!mouseUser() && a && a.tagName === 'INPUT') a.blur();
 }
 $('#fab').onclick = () => {
   page = defaultPage();
@@ -1632,6 +2156,12 @@ $('#fab').onclick = () => {
 };
 $('#e-val-wrap').onclick = e => {
   const p = e.target.closest('[data-v]');
+  const num = TRACKERS[cur].kind === 'number';
+  if (p && num) {
+    $('#e-num').value = numText(+p.dataset.v);
+    paintNum();
+    return;
+  }
   if (p) {
     entryVal = +p.dataset.v;
     paintVal();
@@ -1639,6 +2169,7 @@ $('#e-val-wrap').onclick = e => {
   }
   const b = e.target.closest('[data-d]');
   if (!b) return;
+  if (num) { stepNum(Number(b.dataset.d)); return; }
   const tr = TRACKERS[cur];
   const v = entryVal + Number(b.dataset.d) * tr.step;
   entryVal = Math.min(tr.max, Math.max(0, v));
@@ -1678,6 +2209,17 @@ $('#e-save').onclick = () => {
     data.gym[editDate] = cats.length > 1
       ? { value: entryVal, cat: cats[0], cats: cats, ts: Date.now() }
       : { value: entryVal, cat: cats[0] || null, ts: Date.now() };
+  } else if (TRACKERS[cur].custom) {
+    const tr = TRACKERS[cur];
+    if (tr.kind === 'number') {
+      if (entryVal === null) return;
+      entryVals[entryI] = entryVal;
+      data[cur][editDate] = numEntry(tr, entryVals);
+    } else {
+      data[cur][editDate] = {
+        value: entryVal, cat: null, k: tr.type, ts: Date.now()
+      };
+    }
   } else {
     data[cur][editDate] = {
       value: entryVal, cat: entryCat, ts: Date.now()
@@ -1690,7 +2232,27 @@ $('#e-save').onclick = () => {
   $('#entry-dlg').close();
   renderTracker();
 };
+/* Saisie d'un nombre : value = le meilleur score du jour, vs = tous */
+function numEntry(tr, vals) {
+  const r = {
+    value: tr.max ? Math.max(...vals) : vals[0],
+    cat: null, k: 'number', m: tr.max || 0, ts: Date.now()
+  };
+  if (vals.length > 1) r.vs = vals.slice();
+  return r;
+}
 $('#e-del').onclick = () => {
+  const tr = TRACKERS[cur];
+  if (tr.kind === 'number' && !entryOld && entryVals.length > 1) {
+    /* un score parmi plusieurs : les autres restent */
+    entryVals.splice(entryI, 1);
+    data[cur][editDate] = numEntry(tr, entryVals);
+    saveData();
+    pulseKey = editDate;
+    $('#entry-dlg').close();
+    renderTracker();
+    return;
+  }
   delete data[cur][editDate];
   markDeleted(cur, [editDate]);
   saveData();
@@ -1705,7 +2267,7 @@ $('#entry-dlg').addEventListener('click', e => {
 /* ===== Fenêtres de réglage (séances, tableau perso) ===== */
 let dlg = null, cfgMode = '';
 let draft = [];
-let cu = null, cuNew = false, cuSure = false;
+let cu = null, cuId = '', cuSure = false, cuErr = null;
 
 const palHTML = sel => PAL.map(c =>
   `<button type="button" class="pal-sw${c === sel ? ' on' : ''}" ` +
@@ -1735,7 +2297,7 @@ function actionsHTML(okLabel) {
 
 function onCfgClick(e) {
   if (e.target === dlg) { dlg.close(); return; }
-  const sel = '[data-act],[data-col],[data-type],[data-g]';
+  const sel = '[data-act],[data-col],[data-type],[data-g],[data-mode],[data-ico],[data-idea]';
   const b = e.target.closest(sel);
   if (!b) return;
   if (b.dataset.act === 'cancel') { dlg.close(); return; }
@@ -1749,9 +2311,12 @@ function onCfgInput(e) {
   if (cfgMode === 'sessions') {
     const row = inp.closest('.cfg-row');
     if (row) draft[+row.dataset.i].name = inp.value;
-  } else {
-    cu.name = inp.value;
+    return;
   }
+  cu[inp.dataset.f] = inp.value;
+  if (cuErr && cuErr.f === inp.dataset.f) { cuErr = null; paintErr(); }
+  if (inp.dataset.f === 'name' && !cu.icon) paintIco();
+  if (inp.dataset.f !== 'name') paintHint();
 }
 
 /* --- Séances de sport --- */
@@ -1827,81 +2392,275 @@ function sessClick(b) {
 }
 
 /* --- Tableau perso --- */
-function openCustom(isNew) {
+/* Idees pretes a l'emploi : un toucher remplit la fenetre, tout reste
+   modifiable */
+const ideas = () => [
+  { name: L('Lecture', 'Reading'), type: 'hours', hGoal: 0.5, color: PAL[2] },
+  lang === 'fr'
+    ? { name: 'Code de la route', type: 'number', mode: 'score', sGoal: '35', sMax: '40', color: PAL[5] }
+    : { name: 'Driving theory', type: 'number', mode: 'score', sGoal: '43', sMax: '50', color: PAL[5] },
+  { name: L('Eau', 'Water'), type: 'number', mode: 'qty', qGoal: '6', unit: L('verres', 'glasses'), color: PAL[4] },
+  { name: L('Anglais', 'Languages'), type: 'hours', hGoal: 0.5, color: PAL[7] },
+  { name: L("Pas d'écran après 22\u00a0h", 'No screen after 10\u00a0pm'), type: 'binary', color: PAL[6] }
+].filter(x => !cfg.trackers.some(u => plain(u.name) === plain(x.name)));
+
+/* Brouillon de la fenetre : les nombres restent en texte, comme tapes */
+function openCustom(id) {
+  const u = id ? cfg.trackers.find(x => x.id === id) : null;
+  if (id ? !u : !canAdd()) return;
   const d = getDlg();
   cfgMode = 'custom';
-  cuNew = isNew;
+  cuId = u ? u.id : '';
   cuSure = false;
-  const c = cfg.custom;
-  cu = c
-    ? { name: c.name, type: c.type, goal: c.goal, color: c.color }
-    : { name: '', type: 'hours', goal: 2, color: PAL[5] };
+  cuErr = null;
+  /* premiere couleur libre, en commencant par le bleu */
+  const free = PAL.slice(5).concat(PAL.slice(0, 5))
+    .find(c => !cfg.trackers.some(x => x.color === c)) || PAL[5];
+  cu = {
+    name: '', type: 'hours', hGoal: 1, mode: 'qty', qGoal: '10', unit: '',
+    sGoal: '', sMax: '', color: free, icon: ''
+  };
+  if (u) {
+    Object.assign(cu, { name: u.name, type: u.type, color: u.color, icon: u.icon });
+    if (u.type === 'hours') cu.hGoal = u.goal;
+    if (u.type === 'number' && u.max) {
+      Object.assign(cu, { mode: 'score', sGoal: numText(u.goal), sMax: numText(u.max) });
+    } else if (u.type === 'number') {
+      Object.assign(cu, { qGoal: numText(u.goal), unit: u.unit });
+    }
+  }
   drawCustom();
   d.showModal();
+  focusField(u ? null : $('#cf-name'));
+}
+
+/* Ce que la fenetre decrit, ou l'erreur a corriger { f: champ, m: message } */
+function readDraft() {
+  const r = {
+    name: cu.name.trim().slice(0, 24), type: cu.type, goal: cu.hGoal, max: null,
+    unit: '', color: cu.color, icon: cu.icon
+  };
+  if (cu.type !== 'number') return r;
+  const score = cu.mode === 'score';
+  const g = parseNum(score ? cu.sGoal : cu.qGoal);
+  const f = score ? 'sGoal' : 'qGoal';
+  if (score) {
+    const m = parseNum(cu.sMax);
+    if (!(m > 0 && m <= NUM_MAX)) {
+      return { err: { f: 'sMax', m: L('Écris sur combien est le score, par exemple 40.',
+        'Type what the score is out of, for example 40.') } };
+    }
+    r.max = m;
+    if (g > m) {
+      return { err: { f, m: L(`Le score visé ne peut pas dépasser ${fmtN(m)}.`,
+        `The target score cannot be above ${fmtN(m)}.`) } };
+    }
+  }
+  if (!(g > 0 && g <= NUM_MAX)) {
+    return { err: { f, m: L('Écris un objectif plus grand que 0.', 'Type a goal above 0.') } };
+  }
+  r.goal = g;
+  if (!score) r.unit = cu.unit.trim().slice(0, 12);
+  return r;
+}
+
+/* Le code de la route se passe sur 40, avec 35 au minimum : proposes
+   d'office quand on choisit un score */
+function fillScore() {
+  if (cu.sGoal || cu.sMax) return;
+  const road = guessIco(cu.name) === 'car';
+  cu.sGoal = road ? (lang === 'fr' ? '35' : '43') : '15';
+  cu.sMax = road ? (lang === 'fr' ? '40' : '50') : '20';
 }
 
 function drawCustom() {
-  const hours = cu.type === 'hours';
-  const seg = (id, lab) =>
-    `<button type="button" data-type="${id}" ` +
-    `class="${cu.type === id ? 'on' : ''}">` +
-    `${escHTML(lab)}</button>`;
-  const typeBlock = cuNew
-    ? '<div class="cfg-seg">' +
-      seg('hours', t('typeHours')) +
-      seg('binary', t('typeYes')) + '</div>'
-    : `<div class="cfg-fixed">` +
-      `${escHTML(t(hours ? 'typeHours' : 'typeYes'))}</div>`;
-  const opt = hours
-    ? `<label class="cfg-lab">${escHTML(t('trkGoal'))}</label>` +
+  const seg = (attr, id, now, lab) =>
+    `<button type="button" data-${attr}="${id}" class="${now === id ? 'on' : ''}" ` +
+    `aria-pressed="${now === id}">${escHTML(lab)}</button>`;
+  const lab = (txt, id) =>
+    `<label class="cfg-lab"${id ? ` for="${id}"` : ''}>${escHTML(txt)}</label>`;
+  const inp = (f, o) =>
+    `<input class="cfg-in" id="cf-${f}" data-f="${f}" value="${escHTML(cu[f])}" ` +
+    `autocomplete="off" ${o}>`;
+  const numIn = f => inp(f, 'inputmode="decimal" maxlength="9"');
+  const list = cuId ? [] : ideas();
+  const idea = list.length
+    ? `<div class="cfg-lab">${escHTML(t('trkIdeas'))}</div><div class="chips cfg-ideas">` +
+      list.map((x, i) =>
+        `<button type="button" class="chip" data-idea="${i}">` +
+        `<i class="cd" style="--cc:${x.color}"></i>${escHTML(x.name)}</button>`).join('') + '</div>'
+    : '';
+  let opt = '';
+  if (cu.type === 'hours') {
+    opt = `<div class="cfg-lab">${escHTML(t('trkGoal'))}</div>` +
       '<div class="cfg-goal">' +
-      '<button type="button" class="step" data-g="-1">−</button>' +
-      `<b id="cg-v">${fmtH(cu.goal)}</b>` +
-      '<button type="button" class="step" data-g="1">+</button>' +
-      '</div>'
-    : `<label class="cfg-lab">${escHTML(t('trkColor'))}</label>` +
-      `<div class="cfg-pal">${palHTML(cu.color)}</div>`;
-  const del = cuNew ? '' :
+      '<button type="button" class="step" data-g="-1" aria-label="−">−</button>' +
+      `<b id="cg-v">${fmtH(cu.hGoal)}</b>` +
+      '<button type="button" class="step" data-g="1" aria-label="+">+</button></div>';
+  } else if (cu.type === 'number') {
+    const score = cu.mode === 'score';
+    opt = '<div class="cfg-seg cfg-sub">' +
+      seg('mode', 'score', cu.mode, t('numScore')) +
+      seg('mode', 'qty', cu.mode, t('numQty')) + '</div>' +
+      '<div class="cfg-2col"><div>' + (score
+      ? lab(t('numAim'), 'cf-sGoal') + numIn('sGoal') + '</div><div>' +
+        lab(t('numOutOf'), 'cf-sMax') + numIn('sMax')
+      : lab(t('trkGoal'), 'cf-qGoal') + numIn('qGoal') + '</div><div>' +
+        lab(t('numUnit'), 'cf-unit') +
+        inp('unit', `maxlength="12" placeholder="${escHTML(t('numUnitPh'))}"`)) +
+      '</div></div>';
+  }
+  const del = !cuId ? '' :
     '<button type="button" class="ghost danger cfg-del" ' +
     `data-act="cdel">${escHTML(t('trkDel'))}</button>`;
   $('#cfg-body').innerHTML =
     '<div class="dlg-head">' +
-    `${escHTML(t(cuNew ? 'trkTitleNew' : 'trkTitleEdit'))}</div>` +
-    `<label class="cfg-lab">${escHTML(t('trkName'))}</label>` +
-    '<input class="cfg-in cfg-name" maxlength="24" ' +
-    `value="${escHTML(cu.name)}" ` +
-    `placeholder="${escHTML(t('trkNamePh'))}">` +
-    `<label class="cfg-lab">${escHTML(t('trkType'))}</label>` +
-    typeBlock + opt +
-    `<p class="cfg-hint">` +
-    `${escHTML(t(hours ? 'hintHours' : 'hintYes'))}</p>` +
-    del + actionsHTML(t(cuNew ? 'create' : 'save'));
+    `${escHTML(t(cuId ? 'trkTitleEdit' : 'trkTitleNew'))}</div>` + idea +
+    lab(t('trkName'), 'cf-name') +
+    inp('name', `maxlength="24" placeholder="${escHTML(t('trkNamePh'))}"`) +
+    `<div class="cfg-lab">${escHTML(t('trkType'))}</div>` +
+    '<div class="cfg-seg">' +
+    seg('type', 'hours', cu.type, t('typeHours')) +
+    seg('type', 'binary', cu.type, t('typeYes')) +
+    seg('type', 'number', cu.type, t('typeNum')) + '</div>' + opt +
+    '<p class="cfg-hint cfg-err hidden" id="cfg-err" role="alert"></p>' +
+    '<p class="cfg-hint" id="cfg-tip"></p>' +
+    `<div class="cfg-lab">${escHTML(t('trkIcon'))}</div>` +
+    '<div class="cfg-ico">' + Object.keys(TRK_ICO).map(k =>
+      `<button type="button" data-ico="${k}" aria-label="${k}">` +
+      `<svg viewBox="0 0 24 24" aria-hidden="true">${TRK_ICO[k]}</svg></button>`).join('') + '</div>' +
+    `<div class="cfg-lab">${escHTML(t('trkColor'))}</div>` +
+    `<div class="cfg-pal one">${palHTML(cu.color)}</div>` +
+    del + actionsHTML(t(cuId ? 'save' : 'create'));
+  paintIco();
+  paintHint();
+  paintErr();
+}
+function paintIco() {
+  const box = $('.cfg-ico', $('#cfg-body'));
+  const now = cu.icon || guessIco(cu.name);
+  box.style.setProperty('--tc', cu.color);
+  $$('[data-ico]', box).forEach(b => {
+    b.classList.toggle('on', b.dataset.ico === now);
+    b.setAttribute('aria-pressed', String(b.dataset.ico === now));
+  });
+}
+function paintErr() {
+  const p = $('#cfg-err');
+  p.textContent = cuErr ? cuErr.m : '';
+  p.classList.toggle('hidden', !cuErr);
+  $$('.cfg-in', $('#cfg-body')).forEach(x => {
+    x.classList.toggle('bad', !!cuErr && cuErr.f === x.dataset.f);
+  });
+}
+/* Couleurs des cases, avec les vraies valeurs ; et ce que deviennent les
+   notes si le type change */
+function paintHint() {
+  const r = readDraft(), out = [];
+  if (cu.type === 'binary') out.push(t('hintYes'));
+  if (cu.type === 'hours') out.push(t('hintHours'));
+  if (cu.type === 'number' && !r.err) {
+    const h = halfOf(r), g = fmtQ(r.goal, r.max, r.unit);
+    out.push(h < r.goal
+      ? L(`Vert à partir de ${g}, jaune à partir de ${fmtN(h)}, rouge en dessous.`,
+        `Green from ${g}, yellow from ${fmtN(h)}, red below.`)
+      : L(`Vert à partir de ${g}, rouge en dessous.`, `Green from ${g}, red below.`));
+    if (r.max) out.push(t('hintScore'));
+  }
+  const n = cuId ? keptDays(r) : 0;
+  if (n) {
+    const avg = r.type === 'binary' ? ['', '']
+      : [', sans compter dans la moyenne', ', without counting in the average'];
+    out.push(L((n > 1 ? `Tes ${n} jours déjà notés restent dans la grille`
+      : 'Ton jour déjà noté reste dans la grille') + avg[0] + '.',
+    (n > 1 ? `Your ${n} logged days stay in the grid`
+      : 'Your logged day stays in the grid') + avg[1] + '.'));
+  }
+  $('#cfg-tip').textContent = out.join(' ');
+}
+/* Jours notes qui deviendraient des « anciennes notes » */
+function keptDays(r) {
+  const rec = data[cuId] || {}, now = TRACKERS[cuId];
+  if (r.err || !now) return 0;
+  const next = { custom: true, type: r.type, max: r.max };
+  return Object.keys(rec).filter(k =>
+    !isNow(next, Object.assign({ k: kindOf(now, rec[k]) }, rec[k]))).length;
+}
+/* Avant un changement de type : chaque note garde le sien (et son unite) */
+function keepOld(u) {
+  const rec = data[u.id] || {}, tr = TRACKERS[u.id], now = Date.now();
+  Object.keys(rec).forEach(d => {
+    const r = rec[d], add = {};
+    if (!r || typeof r !== 'object') return;
+    const k = kindOf(tr, r);
+    if (!r.k) add.k = k;
+    if (k === 'number' && r.m === undefined) add.m = u.max || 0;
+    if (k === 'number' && !(r.m || add.m) && u.unit && !r.u) add.u = u.unit;
+    if (Object.keys(add).length) rec[d] = Object.assign({}, r, add, { ts: now });
+  });
+}
+/* Deux tableaux ne portent pas le meme nom par defaut */
+function defName() {
+  const base = t('trkDefault');
+  for (let i = 1; ; i++) {
+    const n = i > 1 ? base + ' ' + i : base;
+    if (!cfg.trackers.some(u => u.name === n)) return n;
+  }
 }
 
 function customClick(b) {
   const a = b.dataset.act;
-  if (b.dataset.type) {
-    cu.type = b.dataset.type;
+  const redraw = f => {
     drawCustom();
+    if (f) focusField($('#cf-' + f));
+  };
+  if (b.dataset.idea) {
+    Object.assign(cu, { icon: '', sGoal: '', sMax: '', unit: '' }, ideas()[+b.dataset.idea]);
+    cuErr = null;
+    redraw();
+  } else if (b.dataset.type) {
+    if (cu.type === b.dataset.type) return;
+    cu.type = b.dataset.type;
+    cuErr = null;
+    /* « Code de la route » : c'est un score */
+    if (cu.type === 'number' && !cu.sMax && guessIco(cu.name) === 'car') cu.mode = 'score';
+    if (cu.type === 'number' && cu.mode === 'score') fillScore();
+    redraw();
+  } else if (b.dataset.mode) {
+    if (cu.mode === b.dataset.mode) return;
+    cu.mode = b.dataset.mode;
+    cuErr = null;
+    if (cu.mode === 'score') fillScore();
+    redraw(cu.mode === 'score' ? 'sGoal' : 'qGoal');
+  } else if (b.dataset.ico) {
+    cu.icon = b.dataset.ico;
+    paintIco();
   } else if (b.dataset.g) {
-    const g = cu.goal + Number(b.dataset.g) * 0.5;
-    cu.goal = Math.min(16, Math.max(0.5, g));
-    $('#cg-v').textContent = fmtH(cu.goal);
+    /* de 15 en 15 minutes jusqu'a 1 h, puis de 30 en 30 */
+    const up = Number(b.dataset.g) > 0;
+    const s = cu.hGoal < 1 || (cu.hGoal === 1 && !up) ? 0.25 : 0.5;
+    cu.hGoal = lim(cu.hGoal + (up ? s : -s), 0.25, 16);
+    $('#cg-v').textContent = fmtH(cu.hGoal);
   } else if (b.dataset.col) {
     cu.color = b.dataset.col;
     $$('.pal-sw', $('#cfg-body')).forEach(x => {
       x.classList.toggle('on', x === b);
     });
+    paintIco();
   } else if (a === 'cdel') {
+    const n = Object.keys(data[cuId] || {}).length;
     if (!cuSure) {
       cuSure = true;
-      b.textContent = t('trkSure');
+      b.textContent = !n ? t('trkSure') : L(
+        `Confirmer : effacer aussi ${n > 1 ? `ses ${n} jours notés` : 'son jour noté'}`,
+        `Confirm: also delete its ${n > 1 ? `${n} logged days` : 'logged day'}`);
       b.classList.add('sure');
       return;
     }
-    cfg.custom = null;
-    markDeleted('custom', Object.keys(data.custom || {}));
-    delete data.custom;
+    cfg.trackers = cfg.trackers.filter(u => u.id !== cuId);
+    cfg.trkDel[cuId] = Date.now();
+    markDeleted(cuId, Object.keys(data[cuId] || {}));
+    delete data[cuId];
     saveData();
     touchCfg();
     syncTrackers();
@@ -1909,21 +2668,35 @@ function customClick(b) {
     renderCustomNav();
     setView('sleep');
   } else if (a === 'save') {
-    cfg.custom = {
-      name: cu.name.trim().slice(0, 24) || t('trkDefault'),
-      type: cu.type, goal: cu.goal, color: cu.color
-    };
-    if (cuNew) {
-      // Un nouveau tableau repart de zero, sans les saisies d'un ancien
-      markDeleted('custom', Object.keys(data.custom || {}));
-      data.custom = {};
+    const r = readDraft();
+    if (r.err) {
+      cuErr = r.err;
+      paintErr();
+      const x = $('#cf-' + r.err.f);
+      if (x) x.focus();
+      return;
+    }
+    if (!r.name) r.name = defName();
+    const now = Date.now();
+    let u = cfg.trackers.find(x => x.id === cuId);
+    if (u) {
+      if (u.type !== r.type || (u.max || 0) !== (r.max || 0)) keepOld(u);
+      Object.assign(u, cleanTrk(Object.assign({}, u, r, { ts: now })));
+    } else {
+      /* supprime entre-temps sur un autre appareil : il est recree */
+      u = cleanTrk(Object.assign({
+        id: 't_' + now.toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0'),
+        at: now, ts: now
+      }, r));
+      cfg.trackers.push(u);
+      data[u.id] = {};
     }
     saveData();
     touchCfg();
     syncTrackers();
     dlg.close();
     renderCustomNav();
-    setView('custom');
+    setView(u.id);
   }
 }
 
@@ -2001,13 +2774,39 @@ window.justdoApp = {
   },
   label: v => navLabel(v),
   icon: v => icoOf(v),
-  custom: () => (cfg && cfg.custom ? Object.assign({}, cfg.custom)
-    : null),
+  /* Tableaux perso, pour les tuiles et les pastilles de l'accueil */
+  customs: () => (cfg ? cfg.trackers : []).map(u => {
+    const g = u.type === 'hours' ? fmtH(u.goal) : fmtQ(u.goal, u.max, u.unit);
+    return {
+      id: u.id, name: u.name, color: u.color,
+      sub: u.type === 'binary' ? L('Oui ou non, chaque jour', 'Yes or no, every day')
+        : u.max ? L(`Objectif : ${g}`, `Goal: ${g}`)
+          : L(`Objectif : ${g} par jour`, `Goal: ${g} a day`)
+    };
+  }),
+  canAdd: () => !!cfg && canAdd(),
   newTracker: () => {
-    if (cfg && cfg.custom) return;
+    if (!cfg || !canAdd()) return;
     closeDrawer();
-    openCustom(true);
+    openCustom('');
   },
+  /* Bilan de la semaine (bilan.js) : un resume par tableau perso note ces
+     jours-la (text vide : seul le nombre de jours compte) */
+  trkWeek: keys => (cfg ? cfg.trackers : []).map(u => {
+    const tr = TRACKERS[u.id], rec = data[u.id] || {};
+    const ks = keys.filter(k => rec[k]);
+    if (!ks.length) return null;
+    const vals = ks.filter(k => isNow(tr, rec[k]))
+      .reduce((a, k) => a.concat(valuesOf(rec[k])), []);
+    const sum = vals.reduce((a, v) => a + v, 0);
+    let text = '';
+    if (vals.length && u.type === 'hours') text = fmtH(sum);
+    if (vals.length && u.type === 'number') {
+      text = u.max ? L('moyenne ', 'average ') +
+        fmtQ(Math.round(sum / vals.length * 10) / 10, u.max) : fmtQ(r2(sum), 0, u.unit);
+    }
+    return { name: u.name, color: u.color, days: ks.length, text };
+  }).filter(Boolean),
   discordUrl: () => DISCORD_URL,
   /* Saisie rapide depuis l'accueil : ouvre la fenetre du jour sans
      changer de page (le tableau est mis a jour en arriere-plan) */
@@ -2038,9 +2837,12 @@ window.justdoApp = {
     const v = curView;
     if (TRACKERS[v]) {
       page = Math.min(page, defaultPage());
+      cur = v;
+      setTitle(TRACKERS[v].name[lang]);
+      setAmbient(v);
       renderTracker();
-    } else if (v === 'custom') {
-      setView('home');
+    } else if (RE_TRK.test(v || '')) {
+      setView('home');          /* tableau supprime sur un autre appareil */
     } else if (v === 'home' || v === 'prog') {
       const ex = extras()[v];
       if (ex) ex.show();
@@ -2078,6 +2880,11 @@ window.demo = function (n = 120) {
     if (tr.kind === 'binary') {
       if (Math.random() < 0.5) continue;
       value = 1;
+    } else if (tr.kind === 'number') {
+      value = Math.min(tr.max || NUM_MAX, Math.round((0.6 + i / n * 0.3 +
+        Math.random() * 0.25) * tr.goal));
+      rec[key] = { value, cat: null, k: 'number', m: tr.max || 0 };
+      continue;
     } else if (cur === 'sleep') {
       value = Math.round((4.5 + Math.random() * 5.5) * 2) / 2;
     } else {

@@ -113,6 +113,10 @@ try:
     click(b, '#settings-view #nt-btn')
     ok = b.until("JSON.parse(localStorage.getItem('justdo-notif')||'{}').on === true", 10)
     r.check('rappels actives', ok)
+    for _ in range(40):          # l'abonnement part juste apres
+        if calls('/rest/v1/rpc/push_setup'):
+            break
+        b.wait(0.2)
     paths = [c['path'] for c in sb_calls(b)[n0:]]
     r.check('cle publique demandee au serveur du site',
             '/rest/v1/rpc/push_vapid_public' in paths, paths)

@@ -271,6 +271,11 @@ html.bl-open { overflow: hidden; }
   transform: scaleX(0);
 }
 .bl-s.on .bl-subj i { transform: none; transition: transform .7s var(--out, ease) calc(.2s + var(--d)); }
+/* tableaux perso : la barre va jusqu'au bout quand les 7 jours sont notes */
+.bl-trk { margin-top: 18px; }
+.bl-trk li { align-items: center; padding: 11px 14px; font-size: 15.5px; }
+.bl-trk span { font-weight: 600; }
+.bl-trk small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 500; color: #b4b4c4; }
 
 /* derniere carte : rang + image */
 .bl-s.final { justify-content: flex-start; padding-top: 18px; }

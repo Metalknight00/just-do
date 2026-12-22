@@ -989,6 +989,10 @@ justify-content: flex-end;
 gap: 10px;
 margin-top: 22px;
 }
+/* « Supprimer ce score » sur une seule ligne quand la fenêtre est large */
+@media (min-width: 480px) {
+#e-del { padding-inline: 10px; white-space: nowrap; }
+}
 .e-val-wrap, #e-val-wrap {
 display: flex;
 flex-direction: column;
@@ -1188,6 +1192,232 @@ background: var(--r);
 border-color: var(--r);
 color: #fff;
 }
+
+
+/* Tableaux perso (v1.10.0) : idees, icone, nombre, erreur */
+.cfg-ideas .chip { padding: 7px 12px; }
+.cfg-ico {
+display: grid;
+grid-template-columns: repeat(9, 1fr);
+gap: 5px;
+}
+.cfg-ico button {
+display: grid;
+place-items: center;
+height: 38px;
+border: 1px solid var(--line2);
+border-radius: 11px;
+background: rgba(255, 255, 255, .02);
+color: var(--mut);
+transition: background .18s, color .18s, border-color .18s;
+}
+.cfg-ico svg, .ts-b svg {
+width: 19px;
+height: 19px;
+fill: none;
+stroke: currentColor;
+stroke-width: 1.8;
+stroke-linecap: round;
+stroke-linejoin: round;
+}
+.cfg-ico button:hover { color: var(--txt); border-color: #454558; }
+.cfg-ico button.on {
+color: #fff;
+border-color: var(--tc);
+background: color-mix(in srgb, var(--tc) 26%, #0a0a11);
+}
+/* les 10 couleurs sur une ligne */
+.cfg-pal.one {
+display: grid;
+grid-template-columns: repeat(10, 1fr);
+justify-items: center;
+gap: 6px;
+margin-top: 8px;
+}
+.cfg-pal.one .pal-sw { width: 100%; max-width: 32px; height: auto; aspect-ratio: 1; }
+/* fenetre plus haute que l'ecran : Annuler et Enregistrer restent visibles */
+.cfg-dlg .dlg-actions {
+position: sticky;
+bottom: 0;
+z-index: 2;
+margin: 10px -24px -24px;
+padding: 12px 24px 24px;
+background: linear-gradient(rgba(7, 7, 12, 0), var(--panel) 14px);
+}
+@media (max-width: 700px) {
+.cfg-dlg .dlg-actions {
+margin: 10px -18px calc(-20px - env(safe-area-inset-bottom, 0px));
+padding: 12px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 370px) {
+.cfg-dlg .cfg-seg button { padding: 10px 4px; font-size: 14px; }
+}
+.cfg-sub { margin-top: 8px; }
+.cfg-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.cfg-in.bad { border-color: var(--r); }
+.cfg-err, .e-note.bad { color: #ff9a9d; }
+.cfg-hint.hidden { display: none; }
+
+/* Saisie d'un nombre */
+.e-num {
+display: flex;
+align-items: baseline;
+justify-content: center;
+gap: 6px;
+min-width: 130px;
+max-width: 230px;
+padding: 0 10px;
+border-bottom: 2px solid var(--line2);
+cursor: text;
+transition: border-color .2s, color .2s;
+}
+.e-num:focus-within { border-color: var(--acc); }
+.e-num.bad, .e-num.bad:focus-within { border-color: var(--r); }
+.e-num input {
+min-width: 0;
+padding: 0;
+border: 0;
+outline: none;
+background: none;
+color: inherit;
+font: inherit;
+font-size: 42px;
+font-weight: 750;
+letter-spacing: -.02em;
+line-height: 1.2;
+text-align: center;
+}
+.e-num input::placeholder { color: #5c5c6c; opacity: 1; }
+.e-num span { font-size: 18px; font-weight: 600; color: var(--mut); white-space: nowrap; }
+#e-vals { margin-bottom: 14px; }
+.e-note { text-align: center; }
+#e-save:disabled { opacity: .4; cursor: default; }
+
+/* Telephone : tous les tableaux en haut de l'onglet Suivi */
+.trk-sw { display: none; }
+@media (max-width: 899px) {
+.trk-sw {
+display: flex;
+gap: 8px;
+overflow-x: auto;
+overscroll-behavior-x: contain;
+scrollbar-width: none;
+margin: 0 -16px 12px;
+padding: 2px 16px;
+  }
+.trk-sw::-webkit-scrollbar { display: none; }
+}
+.ts-b {
+display: inline-flex;
+align-items: center;
+flex: none;
+gap: 7px;
+min-height: 40px;
+padding: 0 14px 0 11px;
+border: 1px solid var(--line2);
+border-radius: 99px;
+background: rgba(255, 255, 255, .025);
+color: var(--mut);
+font-size: 14px;
+font-weight: 600;
+white-space: nowrap;
+transition: background .18s, color .18s, border-color .18s;
+}
+.ts-b svg { color: color-mix(in srgb, var(--tc) 62%, #fff); }
+.ts-b.on {
+color: #fff;
+border-color: color-mix(in srgb, var(--tc) 70%, transparent);
+background: color-mix(in srgb, var(--tc) 24%, #0a0a11);
+}
+.ts-b.add {
+justify-content: center;
+width: 40px;
+padding: 0;
+border-style: dashed;
+font-size: 20px;
+font-weight: 500;
+}
+
+/* Courbe d'un tableau « En nombre » (courbe.js) */
+.cv-h {
+display: flex;
+flex-wrap: wrap;
+align-items: baseline;
+justify-content: space-between;
+gap: 4px 14px;
+}
+.cv-h b { font-size: 15px; font-weight: 700; }
+.cv-goal { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--mut); }
+.cv-goal i { width: 20px; border-top: 1.5px dashed #a4a4b4; }
+.cv-sub { margin-top: 5px; font-size: 13px; line-height: 1.5; color: var(--mut); }
+.cv-box {
+position: relative;
+margin-top: 10px;
+border-radius: 10px;
+outline: none;
+cursor: crosshair;
+touch-action: pan-y;
+-webkit-user-select: none;
+user-select: none;
+}
+.cv-box:focus-visible { box-shadow: 0 0 0 2px var(--acc); }
+.cv-box svg { display: block; }
+.cv-grid { stroke: rgba(255, 255, 255, .07); stroke-width: 1; }
+.cv-gl { stroke: #a4a4b4; stroke-width: 1.5; stroke-dasharray: 6 4; }
+.cv-tk, .cv-dt { fill: var(--mut); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cv-tk { text-anchor: end; }
+.cv-tk.goal { fill: var(--txt); font-weight: 700; }
+.cv-ln { fill: none; stroke: var(--tc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cv-pt, .cv-cur circle { fill: var(--tc); stroke: #0a0a10; stroke-width: 2; }
+.cv-pt.near { stroke: none; }
+.cv-v {
+fill: var(--txt);
+font-size: 13px;
+font-weight: 750;
+stroke: #0a0a10;
+stroke-width: 4;
+stroke-linejoin: round;
+paint-order: stroke;
+}
+.cv-cur line { stroke: rgba(255, 255, 255, .35); stroke-width: 1; }
+.cv-cur circle { stroke: #fff; }
+.cv-tip {
+position: absolute;
+top: -8px;
+left: 0;
+padding: 6px 10px;
+border: 1px solid var(--line2);
+border-radius: var(--rad-s);
+background: rgba(10, 10, 16, .96);
+box-shadow: 0 10px 28px rgba(0, 0, 0, .65);
+color: var(--mut);
+font-size: 11.5px;
+white-space: nowrap;
+pointer-events: none;
+}
+.cv-tip b { display: block; color: var(--txt); font-size: 14px; }
+.cv-list { margin-top: 10px; font-size: 13px; }
+.cv-list summary {
+display: inline-block;
+padding: 6px 0;
+color: var(--acc);
+font-weight: 600;
+cursor: pointer;
+}
+.cv-list ul { list-style: none; max-height: 232px; overflow-y: auto; }
+.cv-list button {
+display: flex;
+justify-content: space-between;
+gap: 12px;
+width: 100%;
+padding: 9px 2px;
+border-top: 1px solid var(--line);
+text-align: left;
+color: var(--mut);
+}
+.cv-list button b { color: var(--txt); text-align: right; font-variant-numeric: tabular-nums; }
+.cv-list button:hover { color: var(--txt); }
 
 
 /* Pomodoro Deep Focus */

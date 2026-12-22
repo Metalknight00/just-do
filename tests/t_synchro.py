@@ -174,6 +174,115 @@ try:
     r.check('PC : ses activites gardees face aux activites par defaut',
             [x['name'] for x in out['cfg']['sessions']] == ['Upper', 'Lower'])
 
+    print('[Tableaux perso (v1.10.0)]')
+    J1 = '2026-12-10'
+
+    def tb(i, ts, **k):
+        return dict({'id': i, 'name': i, 'type': 'hours', 'goal': 1, 'max': None,
+                     'unit': '', 'color': '#6c8cff', 'icon': '', 'at': 10,
+                     'ts': ts}, **k)
+
+    def reg(ts, *u, **k):
+        return dict({'sessions': mine, 'trackers': list(u), 'trkDel': {},
+                     'custom': None, 'ts': ts}, **k)
+
+    def fusion(l, c, dl=None, dc=None, suppr=None, restaure=False):
+        # reglages et notes des deux appareils -> (reglages, notes, change ?)
+        return b.ev("""(function(l,c,dl,dc,del,opts){
+          var set=function(k,v){localStorage.setItem(k,JSON.stringify(v));};
+          set('justdo-cfg',l); set('justdo-data',dl); set('justdo-data-deleted',{});
+          var ch=window.__merge({'justdo-cfg':c,'justdo-data':dc,
+            'justdo-data-deleted':del}, opts);
+          var get=function(k){return JSON.parse(localStorage.getItem(k));};
+          return {cfg:get('justdo-cfg'),data:get('justdo-data'),ch:ch};
+        })(%s,%s,%s,%s,%s,%s)""" % (J(l), J(c), J(dl or {}), J(dc or {}),
+                                  J(suppr or {}), J({'restore': restaure})))
+
+    def noms(o):
+        return [x['name'] for x in o['cfg']['trackers']]
+
+    o = fusion(reg(500, tb('t_aaaa', 500, name='Lecture')),
+               reg(400, tb('t_bbbb', 400, name='Eau', at=5)))
+    r.check('un tableau cree sur chaque appareil : les deux restent',
+            noms(o) == ['Eau', 'Lecture'], noms(o))
+    r.check('... et la fusion devient la version la plus recente',
+            o['cfg']['ts'] == 501, o['cfg']['ts'])
+    r.check('deuxieme passage : rien ne change', not fusion(
+        o['cfg'], o['cfg'])['ch'] and fusion(o['cfg'], reg(400, tb(
+            't_bbbb', 400, name='Eau', at=5)))['cfg'] == o['cfg'])
+    # les deux appareils arrivent au meme resultat
+    o2 = fusion(reg(400, tb('t_bbbb', 400, name='Eau', at=5)),
+                reg(500, tb('t_aaaa', 500, name='Lecture')))
+    r.check('dans l\'autre sens : le meme resultat', o2['cfg'] == o['cfg'], o2['cfg'])
+    o = fusion(reg(500, tb('t_aaaa', 300, name='PC'), tb('t_bbbb', 500, name='B')),
+               reg(400, tb('t_aaaa', 400, name='Telephone'), tb('t_bbbb', 100, name='vieux')))
+    r.check('chaque tableau prend son changement le plus recent',
+            noms(o) == ['Telephone', 'B'], noms(o))
+    n1 = {'t_aaaa': {J1: {'value': 1, 'cat': None, 'k': 'hours', 'ts': 200}}}
+    o = fusion(reg(300, tb('t_aaaa', 300)), reg(400, trkDel={'t_aaaa': 400}),
+               n1, {}, {'t_aaaa|' + J1: 400})
+    r.check('supprime sur le telephone : supprime ici, avec ses notes',
+            noms(o) == [] and not o['data'].get('t_aaaa') and
+            o['cfg']['trkDel'] == {}, o)
+    # date recente : la trace de la suppression est gardee
+    T = b.ev('Date.now()')
+    o = fusion(reg(300, tb('t_aaaa', 300)), reg(T, trkDel={'t_aaaa': T}), n1, {},
+               {'t_aaaa|' + J1: T})
+    r.check('... et la trace reste, pour les autres appareils',
+            noms(o) == [] and o['cfg']['trkDel'] == {'t_aaaa': T}, o['cfg'])
+    o = fusion(reg(T + 9, tb('t_aaaa', T + 9, name='Garde')),
+               reg(T, trkDel={'t_aaaa': T}))
+    r.check('modifie ici apres la suppression : il reste', noms(o) == ['Garde']
+            and o['cfg']['trkDel'] == {}, o['cfg'])
+
+    print('[Tableaux perso : un appareil encore en v1.9.0]')
+    # la 1.9.0 garde un seul tableau, « custom », en heures ou oui / non
+    CODE = tb('custom', 300, name='Code', type='number', goal=35, max=40, at=0)
+    MIR = {'name': 'Code', 'type': 'binary', 'goal': 2, 'color': '#6c8cff'}
+    ici = reg(300, CODE, tb('t_aaaa', 200, name='Lecture'), custom=MIR)
+    sc = {'custom': {J1: {'value': 36, 'vs': [30, 36], 'cat': None, 'k': 'number',
+                          'm': 40, 'ts': 250}}}
+
+    def vieux(ts, custom):
+        return {'sessions': defs, 'custom': custom, 'ts': ts}
+    o = fusion(ici, vieux(900, MIR), sc, {})
+    u = o['cfg']['trackers']
+    r.check('ses reglages plus recents ne font perdre aucun tableau', noms(o) == [
+        'Code', 'Lecture'] and [u[0]['type'], u[0]['goal'], u[0]['max']] == [
+        'number', 35, 40] and o['data']['custom'] == sc['custom'], o['cfg'])
+    r.check('... mais ses activites de sport sont prises',
+            [x['id'] for x in o['cfg']['sessions']][0] == 'push' and
+            o['cfg']['ts'] > 900, o['cfg']['ts'])
+    o = fusion(ici, vieux(900, dict(MIR, type='hours', goal=1)), sc, {})
+    r.check('copie d\'avant le changement de type : « En nombre » reste',
+            o['cfg']['trackers'][0]['type'] == 'number', o['cfg']['trackers'][0])
+    o = fusion(ici, vieux(900, dict(MIR, name='Permis', color='#ff6b6b')), sc, {})
+    u = o['cfg']['trackers'][0]
+    r.check('nom et couleur changes la-bas : pris, le type reste',
+            [u['name'], u['color'], u['type'], u['max']] ==
+            ['Permis', '#ff6b6b', 'number', 40], u)
+    o = fusion(ici, vieux(900, None), sc, {})
+    r.check('aucun tableau la-bas, mais des notes ici : rien n\'est supprime',
+            noms(o) == ['Code', 'Lecture'], noms(o))
+    o = fusion(ici, vieux(900, None), sc, {}, {'custom|' + J1: 900})
+    r.check('supprime la-bas, avec ses notes : supprime ici, l\'autre reste',
+            noms(o) == ['Lecture'] and not o['data'].get('custom'), o)
+    o = fusion(reg(300, tb('t_aaaa', 200, name='Lecture')), vieux(900, MIR), {}, {})
+    r.check('cree la-bas : ajoute ici', noms(o) == ['Code', 'Lecture'], noms(o))
+    # la 1.9.0 a deja recu nos reglages : elle les garde en y touchant
+    o = fusion(ici, dict(ici, sessions=defs, ts=900,
+                         custom=dict(MIR, name='Conduite')), sc, {})
+    r.check('nom change la-bas dans une copie complete : pris aussi',
+            noms(o) == ['Conduite', 'Lecture'] and
+            o['cfg']['trackers'][0]['type'] == 'number', noms(o))
+
+    print('[Tableaux perso : copie du Cloud restauree]')
+    o = fusion(reg(T, trkDel={'t_aaaa': T}), reg(300, tb('t_aaaa', 300, name='Lecture')),
+               {}, n1, {'t_aaaa|' + J1: T}, restaure=True)
+    r.check('un tableau supprime revient, avec ses notes', noms(o) == ['Lecture']
+            and o['data']['t_aaaa'][J1]['value'] == 1 and
+            o['cfg']['trkDel'] == {}, o)
+
     print('[Taches Pomodoro modifiees sur les deux appareils]')
     def task(i, ts, **k):
         d = {'id': i, 'txt': 'Tache ' + i, 'note': '', 'est': 2, 'done': 0,

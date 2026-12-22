@@ -23,6 +23,7 @@
       nightsGood: 'nuits entre 7 et 9 h', nights: 'nuits notées',
       gym: 'Sport', sess: 'séances', sess1: 'séance',
       gymNone: 'Aucune séance cette semaine.',
+      trk: 'Tes tableaux',
       plan: 'Planifier', planSub: 'de ta semaine validée',
       subj: 'Où est passé ton focus',
       rank: 'Ton rang', streak: 'Série', days: 'jours', day1: 'jour',
@@ -54,6 +55,7 @@
       nightsGood: 'nights between 7 and 9 h', nights: 'nights logged',
       gym: 'Workout', sess: 'sessions', sess1: 'session',
       gymNone: 'No workout this week.',
+      trk: 'Your trackers',
       plan: 'Planner', planSub: 'of your week checked off',
       subj: 'Where your focus went',
       rank: 'Your rank', streak: 'Streak', days: 'days', day1: 'day',
@@ -176,6 +178,10 @@
       });
     }
 
+    /* tableaux perso notes cette semaine-la : { name, color, days, text } */
+    const app = window.justdoApp;
+    const trk = app && app.trkWeek ? app.trkWeek(keys) : [];
+
     const slept = sleep.filter((v) => v != null);
     const prodH = prod.reduce((a, b) => a + b, 0);
     return {
@@ -186,10 +192,11 @@
       sleepN: slept.length,
       sleepGood: slept.filter((v) => v >= 7 && v <= 9).length,
       gymN: gym.reduce((a, g) => a + (g ? g.n || 1 : 0), 0),
-      focusMin: focusMin, subjects: subjects,
+      focusMin: focusMin, subjects: subjects, trk: trk,
       plan: pTot ? Math.round(pDone / pTot * 100) : null,
       points: window.rangsWeekPoints ? window.rangsWeekPoints(keys) : 0,
-      empty: !prodH && !slept.length && !gym.some(Boolean) && !focusMin && !pDone
+      empty: !prodH && !slept.length && !gym.some(Boolean) && !focusMin && !pDone &&
+        !trk.length
     };
   }
 
@@ -281,6 +288,17 @@
           L.mon[i] + '</b></span>').join('') + '</div>' +
         (w.gymN ? '' : '<p class="bl-sub2">' + esc(L.gymNone) + '</p>')
     });
+
+    if (w.trk.length) {
+      out.push({
+        c: w.trk[0].color,
+        h: '<p class="bl-kick">' + esc(L.trk) + '</p><ul class="bl-subj bl-trk">' +
+          w.trk.map((x, i) => '<li style="--c:' + x.color + ';--w:' + (x.days / 7 * 100).toFixed(1) +
+            '%;--d:' + (i * 80) + 'ms"><span>' + esc(x.name) + '<small>' + x.days + '/7 ' +
+            esc(L.days) + '</small></span>' + (x.text ? '<b>' + esc(x.text) + '</b>' : '') +
+            '<i></i></li>').join('') + '</ul>'
+      });
+    }
 
     if (w.plan || w.subjects.length) {
       const maxS = w.subjects.length ? w.subjects[0].min : 1;

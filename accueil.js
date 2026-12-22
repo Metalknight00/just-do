@@ -24,12 +24,11 @@
       sleep: 'Tes nuits, jour après jour',
       gym: 'Tes séances',
       prod: 'Tes heures de travail',
-      custom: 'Ton tableau',
       add: 'Crée le tien',
       addLab: 'Nouveau tableau',
       pomo: 'Reste concentré',
       meth: 'Apprends mieux',
-      planHook: 'Prends ton emploi du temps en photo : ta journée ' +
+      planHook: 'Prends ton emploi du temps en photo\u00a0: ta journée ' +
         'se construit autour, du réveil au coucher.',
       planNext: 'Prochain : ',
       planAt: ' à ',
@@ -68,7 +67,6 @@
       sleep: 'Your nights, day by day',
       gym: 'Your workouts',
       prod: 'Your work hours',
-      custom: 'Your tracker',
       add: 'Create your own',
       addLab: 'New tracker',
       pomo: 'Stay focused',
@@ -268,18 +266,19 @@
   /* ---------- Aujourd'hui : saisie rapide ---------- */
   function logHTML(L) {
     const ks = ['sleep', 'gym', 'prod'];
-    if (app.custom()) ks.push('custom');
+    const col = {};
+    app.customs().forEach(u => { ks.push(u.id); col[u.id] = u.color; });
     /* ce qui est deja note aujourd'hui disparait ; tout note = rien */
     const todo = ks.filter(k => !(app.today && app.today(k)));
     if (!todo.length) return '';
     const n = ks.length - todo.length;
     const chips = todo.map((k, i) => {
-      const c = k === 'custom' ? app.custom().color : COL[k];
+      const c = col[k] || COL[k];
       return '<button type="button" class="hm-log-c" data-log="' + k +
         '" style="--tc:' + okColor(c) + ';--i:' + i + '">' +
         '<span class="hm-log-i">' + svg(app.icon(k)) + '</span>' +
-        '<span class="hm-log-tx"><small>' + esc(k === 'custom' ? app.custom().name
-          : app.label(k)) + '</small><b>+ ' + esc(L.log) + '</b></span></button>';
+        '<span class="hm-log-tx"><small>' + esc(app.label(k)) + '</small><b>+ ' +
+        esc(L.log) + '</b></span></button>';
     }).join('');
     return '<div class="hm-log"><div class="home-sec-t">' + esc(L.today) +
       '<span class="hm-log-n">' + n + '/' + ks.length + ' ' + esc(L.logged) +
@@ -378,19 +377,20 @@
   }
 
   /* Cle du dernier rendu : si rien n'a change (salutation, date,
-     tableau perso, rangs), l'ecran deja construit est garde tel quel */
+     tableaux perso, rangs), l'ecran deja construit est garde tel quel */
   let lastKey = '';
 
   function render() {
     const lang = app.lang() === 'en' ? 'en' : 'fr';
     const L = TXT[lang];
-    const c = app.custom();
+    const cs = app.customs();
     const hasRank = !!document.getElementById('rk-chip');
     const hasDiscord = !!app.discordUrl();
     const hasNow = !!nowData();
     const pSub = hasNow ? '' : planSub(L);
     const key = [lang, greeting(lang), new Date().toDateString(),
-      JSON.stringify(c), hasRank, pSub, hasNow, app.label('plan')].join('|');
+      JSON.stringify(cs.map(u => [u, app.icon(u.id)])), hasRank, pSub, hasNow,
+      app.label('plan')].join('|');
     if (key === lastKey && sec.firstChild) { paintLive(false); return; }
     lastKey = key;
 
@@ -409,12 +409,10 @@
       go: 'board', label: app.label('board'), sub: L.board,
       color: COL.board, ico: app.icon('board')
     });
-    if (c) {
-      track.push({
-        go: 'custom', label: c.name, sub: L.custom,
-        color: c.color, ico: app.icon('custom')
-      });
-    } else {
+    cs.forEach(u => track.push({
+      go: u.id, label: u.name, sub: u.sub, color: u.color, ico: app.icon(u.id)
+    }));
+    if (app.canAdd()) {
       track.push({
         go: 'add', label: L.addLab, sub: L.add,
         color: COL.add, ico: ICO_PLUS, add: true

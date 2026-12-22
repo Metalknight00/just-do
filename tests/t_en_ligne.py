@@ -6,7 +6,7 @@ import json
 import sys
 from cdp import Browser, Report
 from outils import (LIVE_URL, OLD_URL, J, VERSION, CACHE_NAME, annonces,
-                    block_supabase, DEPART_FAIT)
+                    block_supabase, DEPART_FAIT, FETE_VUE)
 
 r = Report()
 COL = "#pl-deck-stage .pl-day-col[data-pos=\"0\"]"
@@ -46,7 +46,7 @@ try:
     b.ev("localStorage.setItem('justdo-lang','fr');"
          "localStorage.setItem('justdo-seen-version','1.3.0');"
          "localStorage.setItem('justdo-discipline-plan', %s);%strue"
-         % (J(raw), DEPART_FAIT))
+         % (J(raw), DEPART_FAIT + FETE_VUE))
     b.reload()
     b.wait(1.5)
     r.check('PC : version v%s en ligne' % VERSION, 'v' + VERSION in (b.ev(
@@ -81,6 +81,27 @@ try:
         "!!document.querySelector('#plan-view .pl-exs [data-act=\"exAdd\"]')"))
     b.wait(0.6)
     b.shot('en-ligne-1-pc-planning')
+    # un tableau perso « En nombre », cree avec une idee, puis deux scores
+    b.ev("document.getElementById('trk-add').click();true")
+    b.wait(0.4)
+    b.ev("document.querySelector('#cfg-body [data-idea=\"1\"]').click();true")
+    b.wait(0.2)
+    b.ev("document.querySelector('#cfg-body [data-act=\"save\"]').click();true")
+    b.wait(0.8)
+    for v in ('31', '36'):
+        b.ev("document.getElementById('fab').click();true")
+        b.wait(0.4)
+        b.ev("(function(){var i=document.getElementById('e-num');i.value='%s';"
+             "i.dispatchEvent(new Event('input',{bubbles:true}));"
+             "document.getElementById('e-save').click();return true;})()" % v)
+        b.wait(0.6)
+    r.check('PC : tableau perso « Code de la route », deux scores et la courbe',
+            b.ev("document.getElementById('page-title').textContent") ==
+            'Code de la route' and
+            b.ev("document.querySelectorAll('#curve .cv-pt').length") == 2 and
+            '36/40' in b.ev("document.getElementById('stats').textContent"),
+            b.ev("document.getElementById('stats').textContent"))
+    b.shot('en-ligne-3-pc-tableau')
     b.ev("setView('meth');true")
     b.wait(0.5)
     r.check('PC : methodes de Philosophie', b.ev(
@@ -204,6 +225,11 @@ try:
             tb['h'] < 72 and tb['sw'] <= tb['iw'], tb)
     m.wait(0.6)
     m.shot('en-ligne-2-telephone')
+    m.ev("document.querySelector('#tabbar button[data-go=\"habit\"]').click();true")
+    m.wait(0.7)
+    r.check('Tel : les tableaux en haut du Suivi, avec « + »', m.ev(
+        "Array.from(document.querySelectorAll('#trk-sw .ts-b'))"
+        ".map(function(e){return e.dataset.v;})") == ['sleep', 'gym', 'prod', '+'])
     m.errors = errs_pc + m.errors
     n = r.end(m)
 finally:

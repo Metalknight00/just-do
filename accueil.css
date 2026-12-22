@@ -540,6 +540,15 @@
     flex-direction: row; align-items: center; gap: 10px;
   }
   .hm-log-g:is([data-n="4"], [data-n="2"], [data-n="1"]) .hm-log-tx { align-self: auto; }
+  /* tableaux perso : de 5 a 8 pastilles, la derniere ligne est remplie */
+  .hm-log-g:is([data-n="5"], [data-n="7"], [data-n="8"]) { grid-template-columns: repeat(6, 1fr); }
+  .hm-log-g:is([data-n="5"], [data-n="7"], [data-n="8"]) .hm-log-c { grid-column: span 2; }
+  .hm-log-g:is([data-n="5"], [data-n="8"]) .hm-log-c:nth-last-child(-n+2),
+  .hm-log-g[data-n="7"] .hm-log-c:nth-last-child(-n+4) {
+    grid-column: span 3; flex-direction: row; align-items: center; gap: 10px;
+  }
+  .hm-log-g:is([data-n="5"], [data-n="8"]) .hm-log-c:nth-last-child(-n+2) .hm-log-tx,
+  .hm-log-g[data-n="7"] .hm-log-c:nth-last-child(-n+4) .hm-log-tx { align-self: auto; }
 }
 
 /* Bandeau : le bilan de la semaine est pret */

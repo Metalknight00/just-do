@@ -167,16 +167,17 @@ try:
     cf = b.ev("JSON.parse(localStorage.getItem('justdo-pomo-settings')||'{}')")
     r.check('choix enregistres', cf.get('sndF') == 'mine' and
             cf.get('sndB') == 'bol', cf)
+    # le minuteur finit 7 s apres le depart de la page : elle a le temps de
+    # se recharger, meme quand l'ordinateur est occupe
     b.ev("(function(){var s=JSON.parse(localStorage.getItem('justdo-pomo-state')||'{}');"
-         "Object.assign(s,{mode:'focus',run:true,rem:3,endAt:Date.now()+3000});"
-         "window.__st=JSON.stringify(s);return true;})()")
-    b.ev("addEventListener('pagehide',function(){"
-         "localStorage.setItem('justdo-pomo-state',window.__st);});true")
+         "addEventListener('pagehide',function(){"
+         "Object.assign(s,{mode:'focus',run:true,rem:7,endAt:Date.now()+7000});"
+         "localStorage.setItem('justdo-pomo-state',JSON.stringify(s));});return true;})()")
     b.reload()
     b.ev("(function(){window.__joue=[];var p=window.JustDoSons.play;"
          "window.JustDoSons.play=function(a,c){window.__joue.push([a,c]);"
          "return p.apply(this,arguments);};return true;})()")
-    ok = b.until("window.__joue && window.__joue.length>0", 8)
+    ok = b.until("window.__joue && window.__joue.length>0", 14)
     r.check('fin du focus : c\'est ta musique qui est jouee', ok and
             b.ev("window.__joue[0]") == ['focus', 'mine'], b.ev("window.__joue"))
     r.check('la musique est toujours la apres rechargement', b.until(

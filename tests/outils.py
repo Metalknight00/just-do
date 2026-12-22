@@ -21,6 +21,9 @@ OLD_URL = OLD_BASE + 'index.html'
 # Copie de la version 1.7.0 (mise a jour d'un planning deja au format 2)
 V170_URL = os.environ.get('JUSTDO_V170_URL',
                           'http://127.0.0.1:8770/').rstrip('/') + '/index.html'
+# Copie de la version 1.9.0 (un seul tableau perso, sans « En nombre »)
+V190_URL = os.environ.get('JUSTDO_V190_URL',
+                          'http://127.0.0.1:8771/').rstrip('/') + '/index.html'
 # Site publie (test apres publication)
 LIVE_URL = os.environ.get('JUSTDO_LIVE_URL',
                           'https://metalknight00.github.io/just-do/index.html')
@@ -308,6 +311,9 @@ def start(b, lang='fr', seen='9.9.9', extra='', url=None, depart=True):
          % (J(lang), J(seen), (DEPART_FAIT if depart else '') + FETE_VUE,
             extra or '0'))
     b.reload()
+    # la puce du rang est posee par un des derniers scripts : tout est pret,
+    # meme quand l'ordinateur est occupe
+    b.until("!!document.getElementById('rk-chip')", 10)
     b.wait(1.0)
 
 

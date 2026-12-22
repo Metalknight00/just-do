@@ -1,4 +1,4 @@
-/* Just do - planning.js v1.9.0
+/* Just do - planning.js v1.10.0
    Planifier la discipline : le prolongement de l'emploi du temps.
    - L'eleve donne son emploi du temps (photo, fichier .ics, ou a la main)
    - l'app en deduit ses cours et propose une journee du reveil au coucher
@@ -3979,7 +3979,7 @@
     if (edtLoading) return edtLoading;
     edtLoading = new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'edt.js?v=1.9.0';
+      s.src = 'edt.js?v=1.10.0';
       s.onload = () => (window.JustDoEDT ? res(window.JustDoEDT) : rej(new Error('edt')));
       s.onerror = () => { edtLoading = null; rej(new Error('edt')); };
       document.head.appendChild(s);

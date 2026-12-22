@@ -11,8 +11,8 @@ Python : rien à installer en plus.
 - Python 3.8 ou plus récent.
 - Google Chrome ou Microsoft Edge. Le chemin est trouvé tout seul ; sinon,
   indique-le dans la variable `CHROME`.
-- Git, pour les tests de reprise d'un ancien planning (ils récupèrent les
-  versions 1.3.0 et 1.7.0 dans l'historique du projet).
+- Git, pour les tests qui partent d'une ancienne version (ils récupèrent les
+  versions 1.3.0, 1.7.0 et 1.9.0 dans l'historique du projet).
 
 ## Lancer les tests
 
@@ -23,7 +23,7 @@ python tests/run.py
 ```
 
 Le lanceur sert le site lui-même sur un port libre et lance les tests locaux
-plusieurs à la fois (6 au plus, selon l'ordinateur) : moins de trois minutes
+plusieurs à la fois (6 au plus, selon l'ordinateur) : moins de cinq minutes
 en tout. Il affiche `OK` ou `ECHEC` pour chacun, puis `Tout est bon.` quand
 tout passe.
 
@@ -50,7 +50,8 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_nouveau.py` | nouvel utilisateur (choix de la langue), pop-up des nouveautés en français et en anglais |
 | `t_ancien_planning.py` | un planning fait avec la 1.3.0 est repris sans rien perdre |
 | `t_reprise_170.py` | un planning fait avec la 1.7.0 s'ouvre à l'identique ; rien de ce qui a été retiré ne revient quand la journée type change |
-| `t_synchro.py` | fusion des copies du planning entre deux appareils |
+| `t_reprise_190.py` | un tableau perso fait avec la 1.9.0 est repris sans rien perdre et devient un score ; un appareil encore en 1.9.0 lit les nouvelles données et ses changements reviennent sans rien abîmer |
+| `t_synchro.py` | fusion des copies entre deux appareils : planning, contrôles, tableaux perso, activités de sport, tâches du Pomodoro |
 | `t_deux_appareils.py` | deux appareils ouverts en même temps : les changements arrivent sans recharger la page, rien n'est touché pendant une saisie, avec un faux serveur |
 | `t_compte.py` | « Mot de passe oublié ? », lien reçu par e-mail, lien expiré, suppression du compte |
 | `t_rappels.py` | rappels au début des créneaux, notifications, bouton « Lancer un Pomodoro » |
@@ -58,6 +59,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_liste.py` | mode Liste : ajout rapide, les 3 importantes, plus tard, report au lendemain, lien avec le Pomodoro, retour au planning, téléphone, anglais |
 | `t_vacances.py` | vacances scolaires : zones, calendrier intégré et officiel, période ajoutée à la main, pas de rappel de cours ces jours-là |
 | `t_controles.py` | contrôles et examens : fenêtre, révisions placées dans les moments libres, changements, « Replacer », accueil, semaine, mois, rappels, agenda, image, mode Liste, téléphone, anglais |
+| `t_tableaux.py` | tableaux perso : jusqu'à 5, idées toutes prêtes, en heures, oui / non ou en nombre, plusieurs scores par jour, courbe, anciennes notes gardées quand le type change, limites, suppression, menu, accueil, bilan, téléphone, anglais |
 | `t_nouveautes_180.py` | plusieurs sports le même jour, fête de la série, export en image, sonneries et musique de l'appareil |
 | `t_methodes.py` | méthodes de révision et ressources de chaque matière |
 | `t_nouveautes.py` | nouveautés de la 1.6.0 : premier lancement guidé, vœu (« Plus tard » retenu), 4 onglets, série unique et jokers, Progrès, bilan de la semaine, « Si… alors… », Focus, export vers l'agenda, page pub, confidentialité, aucune mesure d'audience |
@@ -88,7 +90,7 @@ Copie un fichier `t_*.py` existant. Les outils communs sont dans
 `outils.py` (adresse du site, version, faux Supabase…) et le pilote de
 Chrome dans `cdp.py`. Un test se termine par `sys.exit(1)` s'il a vu une
 erreur. Sur la première ligne, `# @reseau` marque un test qui utilise
-Internet, `# @version-1.3.0` ou `# @version-1.7.0` un test qui a besoin de
-cette ancienne version, et `# @seul` un test qui mesure des durées : il passe
-après les autres. Un test long peut être coupé avec `# @parties-3` : le lanceur
+Internet, `# @version-1.3.0`, `# @version-1.7.0` ou `# @version-1.9.0` un
+test qui a besoin de cette ancienne version, et `# @seul` un test qui mesure
+des durées : il passe après les autres. Un test long peut être coupé avec `# @parties-3` : le lanceur
 fait passer ses trois parties en même temps (`if partie(1):`… dans le fichier).
