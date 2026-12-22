@@ -1167,6 +1167,12 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
   .pl-tools .pl-btn { flex: 1 1 calc(50% - 8px); }
   .pl-tools .pl-btn-primary { flex-basis: 100%; }
 }
+@media (max-width: 899px) {
+  /* le jour en une ligne : la barre de navigation est juste au-dessus */
+  .pl-day-head { padding: 0 4px; border: 0; background: none; }
+  .pl-day-head .pl-ring { width: 46px; height: 46px; }
+  .pl-day-head .pl-ring b { font-size: 11px; }
+}
 @media (max-width: 520px) {
   .pl-hero { padding: 26px 14px 20px; }
   .pl-hero-acts { grid-template-columns: 1fr; }
@@ -1549,6 +1555,97 @@ html.perf-mode .pl-task-t { transition: none; }
   transition: background .2s, color .2s, border-color .2s;
 }
 .pl-quick-when button.on { color: #f3dca0; border-color: var(--pg-l); background: var(--pg-d); }
+/* ce que l'app a compris de la ligne : « Demain · 17:00 × » */
+.pl-quick-when[hidden] { display: none; }
+.pl-quick-when .pl-quick-read {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border-color: rgba(154, 164, 255, .5);
+  background: rgba(154, 164, 255, .14);
+  color: #dfe3ff;
+  animation: plPopIn .28s var(--spring) backwards;
+}
+.pl-quick-when .pl-quick-read[hidden] { display: none; }
+.pl-quick-read svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pl-quick-read i { margin-left: 2px; font-style: normal; font-size: 16px; line-height: 1; opacity: .7; }
+.pl-quick-when .pl-quick-read.ok {
+  border-color: transparent;
+  background: rgba(45, 212, 123, .14);
+  color: #9fe8be;
+  animation: plPopIn .28s var(--spring) backwards, plBye .4s ease 2.4s forwards;
+}
+@keyframes plBye { to { opacity: 0; visibility: hidden; } }
+.pl-quick.auto .pl-quick-when > [data-act="quickWhen"] { display: none; }
+.pl-quick.is-day { padding: 0; border: 0; background: none; }
+.pl-tasks + .pl-quick.is-day { margin-top: 10px; }
+
+/* liste vide : une phrase, trois exemples a toucher */
+.pl-l0 { padding: 26px 18px; text-align: center; }
+.pl-l0 h4 { font-size: 17px; font-weight: 720; }
+.pl-l0 p { max-width: 34ch; margin: 6px auto 16px; color: var(--mut); font-size: 14px; line-height: 1.55; }
+.pl-l0 .pl-pills { justify-content: center; }
+.pl-lhint, .pl-lwin { display: flex; align-items: center; gap: 8px; margin: 0 4px; font-size: 13px; line-height: 1.45; }
+.pl-lhint { color: var(--mut); }
+.pl-lhint svg { flex: none; width: 15px; height: 15px; color: var(--pg); fill: currentColor; stroke: none; }
+.pl-lwin { font-size: 15px; font-weight: 650; color: #9fe8be; animation: plInU .5s var(--out) backwards; }
+.pl-lwin svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pl-li.is-new { animation: plNew .9s var(--out) backwards; }
+@keyframes plNew {
+  0% { opacity: 0; transform: translateY(-8px); }
+  40% { opacity: 1; transform: none; background: rgba(154, 164, 255, .2); }
+}
+.pl-task .pl-focus.mini { --c: #e7a35c; }
+
+/* premiere fois : l'essentiel d'abord */
+.pl-go { width: 100%; min-height: 50px; font-size: 16px; }
+.pl-more { border: 1px solid var(--line); border-radius: var(--rad); }
+.pl-more summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.pl-more summary::-webkit-details-marker { display: none; }
+.pl-more summary svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--pg);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.pl-more .pl-num, .pl-one .pl-num { display: none; }
+.pl-more summary b { display: block; font-size: 14.5px; font-weight: 680; }
+.pl-more summary small { color: var(--mut); font-size: 12.5px; }
+.pl-more .pl-cards { padding: 0 10px 12px; }
+
+/* le titre est deja dans la barre du haut : garde pour les lecteurs d'ecran */
+.pl-sc-list .pl-head-tx, .pl-sc-board .pl-head-tx,
+.pl-sc-start .pl-head h2, .pl-sc-choose .pl-head h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pl-sc-list .pl-head-act, .pl-sc-board .pl-head-act { flex: 1; justify-content: space-between; }
+.pl-sc-board .pl-head-act .pl-btn { flex: 0 0 auto; }
 .pl-lsec .pl-todo-head h4 { display: inline-flex; align-items: center; gap: 6px; }
 .pl-lsec .pl-todo-head h4 svg { width: 15px; height: 15px; color: var(--pg); fill: currentColor; }
 .pl-lcount { color: var(--mut); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }

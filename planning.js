@@ -1099,6 +1099,248 @@
     !!(window.matchMedia &&
       matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+
+  /* =====================================================================
+     4c. « maths demain 17h » : le jour et l'heure ecrits dans la tache
+     sont compris, montres AVANT d'ajouter, et une pastille permet de les
+     ignorer. Rien de clair = null, le texte reste tel quel.
+     (Pas de (?<=...) ici : les iPhone d'avant iOS 16.4 refuseraient tout
+     le fichier.)
+     ===================================================================== */
+  const W_DAYS = {
+    fr: ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'],
+    en: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+  };
+  const W_MONTHS = {
+    fr: ['janv(?:ier)?\\.?', 'f[ée]v(?:rier)?\\.?', 'mars', 'avr(?:il)?\\.?', 'mai', 'juin',
+      'juil(?:let)?\\.?', 'ao[ûu]t', 'sept(?:embre)?\\.?', 'oct(?:obre)?\\.?',
+      'nov(?:embre)?\\.?', 'd[ée]c(?:embre)?\\.?'],
+    en: ['jan(?:uary)?', 'feb(?:ruary)?', 'mar(?:ch)?', 'apr(?:il)?', 'may', 'june?', 'july?',
+      'aug(?:ust)?', 'sept?(?:ember)?', 'oct(?:ober)?', 'nov(?:ember)?', 'dec(?:ember)?']
+  };
+  const W_NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, a: 1, one: 1, two: 2, three: 3, four: 4 };
+  /* « demain soir » : une heure raisonnable, modifiable ensuite */
+  const W_PART = [[/^mat|^morn/i, 540], [/^midi|^noon/i, 720], [/^apr|^after/i, 840],
+    [/^soir|^even/i, 1140], [/^night/i, 1200]];
+
+  function readWhen(raw) {
+    const en = isEN();
+    const base = day0();
+    let s = ' ' + String(raw).replace(/\s+/g, ' ').trim() + ' ';
+    let date = null;
+    let start = null;
+    let end = null;
+    let part = null;
+    let today = false;
+    const cut = (src, fn) => {
+      let hit = false;
+      s = s.replace(new RegExp(' (?:' + src + ')(?=[ ,;.!?])', 'gi'), (m, ...r) => {
+        const str = r.pop();
+        const off = r.pop();
+        if (hit || fn(r, str.slice(0, off), str.slice(off + m.length)) === false) return m;
+        hit = true;
+        return ' ';
+      });
+      return hit;
+    };
+    const setDay = (n) => { date = addD(base, n); };
+    const setPart = (p) => {
+      const f = p && W_PART.find((x) => x[0].test(p));
+      if (f) part = f[1];
+    };
+    const at = (h, m) => (h != null && +h < 24 && +(m || 0) < 60 ? +h * 60 + +(m || 0) : null);
+    /* « avant 18h », « pendant 2h » : on ne touche pas */
+    const LIMIT = en ? /(?:before|until|till|by|for|during)$/i
+      : /(?:avant|jusqu['’]? ?[àa]|d['’]ici|pendant|durant)$/i;
+    const OF = en ? /^ of /i : /^ (?:de |d['’])/i;
+
+    /* ---- l'heure ---- */
+    const span = (r, before) => {
+      if (LIMIT.test(before)) return false;
+      const a = at(r[0], r[1]);
+      const b = at(r[2], r[3]);
+      if (a == null || b == null || b <= a) return false;
+      start = a;
+      end = b;
+      return true;
+    };
+    let ok = cut((en ? '(?:from )?' : '(?:de |entre )?') +
+      '(\\d{1,2})(?:(?: ?h ?|:)(\\d{2})?)? ?(?:-|–|à|et|to) ?(\\d{1,2})(?: ?h ?|:)(\\d{2})?', span);
+    if (!ok && en) {
+      const pm = (h, x) => (/^p/i.test(x) ? +h % 12 + 12 : +h % 12);
+      ok = cut('(?:from )?(\\d{1,2})(?::(\\d{2}))? ?(?:-|–|to) ?(\\d{1,2})(?::(\\d{2}))? ?(am|pm)',
+        (r, before) => span([pm(r[0], r[4]), r[1], pm(r[2], r[4]), r[3]], before)) ||
+        cut('(?:at |around |@ ?)?(\\d{1,2})(?::(\\d{2}))? ?(am|pm)', (r, before) => {
+          if (LIMIT.test(before)) return false;
+          start = at(pm(r[0], r[2]), r[1]);
+          return start != null;
+        });
+    }
+    if (!ok) {
+      ok = cut((en ? '(at |around |@ ?)?' : '(à |a |vers |pour |d[èe]s |@ ?)?') +
+        '(\\d{1,2})(?: ?h ?(\\d{2})?|:(\\d{2}))', (r, before, after) => {
+        /* « réviser 2h », « 1h de sport » : une durée, pas une heure */
+        if (LIMIT.test(before) || (!r[0] && (+r[1] < 6 || OF.test(after)))) return false;
+        start = at(r[1], r[2] || r[3]);
+        return start != null;
+      });
+    }
+    if (!ok) {
+      ok = cut(en ? 'at (noon)' : '[àa] (midi)', () => { start = 720; return true; }) ||
+        (en && cut('at (\\d{1,2})', (r) => {
+          start = at(+r[0] < 7 ? +r[0] + 12 : r[0], 0);
+          return start != null;
+        }));
+    }
+
+    /* ---- le jour ---- */
+    const days = W_DAYS[en ? 'en' : 'fr'];
+    const D7 = '(' + days.join('|') + ')';
+    const MO = '(' + W_MONTHS[en ? 'en' : 'fr'].join('|') + ')';
+    const PART = en ? '(?: (morning|noon|afternoon|evening|night))?'
+      : '(?: (matin|midi|apr[èe]s[- ]midi|aprem|soir))?';
+    const calendar = (dd, mm, yy) => {
+      const y = yy ? (+yy < 100 ? 2000 + +yy : +yy) : base.getFullYear();
+      let d = new Date(y, mm - 1, dd);
+      if (d.getDate() !== +dd || d.getMonth() !== mm - 1) return false;
+      if (!yy && d < base) d = new Date(y + 1, mm - 1, dd);
+      date = d;
+      return true;
+    };
+    const month = (txt) => W_MONTHS[en ? 'en' : 'fr']
+      .findIndex((x) => new RegExp('^' + x + '$', 'i').test(txt)) + 1;
+    const weekday = (r) => {
+      setDay((days.indexOf(r[0].toLowerCase()) - dow(base) + 7) % 7 || 7);
+      setPart(r[1]);
+      return true;
+    };
+    const LIM = (fn) => (r, before, after) => (LIMIT.test(before) ? false : fn(r, before, after));
+    if (en) {
+      cut('(?:for |on )?(?:the )?day after tomorrow', () => { setDay(2); }) ||
+      cut('(?:for |by )?tomorrow' + PART, (r) => { setDay(1); setPart(r[0]); }) ||
+      cut('(?:for )?today', () => { setDay(0); today = true; }) ||
+      cut('tonight', () => { setDay(0); part = 1140; }) ||
+      cut('this (morning|afternoon|evening)', (r) => { setDay(0); setPart(r[0]); }) ||
+      cut('(?:for |on )?(?:' + D7 + ',? )?' + MO + ' (\\d{1,2})(?:st|nd|rd|th)?',
+        (r) => calendar(r[2], month(r[1]))) ||
+      cut('(?:for |on )?(?:' + D7 + ',? )?(?:the )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?' + MO,
+        (r) => calendar(r[1], month(r[2]))) ||
+      cut('(?:for |on )?(?:this |next )?' + D7 + PART, LIM(weekday)) ||
+      cut('in (\\d{1,2}|a|one|two|three|four) (day|week)s?', (r) => {
+        setDay((W_NUM[r[0].toLowerCase()] || +r[0]) * (/^w/i.test(r[1]) ? 7 : 1));
+      }) ||
+      cut('(?:for )?next week', () => { setDay(7 - dow(base)); }) ||
+      cut('(?:for )?(?:this |the )weekend', () => { setDay(Math.max(0, 5 - dow(base))); }) ||
+      cut('(?:for |on )?(\\d{1,2})/(\\d{2})(?:/(\\d{2,4}))?', LIM((r) => calendar(r[0], r[1], r[2])));
+    } else {
+      cut('(?:pour )?apr[èe]s[- ]demain' + PART, LIM((r) => { setDay(2); setPart(r[0]); })) ||
+      cut('(?:pour )?(?:demain|dmn|2main)' + PART, LIM((r) => { setDay(1); setPart(r[0]); })) ||
+      cut('(?:pour )?(?:aujourd[\'’]hui|ajd|auj)', () => { setDay(0); today = true; }) ||
+      cut('(?:pour )?cet? (matin|midi|apr[èe]s[- ]midi|aprem|soir)',
+        (r) => { setDay(0); setPart(r[0]); }) ||
+      cut('(?:pour )?(?:le )?(?:' + D7 + ' )?(\\d{1,2})(?:er)? ' + MO,
+        LIM((r) => calendar(r[1], month(r[2])))) ||
+      cut('(?:pour )?(?:le |ce )?' + D7 + '(?: prochain)?' + PART, LIM(weekday)) ||
+      cut('dans (\\d{1,2}|une?|deux|trois|quatre) (jour|semaine)s?', (r) => {
+        setDay((W_NUM[r[0].toLowerCase()] || +r[0]) * (/^s/i.test(r[1]) ? 7 : 1));
+      }) ||
+      cut('(?:pour )?la semaine prochaine', () => { setDay(7 - dow(base)); }) ||
+      cut('(?:pour )?(?:ce|le) week[- ]?end', () => { setDay(Math.max(0, 5 - dow(base))); }) ||
+      cut('(?:pour )?le (\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{2,4}))?',
+        LIM((r) => calendar(r[0], r[1], r[2]))) ||
+      cut('(\\d{1,2})/(\\d{2})(?:/(\\d{2,4}))?', LIM((r) => calendar(r[0], r[1], r[2]))) ||
+      /* « le 12 » : seulement a la fin (« faire le 4 page 52 » n'est pas une date) */
+      cut('(?:pour )?le (\\d{1,2})(?:er)?', LIM((r, before, after) => {
+        if (after.trim() || +r[0] < 1 || +r[0] > 31) return false;
+        for (let i = 0; i < 4; i++) {
+          const d = new Date(base.getFullYear(), base.getMonth() + i, +r[0]);
+          if (d.getDate() === +r[0] && d > base) { date = d; return true; }
+        }
+        return false;
+      }));
+    }
+    if (!date && start == null) return null;
+    if (start == null && part != null &&
+      !(dkey(date) === todayKey() && part <= nowMin())) start = part;
+
+    const tail = en ? /(?:[\s,;:–-]|\s(?:at|on|for|by|in|to|from))+$/i
+      : /(?:[\s,;:–-]|\s(?:pour|à|le|du|de|vers|d[èe]s))+$/i;
+    const title = s.replace(/\s+/g, ' ').replace(/ ([,.])/g, '$1').trim()
+      .replace(tail, '').replace(/^[\s,;:–-]+/, '');
+    if (!title) return null;
+    return { title: title, date: date ? dkey(date) : null, start: start, end: end, today: today };
+  }
+
+  /* ou va la tache : base = 'today', 'tomorrow', 'later' ou une date */
+  function placeOf(w, base) {
+    const tk = todayKey();
+    const tm = dkey(addD(day0(), 1));
+    if (w && w.date) return w.date;
+    const k = base === 'today' ? tk : base === 'tomorrow' ? tm
+      : base === 'later' ? (w && w.start != null ? tk : null) : base;
+    /* « maths 8h » ecrit a 13 h : c'est pour demain */
+    return k === tk && w && w.start != null && w.start <= nowMin() ? tm : k;
+  }
+  const whenLabel = (k, w) => (k === todayKey() ? t("Aujourd'hui", 'Today')
+    : k === dkey(addD(day0(), 1)) ? t('Demain', 'Tomorrow') : cap(fmtDay(k))) +
+    (w && w.start != null ? ' · ' + toHHMM(w.start) +
+      (w.end != null ? ' – ' + toHHMM(w.end) : '') : '');
+
+  /* La ligne d'ajout, commune a la Liste et a la vue Jour (day = le jour) */
+  function quickForm(day) {
+    const where = ui.quick || 'today';
+    return '<form class="pl-quick' + (day ? ' is-day' : '') + '" data-form="quick" ' +
+      'autocomplete="off"' + (day ? ' data-k="' + day + '"' : '') + '>' +
+      '<input class="pl-input pl-grow" name="q" maxlength="80" enterkeyhint="done" ' +
+      'placeholder="' + esc(day ? t('Ex. : maths 17h', 'E.g. maths 5pm')
+        : t('Ex. : maths demain 17h', 'E.g. maths tomorrow 5pm')) +
+      '" aria-label="' + esc(t('Nouvelle tâche', 'New task')) + '">' +
+      '<button type="submit" class="pl-btn pl-btn-primary pl-quick-go" aria-label="' +
+      t('Ajouter', 'Add') + '">' + ICO.plus + '</button>' +
+      '<div class="pl-quick-when"' + (day ? ' hidden' : ' role="radiogroup"') + '>' +
+      (day ? '' : [['today', t("Aujourd'hui", 'Today')], ['tomorrow', t('Demain', 'Tomorrow')],
+        ['later', t('Plus tard', 'Later')]].map((w) => '<button type="button" ' +
+        'data-act="quickWhen" data-v="' + w[0] + '" role="radio" aria-checked="' +
+        (where === w[0]) + '" class="' + (where === w[0] ? 'on' : '') + '">' + w[1] +
+        '</button>').join('')) +
+      '<button type="button" class="pl-quick-read" data-act="quickRaw" hidden></button>' +
+      '</div></form>';
+  }
+  function quickChip(form, html, cls) {
+    const c = form.querySelector('.pl-quick-read');
+    c.className = 'pl-quick-read' + (cls ? ' ' + cls : '');
+    c.innerHTML = html;
+    c.hidden = !html;
+    form.classList.toggle('auto', !!html && !cls);
+    if (form.dataset.k) c.parentNode.hidden = !html;
+  }
+  /* a chaque lettre : ce que l'app a compris */
+  function quickRead(form) {
+    const v = form.elements.q.value.trim();
+    if (!v) ui.raw = false;
+    const w = v && !ui.raw ? readWhen(v) : null;
+    const k = w && placeOf(w, form.dataset.k || ui.quick || 'today');
+    quickChip(form, w ? ICO.clock + '<span>' + esc(whenLabel(k, w)) +
+      '</span><i aria-label="' + t('Ignorer', 'Ignore') + '">×</i>' : '');
+  }
+
+  /* les lignes glissent a leur nouvelle place au lieu de sauter */
+  function renderFlip() {
+    const r = root();
+    const was = {};
+    const rows = () => [].slice.call(r.querySelectorAll('.pl-li[data-id]'));
+    if (!calm()) rows().forEach((e) => { was[e.dataset.id] = e.getBoundingClientRect().top; });
+    render();
+    if (calm()) return;
+    rows().map((e) => [e, was[e.dataset.id] - e.getBoundingClientRect().top])
+      .forEach((m) => {
+        if (Math.abs(m[1]) > 1 && m[0].animate) {
+          m[0].animate([{ transform: 'translateY(' + m[1] + 'px)' }, { transform: 'none' }],
+            { duration: 340, easing: 'cubic-bezier(.22,1,.36,1)' });
+        }
+      });
+  }
+
   /* =====================================================================
      4b. LISTE : une to-do list pour ceux qui ne veulent pas de planning
      heure par heure. Memes taches que le Planifier (D.agenda), plus
@@ -1156,7 +1398,8 @@
     const sd = k === 'someday';
     return '<li class="pl-task pl-li' + (x.done ? ' is-done' : '') +
       (x.struck ? ' is-struck' : '') + (x.top ? ' is-top' : '') +
-      '" style="--c:' + col + '">' +
+      (x.id === ui.fresh ? ' is-new' : '') +
+      '" data-id="' + esc(x.id) + '" style="--c:' + col + '">' +
       '<button type="button" class="pl-chk" data-act="lTick" data-k="' + k +
       '" data-id="' + esc(x.id) + '" aria-pressed="' + !!x.done + '" aria-label="' +
       t('Fait', 'Done') + '">' + ICO.check + '</button>' +
@@ -1165,8 +1408,9 @@
       esc(x.title) + '</span>' + (meta.length
         ? '<span class="pl-task-h">' + meta.join(' · ') + '</span>' : '') + '</button>' +
       (today && !x.done && !x.struck
+        /* reportee plusieurs fois : le plus dur est de commencer, 5 min suffisent */
         ? focusBtn(x.title, col, x.end != null && x.start != null ? x.end - x.start : 0,
-          k + '|' + x.id) : '') +
+          k + '|' + x.id, x.late > 1) : '') +
       (today && !x.struck && (!x.done || x.top)
         ? '<button type="button" class="pl-icon-btn pl-star" data-act="lTop" data-k="' + k +
           '" data-id="' + esc(x.id) + '" aria-pressed="' + !!x.top + '" aria-label="' +
@@ -1203,71 +1447,80 @@
     const counted = today.filter((x) => !x.struck);
     const nDone = counted.filter((x) => x.done).length;
     const pct = counted.length ? Math.round(nDone / counted.length * 100) : 0;
-    const where = ui.quick || 'today';
     const sec = (cls, title, count, body, empty) => '<section class="pl-todo pl-lsec ' +
       cls + '"><div class="pl-todo-head"><h4>' + title + '</h4>' +
       (count ? '<span class="pl-lcount">' + count + '</span>' : '') + '</div>' +
       (body ? '<ul class="pl-tasks">' + body + '</ul>'
         : '<p class="pl-empty">' + empty + '</p>') + '</section>';
+    const head = headHtml(t('Tâches pour aujourd\'hui', 'Tasks for today'), '',
+      modeSwitch() + (counted.length ? '<div class="pl-ring" style="--p:' + pct + '" title="' +
+      t('Faites aujourd\'hui', 'Done today') + '"><b>' + pct + '%</b></div>' : '')) + quickForm();
 
-    return headHtml(t('Tâches pour aujourd\'hui', 'Tasks for today'), '',
-      modeSwitch() + '<div class="pl-ring" style="--p:' + pct + '" title="' +
-      t('Faites aujourd\'hui', 'Done today') + '"><b>' + pct + '%</b></div>') +
-      '<form class="pl-quick" data-form="quick" autocomplete="off">' +
-      '<input class="pl-input pl-grow" name="q" maxlength="80" enterkeyhint="done" ' +
-      'placeholder="' + esc(t('Ajouter une tâche…', 'Add a task…')) + '" aria-label="' +
-      esc(t('Nouvelle tâche', 'New task')) + '">' +
-      '<button type="submit" class="pl-btn pl-btn-primary pl-quick-go" aria-label="' +
-      t('Ajouter', 'Add') + '">' + ICO.plus + '</button>' +
-      '<div class="pl-quick-when" role="radiogroup">' +
-      [['today', t("Aujourd'hui", 'Today')], ['tomorrow', t('Demain', 'Tomorrow')],
-        ['later', t('Plus tard', 'Later')]].map((w) => '<button type="button" ' +
-        'data-act="quickWhen" data-v="' + w[0] + '" role="radio" aria-checked="' +
-        (where === w[0]) + '" class="' + (where === w[0] ? 'on' : '') + '">' + w[1] +
-        '</button>').join('') + '</div></form>' +
-      sec('pl-ltop', ICO_STAR + t('Les 3 importantes', 'Top 3'),
-        tops.length ? tops.length + '/' + TOP_MAX : '',
-        tops.map((x) => listRow(x, tk)).join(''),
-        t('Touche l\'étoile d\'une tâche d\'aujourd\'hui : ce que tu dois faire ' +
-          'en premier.', 'Tap the star on one of today\'s tasks: what you must do first.')) +
+    /* rien nulle part : une seule chose a faire, et comment */
+    if (!today.length && !tomorrow.length && !later.length && !D.someday.length) {
+      return head + '<section class="pl-l0"><h4>' + t('Rien de noté pour l\'instant.',
+        'Nothing written down yet.') + '</h4><p>' + t('Écris tout ce que tu as en tête, ' +
+        'même en vrac. Le jour et l\'heure sont compris.', 'Write down everything on your ' +
+        'mind, in any order. The day and time are understood.') + '</p><div class="pl-pills">' +
+        [t('DM de maths pour vendredi', 'maths homework for Friday'),
+          t('réviser l\'anglais demain 17h', 'revise French tomorrow 5pm'),
+          t('ranger mon sac ce soir', 'pack my bag tonight')].map((x) =>
+          '<button type="button" class="pl-pill" data-act="quickEx">' + esc(x) + '</button>')
+          .join('') + '</div></section>';
+    }
+
+    const todo = counted.filter((x) => !x.done);
+    /* tout est coche : on le dit, simplement */
+    const win = counted.length && !todo.length ? '<p class="pl-lwin">' + ICO.check + '<span>' +
+      (nowMin() < 1080 ? t('Tout est fait. Le reste de la journée est à toi.',
+        'All done. The rest of the day is yours.') : t('Tout est fait. La soirée est à toi.',
+        'All done. The evening is yours.')) + '</span></p>' : '';
+    const hint = !tops.length && todo.length > 2 ? '<p class="pl-lhint">' + ICO_STAR + '<span>' +
+      t('Par où commencer ? Touche l\'étoile des 3 plus importantes.',
+        'Where to start? Tap the star on the 3 that matter most.') + '</span></p>' : '';
+    return head + win +
+      (tops.length ? sec('pl-ltop', ICO_STAR + t('Les 3 importantes', 'Top 3'),
+        tops.length + '/' + TOP_MAX, tops.map((x) => listRow(x, tk)).join('')) : '') +
       sec('pl-ltoday', t("Aujourd'hui", 'Today'),
         counted.length ? nDone + '/' + counted.length : '',
         rest.map((x) => listRow(x, tk)).join(''),
         tops.length ? t('Rien d\'autre pour aujourd\'hui.', 'Nothing else today.')
-          : t('Rien pour aujourd\'hui. Écris ta première tâche au-dessus.',
-            'Nothing today. Write your first task above.')) +
-      sec('pl-ltomorrow', t('Demain', 'Tomorrow'), '',
-        tomorrow.map((x) => listRow(x, tm)).join(''),
-        t('Rien de prévu.', 'Nothing planned.')) +
-      sec('pl-llater', t('Plus tard', 'Later'), '',
+          : t('Rien pour aujourd\'hui.', 'Nothing today.')) + hint +
+      (tomorrow.length ? sec('pl-ltomorrow', t('Demain', 'Tomorrow'), '',
+        tomorrow.map((x) => listRow(x, tm)).join('')) : '') +
+      (later.length || D.someday.length ? sec('pl-llater', t('Plus tard', 'Later'), '',
         later.map((p) => listRow(p[1], p[0], { date: true })).join('') +
-        D.someday.map((x) => listRow(x, 'someday')).join(''),
-        t('Les idées et les choses sans date vont ici.',
-          'Ideas and undated things go here.')) +
-      '<p class="pl-fine pl-lnote">' + t('Une tâche sans heure non faite passe ' +
-        'au lendemain.', 'An undone task without a time moves to the next day.') +
-      '</p>' + '<div class="pl-export-row">' +
-      btn('export', t('Exporter ma journée', 'Export my day'), ICO.share, 'pl-btn-ghost') + '</div>';
+        D.someday.map((x) => listRow(x, 'someday')).join('')) : '') +
+      (todo.some((x) => x.start == null) ? '<p class="pl-fine pl-lnote">' +
+        t('Une tâche sans heure non faite passe au lendemain.',
+          'An undone task without a time moves to the next day.') + '</p>' : '') +
+      (counted.length ? '<div class="pl-export-row">' + btn('export',
+        t('Exporter ma journée', 'Export my day'), ICO.share, 'pl-btn-ghost') + '</div>' : '');
   }
 
   function quickAdd(form) {
     const inp = form.elements.q;
-    const title = inp.value.trim().slice(0, 80);
-    if (!title) { inp.focus(); return; }
-    const where = ui.quick || 'today';
-    const x = { id: uid('tk'), title: title, cat: 'prod', done: false, struck: false };
-    if (where === 'later') {
+    const raw = inp.value.trim().slice(0, 80);
+    if (!raw) { inp.focus(); return; }
+    const base = form.dataset.k || ui.quick || 'today';
+    const w = ui.raw ? null : readWhen(raw);
+    const k = placeOf(w, base);
+    const x = { id: uid('tk'), title: w ? w.title : raw, cat: 'prod', done: false, struck: false };
+    if (!k) {
       D.someday.unshift(x);
     } else {
-      const k = where === 'tomorrow' ? dkey(addD(day0(), 1)) : todayKey();
-      x.start = null;
-      x.end = null;
+      x.start = w ? w.start : null;
+      x.end = w ? w.end : null;
       (D.agenda[k] || (D.agenda[k] = [])).push(x);
     }
     save();
     vib(8);
+    inp.value = '';
+    ui.raw = false;
+    ui.fresh = x.id;
+    ui.said = w ? whenLabel(k, w) : '';
     ui.focusQuick = true;
-    render();
+    renderFlip();
   }
 
   /* trouver une tache de la liste : [liste, tache] */
@@ -1291,7 +1544,15 @@
     setTaskDone(k, x, !x.done);
     save();
     if (x.done) vib(8);
-    render();
+    /* la coche d'abord, puis la ligne glisse a sa nouvelle place */
+    const li = calm() ? null : root().querySelector('.pl-li[data-id="' + id + '"]');
+    if (!li) { render(); return; }
+    const c = li.querySelector('.pl-chk');
+    li.classList.toggle('is-done', x.done);
+    c.setAttribute('aria-pressed', x.done);
+    c.classList.add('pop');
+    clearTimeout(ui.tickT);
+    ui.tickT = setTimeout(renderFlip, 380);
   }
 
   /* fait / pas fait : la date du jour est notee (la serie la compte) */
@@ -1327,7 +1588,7 @@
     }
     save();
     vib(6);
-    render();
+    renderFlip();
   }
 
   /* tache « plus tard » : titre, date (vide = reste plus tard), type */
@@ -1469,12 +1730,20 @@
     if (sc === 'board' || sc === 'start') {
       h = h.replace('<div class="pl-head-act">', '<div class="pl-head-act">' + modeSwitch());
     }
+    const q0 = r.querySelector('.pl-quick input');
+    const typed = q0 ? q0.value : '';
+    const focus = ui.focusQuick || (typed && document.activeElement === q0);
+    clearTimeout(ui.tickT);
     r.innerHTML = '<div class="pl-wrap pl-sc-' + sc + '">' + h + '</div>';
-    if (sc === 'list' && ui.focusQuick) {
-      ui.focusQuick = false;
-      const q = r.querySelector('.pl-quick input');
-      if (q) q.focus({ preventScroll: true });
+    const q = r.querySelector('.pl-quick input');
+    if (q) {
+      if (typed) { q.value = typed; quickRead(q.form); }
+      if (focus) q.focus({ preventScroll: true });
+      if (ui.said) quickChip(q.form, ICO.check + '<span>' + esc(ui.said) + '</span>', 'ok');
     }
+    ui.focusQuick = false;
+    ui.said = '';
+    ui.fresh = null;
     if (sc === 'rhythm') bindRhythm(r);
     if (sc === 'review' && ui.grid.view !== 'list') mountGrid(r);
     if (sc === 'board') afterBoard(r);
@@ -1851,15 +2120,26 @@
       btn('holAdd', t('Ajouter ces vacances', 'Add this break'), ICO.plus,
         'pl-btn-ghost pl-wide') + '</section>';
 
+    /* premiere fois : quatre heures a verifier, et sa semaine est la. Le
+       reste est deja regle, a changer si on veut. */
+    if (!hasRoutine()) {
+      return headHtml(t('Ta journée type', 'Your typical day'),
+        t('Vérifie ces heures, l\'app construit ta semaine autour.',
+          'Check these times, the app builds your week around them.'), '') +
+        '<div class="pl-cards pl-one">' + c1 + '</div>' +
+        btn('generate', t('Créer ma semaine', 'Build my week'), ICO.spark,
+          'pl-btn-primary pl-go') +
+        '<details class="pl-more"' + (ui.more ? ' open' : '') + '><summary>' + ICO.tune +
+        '<span><b>' + t('Sport, loisirs, révisions, vacances', 'Workouts, free time, study, ' +
+          'holidays') + '</b><small>' + t('Déjà réglés. Change-les maintenant ou plus tard.',
+          'Already set. Change them now or later.') + '</small></span></summary>' +
+        '<div class="pl-cards">' + c2 + c3 + c4 + c5 + '</div></details>';
+    }
     return headHtml(t('Ta journée type', 'Your typical day'),
       t("Quelques réglages, et l'app construit ta semaine autour de tes cours.",
         'A few settings, and the app builds your week around your classes.'),
-      (hasRoutine() ? btn('back', t('Retour', 'Back'), '', '') : '') +
-      (hasRoutine()
-        ? btn('generate', t('Refaire ma semaine', 'Rebuild my week'), ICO.spark,
-          'pl-btn-primary')
-        : btn('generate', t('Créer ma semaine', 'Build my week'), ICO.spark,
-          'pl-btn-primary'))) +
+      btn('back', t('Retour', 'Back'), '', '') +
+      btn('generate', t('Refaire ma semaine', 'Rebuild my week'), ICO.spark, 'pl-btn-primary')) +
       '<div class="pl-cards">' + c1 + c2 + c3 + c4 + c5 + '</div>';
   }
 
@@ -1931,7 +2211,9 @@
         'temps en photo', 'Snap my timetable') + '">' + ICO.cam + '<span>' +
       t('Photo EDT', 'Snap timetable') + '</span><input type="file" ' +
       'accept="image/*" capture="environment" data-in="photo" hidden></label>' +
-      btn('ics', t('Rappels', 'Reminders'), ICO.bell, 'pl-btn-ghost') +
+      btn('ics', t('Vers mon agenda', 'To my calendar'), ICO.bell, 'pl-btn-ghost',
+        ' title="' + t('Ton calendrier te prévient 10 min avant chaque créneau',
+          'Your calendar alerts you 10 min before each slot') + '"') +
       btn('repropose', t('Re-proposer les plages', 'Re-suggest blocks'),
         ICO.spark, 'pl-btn-ghost') +
       '</div>';
@@ -1950,14 +2232,15 @@
 
   /* Bouton Focus : lance le Pomodoro sur ce creneau ou cette tache
      (seulement aujourd'hui, et pas une fois l'heure passee) */
-  function focusBtn(title, color, mins, ref) {
+  function focusBtn(title, color, mins, ref, mini) {
     if (typeof window.pomoFocus !== 'function') return '';
-    return '<button type="button" class="pl-focus" data-act="focus" ' +
-      (ref ? 'data-ref="' + esc(ref) + '" ' : '') +
+    return '<button type="button" class="pl-focus' + (mini ? ' mini' : '') + '" data-act="focus" ' +
+      (ref ? 'data-ref="' + esc(ref) + '" ' : '') + (mini ? 'data-mini ' : '') +
       'data-title="' + esc(title) + '" data-c="' + esc(color) + '" ' +
       'data-m="' + (mins || 0) + '" aria-label="' +
-      t('Lancer un Pomodoro : ', 'Start a Pomodoro: ') + esc(title) + '">' +
-      ICO.play + '<span>Focus</span></button>';
+      (mini ? t('Juste 5 minutes : ', 'Just 5 minutes: ')
+        : t('Lancer un Pomodoro : ', 'Start a Pomodoro: ')) + esc(title) + '">' +
+      ICO.play + '<span>' + (mini ? '5 min' : 'Focus') + '</span></button>';
   }
 
   function taskRow(x, k) {
@@ -2014,7 +2297,7 @@
     }
     if (s.week) sub.push(t('Sem. ', 'Wk ') + s.week);
     if (s.src === 'once') sub.push(t('ce jour', 'this day'));
-    if (s.auto && !(s.items && s.items.length)) {
+    if (state.hint && s.auto && !(s.items && s.items.length)) {
       sub.push(t('touche pour écrire tes tâches', 'tap to add your tasks'));
     }
     const isBed = s.gen && isBedSlot(s) && s.end - s.start === 60;
@@ -2033,9 +2316,8 @@
       '</span><span class="pl-ev-sub">' + sub.join(' · ') + '</span>' +
       (s.ifThen ? '<span class="pl-ev-if"><b>' + t('Si… alors…', 'If… then…') + '</b> ' +
         esc(s.ifThen) + '</span>'
-        : ((s.type === 'prod' || s.type === 'task' || s.type === 'school') && !state.past
-          ? '<span class="pl-ev-if add">+ ' + t('Ajouter un « Si… alors… »', 'Add an "If… then…"') +
-            '</span>' : '')) +
+        : (state.hint ? '<span class="pl-ev-if add">+ ' + t('Un plan contre la flemme',
+          'A plan for lazy moments') + '</span>' : '')) +
       '</button>' + tick +
       ((s.type === 'prod' || s.type === 'task') && !done && !state.past &&
         k === todayKey()
@@ -2172,6 +2454,10 @@
     const nm = isToday ? nowMin() : -1;
     const mom = isToday ? currentMoment(slots, nm) : null;
     let lineDone = !mom || mom.kind === 'slot';
+    /* les conseils (« touche pour écrire », « contre la flemme ») : une seule
+       fois, sur le prochain moment de travail, au lieu de chaque creneau */
+    const tip = k < tk ? null : slots.find((s) => s.type === 'prod' && !s.ifThen &&
+      !(isToday && nm >= s.end) && !unitsOf(s).every((u) => isDone(k, u)));
     /* trous libres : entre la fin d'un creneau et le debut du suivant */
     let list = '';
     let cursor = null;
@@ -2186,7 +2472,7 @@
       const now = !!(mom && mom.kind === 'slot' && mom.s === s);
       const past = (k < tk) || (isToday && nm >= s.end);
       list += slotRow(s, k, {
-        now: now, past: past, future: future,
+        now: now, past: past, future: future, hint: s === tip,
         ratio: now ? (nm - s.start) / Math.max(1, s.end - s.start) : 0
       });
       cursor = cursor == null ? s.end : Math.max(cursor, s.end);
@@ -2212,16 +2498,11 @@
       '</p></div><div class="pl-ring" style="--p:' + pct + '"><b>' + pct +
       '%</b></div></div>' +
       (mom ? nowBarHtml(mom, nm) : '') +
-      '<section class="pl-todo"><div class="pl-todo-head"><h4>' +
-      t('À faire ce jour', 'To do this day') + '</h4>' +
-      '<button type="button" class="pl-mini" data-act="addTask" data-k="' + k +
-      '">' + ICO.plus + '<span>' + t('Ajouter', 'Add') + '</span></button></div>' +
+      /* un jour passe sans tache : rien a montrer */
+      (!all.length && k < tk ? '' : '<section class="pl-todo"><div class="pl-todo-head"><h4>' +
+      t('À faire ce jour', 'To do this day') + '</h4></div>' +
       (all.length ? '<ul class="pl-tasks">' + all.map((x) => taskRow(x, k))
-        .join('') + '</ul>'
-        : '<p class="pl-empty">' + t('Rien de prévu. Programme une tâche, ' +
-          'un devoir ou une révision pour ce jour.', 'Nothing planned. Add a ' +
-          'task, homework or study session for this day.') + '</p>') +
-      '</section>' +
+        .join('') + '</ul>' : '') + (k < tk ? '' : quickForm(k)) + '</section>') +
       (slots.length ? '<ol class="pl-tl">' + list + '</ol>'
         : '<p class="pl-empty">' + t('Aucun créneau ce jour.', 'No slots this day.') +
           '</p>') + '</div>';
@@ -2352,7 +2633,8 @@
 
   /* apres le rendu du tableau : faire defiler jusqu'au creneau en cours */
   function afterBoard(r) {
-    ui.dir = 'u';
+    /* cocher une case ne rejoue plus l'entree de toute la journee */
+    ui.dir = 'n';
     if (D.view === 'day' && dkey(ui.cursor) === todayKey()) {
       if (ui.lastNowDay !== todayKey()) {
         ui.lastNowDay = todayKey();
@@ -2696,7 +2978,8 @@
         '<textarea class="pl-input pl-wide" name="items" rows="3" placeholder="' +
         t('Ex. : Fiche histoire\nExos physique', 'E.g. History notes\nPhysics') +
         '">' + esc(items) + '</textarea>') +
-      '<label class="pl-flab">' + t('Si… alors… (facultatif)', 'If… then… (optional)') +
+      '<label class="pl-flab">' + t('Ton plan contre la flemme : si… alors… (facultatif)',
+        'Your plan for lazy moments: if… then… (optional)') +
       '</label><input class="pl-input pl-wide" name="ifThen" maxlength="160" value="' +
       esc(s.ifThen || '') + '" placeholder="' +
       esc(t('Si je rentre à 18 h, alors je fais 25 min avant mon téléphone',
@@ -3215,8 +3498,26 @@
           b.classList.toggle('on', on);
           b.setAttribute('aria-checked', on);
         });
-        { const q = root().querySelector('.pl-quick input'); if (q) q.focus(); }
+        {
+          const q = root().querySelector('.pl-quick input');
+          if (q) { quickRead(q.form); q.focus(); }
+        }
         break;
+      case 'quickRaw': {
+        const f = el.closest('form');
+        ui.raw = true;
+        quickRead(f);
+        f.elements.q.focus();
+        break;
+      }
+      case 'quickEx': {
+        const f = root().querySelector('.pl-quick');
+        f.elements.q.value = el.textContent;
+        ui.raw = false;
+        quickRead(f);
+        f.elements.q.focus();
+        break;
+      }
       case 'lTick': listTick(k, id); break;
       case 'lTop': listTop(k, id); break;
       case 'sdEdit': openSomeday(id); break;
@@ -3238,7 +3539,8 @@
           title: el.getAttribute('data-title'),
           color: el.getAttribute('data-c'),
           est: mins ? Math.max(1, Math.round(mins / 30)) : 1,
-          ref: el.getAttribute('data-ref') || ''
+          ref: el.getAttribute('data-ref') || '',
+          mini: el.hasAttribute('data-mini')
         });
         break;
       }
@@ -3504,7 +3806,11 @@
       applyRhythm('hobby');
     }
   }
-  function bindRhythm() { /* tout passe par onChange / onClick */ }
+  /* tout passe par onChange / onClick ; ici, juste les reglages deplies */
+  function bindRhythm(r) {
+    const d = r.querySelector('.pl-more');
+    if (d) d.addEventListener('toggle', () => { ui.more = d.open; });
+  }
 
   /* glisser gauche / droite sur la vue : jour / semaine / mois suivant */
   let sw = null;
@@ -3696,6 +4002,7 @@
 
   /* lecture seule pour l'accueil : resume du jour */
   window.JustDoPlan = {
+    readWhen: readWhen,
     /* raccourcis (raccourcis.js) : ajouter une tâche tout de suite */
     addTask: function () {
       if (D.mode === 'list') {
@@ -3822,6 +4129,9 @@
       if (!f) return;
       e.preventDefault();
       quickAdd(f);
+    });
+    r.addEventListener('input', (e) => {
+      if (e.target.name === 'q' && e.target.form) quickRead(e.target.form);
     });
     r.addEventListener('touchstart', onTouchStart, { passive: true });
     r.addEventListener('touchend', onTouchEnd, { passive: true });

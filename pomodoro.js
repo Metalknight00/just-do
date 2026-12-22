@@ -758,7 +758,9 @@
   var tabSec = -2;
   function paintTab() {
     var sec = st.run ? Math.ceil(Math.max(0, st.rem)) : -1;
-    if (sec === tabSec) return;
+    /* tout premier lancement : la langue n'est pas encore choisie, c'est
+       app.js qui ecrit les onglets juste apres */
+    if (sec === tabSec || !lang) return;
     tabSec = sec;
     var b = $('#tabbar [data-go="pomo"]');
     var lab = b && b.querySelector('span');
@@ -1432,6 +1434,7 @@
       bank();
       stopLoop();
       fresh('focus');
+      if (o.mini) { st.mini = 1; st.dur = st.rem = MINI; }
     }
     st.activeId = tk.id;
     st.link = fixLink({ title: title, color: o.color });
