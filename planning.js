@@ -67,6 +67,8 @@
       '<circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
     trash: svg('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
     clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+    exam: svg('<path d="M12 4.5L2.5 9 12 13.5 21.5 9z"/>' +
+      '<path d="M6.5 11v5c3 2.4 8 2.4 11 0v-5M21.5 9v5"/>'),
     back: svg('<path d="M10 6l-6 6 6 6M4 12h16"/>'),
     sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5' +
       'M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8' +
@@ -313,7 +315,9 @@
          null = pas encore choisi */
       mode: null,
       /* taches « plus tard », sans date */
-      someday: []
+      someday: [],
+      /* examens prepares (examen.js) */
+      exams: []
     };
   }
 
@@ -405,6 +409,24 @@
         id: x.id || uid('tk'), title: String(x.title).slice(0, 120),
         cat: x.cat || 'prod', done: false, struck: false
       }));
+    /* examens : gardes un an (examen.js) */
+    const old = dkey(addD(day0(), -365));
+    o.exams = (Array.isArray(p.exams) ? p.exams : [])
+      .filter((x) => x && x.id && /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') && x.date >= old &&
+        !o.deleted[x.id]).slice(-80)
+      .map((x) => ({
+        id: String(x.id).replace(/[^a-z0-9]/gi, ''), date: x.date,
+        kind: ['controle', 'partiel', 'oral', 'concours'].indexOf(x.kind) >= 0 ? x.kind : 'controle',
+        subj: String(x.subj || '').slice(0, 40),
+        chap: (Array.isArray(x.chap) ? x.chap : []).map((c) => String(c).slice(0, 60)).slice(0, 20),
+        m: Math.max(10, Math.min(180, Number(x.m) || 45)),
+        n: Math.max(1, Math.min(24, Number(x.n) || 1)),
+        steps: (Array.isArray(x.steps) ? x.steps : []).slice(0, 24).map((s) => ({
+          k: ['mem', 'exo', 'sujet', 'err'].indexOf(s && s.k) >= 0 ? s.k : 'mem',
+          c: String((s && s.c) || '').slice(0, 200) })),
+        at: Number(x.at) || 0,
+        res: ['ok', 'mid', 'ko'].indexOf(x.res) >= 0 ? x.res : undefined
+      }));
     return o;
   }
 
@@ -438,6 +460,13 @@
         window.JustDoAuth.pushCloud();
       }
     } catch (e) { /* stockage plein ou bloque */ }
+  }
+
+  /* rangement fait par l'app (tache reportee, seance replacee) : ecrit sans
+     changer la date de modification. Sinon ce telephone passait devant une
+     version plus recente du compte et l'effacait. */
+  function saveQuiet() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(D)); } catch (e) { /* plein */ }
   }
 
   /* etat de l'interface (non sauvegarde) */
@@ -1021,7 +1050,7 @@
   }
 
   /* tous les creneaux d'une date : cours + routine + ajouts ponctuels */
-  function slotsOn(date) {
+  function slotsOn(date, raw) {
     const k = dkey(date);
     const d = dow(date);
     const o = ov(k);
@@ -1049,10 +1078,50 @@
       });
     }
     o.add.forEach((s) => out.push(Object.assign({ src: 'once' }, s)));
-    return out.sort(byStart);
+    out.sort(byStart);
+    return raw ? out : fitBlocks(out, k);
   }
 
   const tasksOn = (date) => D.agenda[dkey(date)] || [];
+  /* « maths 17h » n'a pas d'heure de fin : on compte une heure */
+  const taskEnd = (x) => (x.end != null && x.end > x.start ? x.end : x.start + 60);
+  const isAuto = (s) => s.type === 'prod' && s.auto && !(s.items && s.items.length);
+
+  /* Une « plage de concentration » proposee par l'app laisse sa place aux
+     taches a heure fixe posees dedans (sinon les deux s'affichaient l'une
+     sur l'autre). S'il reste au moins 30 minutes, elle garde le reste. */
+  function fitBlocks(slots, k) {
+    const tk = (D.agenda[k] || []).filter((x) => x.start != null && !x.struck);
+    if (!tk.length) return slots;
+    const out = [];
+    slots.forEach((s) => {
+      if (!isAuto(s) || (D.done[k] && D.done[k][s.id])) { out.push(s); return; }
+      const free = [];
+      let p = s.start;
+      tk.slice().sort(byStart).forEach((x) => {
+        const e = taskEnd(x);
+        if (e <= p || x.start >= s.end) return;
+        if (x.start > p) free.push([p, x.start]);
+        p = Math.max(p, e);
+      });
+      if (p === s.start && !free.length) { out.push(s); return; }
+      if (p < s.end) free.push([p, s.end]);
+      free.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+      if (free.length && free[0][1] - free[0][0] >= 30) {
+        out.push(Object.assign({}, s, { start: free[0][0], end: free[0][1] }));
+      }
+    });
+    return out.sort(byStart);
+  }
+
+  /* tout ce qui a une heure ce jour-la : creneaux et taches ensemble */
+  const asSlot = (x) => ({
+    id: x.id, src: 'task', type: 'task', title: x.title, start: x.start,
+    end: taskEnd(x), open: !(x.end != null && x.end > x.start),
+    color: TYPE_COL[x.cat] || TYPE_COL.task, task: x
+  });
+  const flowOn = (date, slots) => (slots || slotsOn(date)).concat(tasksOn(date)
+    .filter((x) => x.start != null).map(asSlot)).sort(byStart);
 
   function unitsOf(s) {
     if (!TICK[s.type]) return [];
@@ -1295,9 +1364,12 @@
     return '<form class="pl-quick' + (day ? ' is-day' : '') + '" data-form="quick" ' +
       'autocomplete="off"' + (day ? ' data-k="' + day + '"' : '') + '>' +
       '<input class="pl-input pl-grow" name="q" maxlength="80" enterkeyhint="done" ' +
-      'placeholder="' + esc(day ? t('Ex. : maths 17h', 'E.g. maths 5pm')
+      'placeholder="' + esc(day ? t('Ajouter : maths 17h', 'Add: maths 5pm')
         : t('Ex. : maths demain 17h', 'E.g. maths tomorrow 5pm')) +
       '" aria-label="' + esc(t('Nouvelle tâche', 'New task')) + '">' +
+      (day ? '<button type="button" class="pl-icon-btn pl-quick-more" data-act="quickMore" ' +
+        'aria-label="' + t('Avec plus d\'options', 'With more options') + '" title="' +
+        t('Jour, durée, répétition…', 'Day, length, repeat…') + '">' + ICO.tune + '</button>' : '') +
       '<button type="submit" class="pl-btn pl-btn-primary pl-quick-go" aria-label="' +
       t('Ajouter', 'Add') + '">' + ICO.plus + '</button>' +
       '<div class="pl-quick-when"' + (day ? ' hidden' : ' role="radiogroup"') + '>' +
@@ -1309,6 +1381,7 @@
       '<button type="button" class="pl-quick-read" data-act="quickRaw" hidden></button>' +
       '</div></form>';
   }
+  const examIn = (w) => (EX() && w ? EX().fromText(w.title) : null);
   function quickChip(form, html, cls) {
     const c = form.querySelector('.pl-quick-read');
     c.className = 'pl-quick-read' + (cls ? ' ' + cls : '');
@@ -1323,7 +1396,8 @@
     if (!v) ui.raw = false;
     const w = v && !ui.raw ? readWhen(v) : null;
     const k = w && placeOf(w, form.dataset.k || ui.quick || 'today');
-    quickChip(form, w ? ICO.clock + '<span>' + esc(whenLabel(k, w)) +
+    const ex = w && k && k > todayKey() && examIn(w);
+    quickChip(form, w ? (ex ? ICO.exam : ICO.clock) + '<span>' + esc(whenLabel(k, w)) +
       '</span><i aria-label="' + t('Ignorer', 'Ignore') + '">×</i>' : '');
   }
 
@@ -1374,7 +1448,7 @@
       if (keep.length) D.agenda[k] = keep;
       else delete D.agenda[k];
     });
-    if (moved) save();
+    if (moved) saveQuiet();
     return moved;
   }
 
@@ -1397,6 +1471,7 @@
         (x.end != null && x.end > x.start ? ' – ' + toHHMM(x.end) : ''));
     }
     if (opt && opt.date) meta.push(esc(cap(fmtShort(fromKey(k)))));
+    if (EX() && EX().subOf(x)) meta.push(esc(EX().subOf(x)));
     if (x.late && !x.done) meta.push('<i class="pl-late">' + esc(lateTxt(x.late)) + '</i>');
     const sd = k === 'someday';
     return '<li class="pl-task pl-li' + (x.done ? ' is-done' : '') +
@@ -1433,6 +1508,25 @@
       '</button></div>';
   };
 
+  /* Une fois la semaine construite, « Liste / Planning » et « Jour /
+     Semaine / Mois » ne font qu'une ligne. */
+  function viewSwitch() {
+    const list = D.mode === 'list';
+    if (list && !hasRoutine()) return modeSwitch();
+    const V = [['list', t('Liste', 'List')], ['day', t('Jour', 'Day')],
+      ['week', t('Semaine', 'Week')], ['month', t('Mois', 'Month')]];
+    const on = list ? 'list' : D.view;
+    return '<div class="pl-seg3 n4" style="--i:' + V.findIndex((v) => v[0] === on) +
+      '" role="tablist" aria-label="' + t('Affichage', 'View') + '">' +
+      '<i class="pl-seg3-ind" aria-hidden="true"></i>' +
+      V.map((v) => '<button type="button" role="tab" ' +
+        (v[0] === 'list' ? 'data-act="mode" data-v="list"'
+          : list ? 'data-act="mode" data-v="plan" data-view="' + v[0] + '"'
+            : 'data-act="view" data-v="' + v[0] + '"') +
+        ' aria-selected="' + (v[0] === on) + '" class="' + (v[0] === on ? 'on' : '') + '">' +
+        v[1] + '</button>').join('') + '</div>';
+  }
+
   function listHtml() {
     carryOver();
     const tk = todayKey();
@@ -1442,10 +1536,17 @@
     const rest = sortList(today.filter((x) => !(x.top && !x.struck)));
     const tomorrow = sortList(D.agenda[tm] || []);
     const later = [];
+    const shown = {};
     const lim = dkey(addD(day0(), 90));
     Object.keys(D.agenda).sort().forEach((k) => {
       if (k <= tm || k > lim) return;
-      D.agenda[k].forEach((x) => { if (!x.done && !x.struck) later.push([k, x]); });
+      D.agenda[k].forEach((x) => {
+        if (x.done || x.struck) return;
+        const ex = EX() ? EX().examOf(x) : '';
+        if (ex && shown[ex]) return;
+        if (ex) shown[ex] = true;
+        later.push([k, x]);
+      });
     });
     const counted = today.filter((x) => !x.struck);
     const nDone = counted.filter((x) => x.done).length;
@@ -1456,8 +1557,9 @@
       (body ? '<ul class="pl-tasks">' + body + '</ul>'
         : '<p class="pl-empty">' + empty + '</p>') + '</section>';
     const head = headHtml(t('Tâches pour aujourd\'hui', 'Tasks for today'), '',
-      modeSwitch() + (counted.length ? '<div class="pl-ring" style="--p:' + pct + '" title="' +
-      t('Faites aujourd\'hui', 'Done today') + '"><b>' + pct + '%</b></div>' : '')) + quickForm();
+      viewSwitch() + (counted.length ? '<div class="pl-ring" style="--p:' + pct + '" title="' +
+      t('Faites aujourd\'hui', 'Done today') + '"><b>' + pct + '%</b></div>' : '')) + quickForm() +
+      examRow(tk);
 
     /* rien nulle part : une seule chose a faire, et comment */
     if (!today.length && !tomorrow.length && !later.length && !D.someday.length) {
@@ -1501,13 +1603,22 @@
         t('Exporter ma journée', 'Export my day'), ICO.share, 'pl-btn-ghost') + '</div>' : '');
   }
 
-  function quickAdd(form) {
+  function quickAdd(form, plain) {
     const inp = form.elements.q;
     const raw = inp.value.trim().slice(0, 80);
     if (!raw) { inp.focus(); return; }
     const base = form.dataset.k || ui.quick || 'today';
     const w = ui.raw ? null : readWhen(raw);
     const k = placeOf(w, base);
+    /* « contrôle de maths vendredi » : on propose le programme de revision */
+    const ex = !plain && w && k && k > todayKey() ? examIn(w) : null;
+    if (ex) {
+      EX().form({ kind: ex.kind, subj: ex.subj, date: k,
+        done: () => { inp.value = ''; const f = root().querySelector('.pl-quick'); if (f) { f.elements.q.value = ''; quickRead(f); } },
+        plain: () => { const f = root().querySelector('.pl-quick'); if (f) { f.elements.q.value = raw; quickAdd(f, true); } } });
+      inp.blur();
+      return;
+    }
     const x = { id: uid('tk'), title: w ? w.title : raw, cat: 'prod', done: false, struck: false };
     if (!k) {
       D.someday.unshift(x);
@@ -1730,7 +1841,7 @@
     else if (sc === 'rhythm') h = rhythmHtml();
     else h = boardHtml();
     /* bascule Liste / Planning en haut du planning */
-    if (sc === 'board' || sc === 'start') {
+    if (sc === 'start') {
       h = h.replace('<div class="pl-head-act">', '<div class="pl-head-act">' + modeSwitch());
     }
     const q0 = r.querySelector('.pl-quick input');
@@ -2174,40 +2285,68 @@
     return c.getMonth() === n.getMonth() && c.getFullYear() === n.getFullYear();
   }
 
+  /* La semaine en 7 touches : n'importe quel jour en un geste. Un point =
+     il reste des taches ; vert = tout est fait ; orange = un examen. */
+  function stripHtml() {
+    const a = weekStart(ui.cursor);
+    const tk = todayKey();
+    const sel = dkey(ui.cursor);
+    const arrow = (act, lab, ico) => '<button type="button" class="pl-strip-a" data-act="' +
+      act + '" aria-label="' + lab + '">' + ico + '</button>';
+    let h = '';
+    for (let i = 0; i < 7; i++) {
+      const d = addD(a, i);
+      const k = dkey(d);
+      const ts = tasksOn(d).filter((x) => !x.struck);
+      const pr = k <= tk ? progress(d) : null;
+      const ex = examsOn(k);
+      const mark = ex.length ? 'ex' : pr && pr.total && pr.done === pr.total ? 'ok'
+        : ts.some((x) => !x.done) ? 'td' : '';
+      h += '<button type="button" class="pl-sd' + (k === tk ? ' is-today' : '') +
+        (k === sel ? ' on' : '') + (k < tk ? ' is-past' : '') + '" data-act="pick" data-k="' +
+        k + '" aria-pressed="' + (k === sel) + '" aria-label="' + esc(cap(fmtLong(d)) +
+        (ex.length ? ', ' + ex.map((x) => x.name).join(', ') : '')) + '"><small>' +
+        shortDays()[i].charAt(0) + '</small><b>' + d.getDate() + '</b><i class="' + mark +
+        '"></i></button>';
+    }
+    return '<div class="pl-strip">' + arrow('weekPrev', t('Semaine précédente',
+      'Previous week'), ICO.left) + h + arrow('weekNext', t('Semaine suivante',
+      'Next week'), ICO.right) + '</div>';
+  }
+
+  /* examens (examen.js) : absents si le fichier n'est pas encore charge */
+  const EX = () => window.JustDoExam || null;
+  const examsOn = (k) => (EX() ? EX().on(k) : []);
+  const examRow = (k) => (EX() ? EX().rowHtml(k) : '');
+
   function boardHtml() {
     const today = day0();
     const pr = progress(today);
     const pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
-    const vi = ['day', 'week', 'month'].indexOf(D.view);
+    const day = D.view === 'day';
     const pill = '<div class="pl-pill-prog" title="' +
       t('Validés aujourd\'hui', 'Done today') + '"><i style="--p:' + pct +
-      '"></i><span><b>' + pr.done + '/' + pr.total + '</b> ' +
-      t("aujourd'hui", 'today') + '</span></div>';
-    return headHtml(t('Planifier la discipline', 'Plan your discipline'), '',
-      (D.view === 'day' ? '' : pill) + tutoBtn()) +
-      '<div class="pl-bar">' +
-      '<div class="pl-seg3" style="--i:' + vi + '" role="tablist">' +
-      '<i class="pl-seg3-ind" aria-hidden="true"></i>' +
-      ['day', 'week', 'month'].map((v, i) => '<button type="button" ' +
-        'role="tab" data-act="view" data-v="' + v + '" aria-selected="' +
-        (i === vi) + '" class="' + (i === vi ? 'on' : '') + '">' +
-        [t('Jour', 'Day'), t('Semaine', 'Week'), t('Mois', 'Month')][i] +
-        '</button>').join('') + '</div>' +
-      '<div class="pl-nav"><button type="button" class="pl-icon-btn" ' +
-      'data-act="prev" aria-label="' + t('Précédent', 'Previous') + '">' +
-      ICO.left + '</button><span class="pl-nav-lab">' + esc(navLabel()) +
-      '</span><button type="button" class="pl-icon-btn" data-act="next" ' +
-      'aria-label="' + t('Suivant', 'Next') + '">' + ICO.right + '</button>' +
-      (isCurrentPeriod() ? '' : '<button type="button" class="pl-today" ' +
-        'data-act="today">' + t("Aujourd'hui", 'Today') + '</button>') +
-      '</div></div>' +
+      '"></i><span><b>' + pr.done + '/' + pr.total + '</b></span></div>';
+    return headHtml(t('Planifier la discipline', 'Plan your discipline'), '', viewSwitch()) +
+      (day ? stripHtml()
+        : '<div class="pl-nav"><button type="button" class="pl-icon-btn" ' +
+          'data-act="prev" aria-label="' + t('Précédent', 'Previous') + '">' +
+          ICO.left + '</button><span class="pl-nav-lab">' + esc(navLabel()) +
+          '</span><button type="button" class="pl-icon-btn" data-act="next" ' +
+          'aria-label="' + t('Suivant', 'Next') + '">' + ICO.right + '</button>' +
+          (isCurrentPeriod() ? pill : '<button type="button" class="pl-today" ' +
+            'data-act="today">' + t("Aujourd'hui", 'Today') + '</button>') + '</div>') +
       '<div class="pl-view pl-in-' + ui.dir + '" data-noswipe>' +
       (D.view === 'week' ? weekHtml() : D.view === 'month' ? monthHtml() :
         dayHtml()) + '</div>' +
       '<div class="pl-tools">' +
-      btn('addTask', t('Ajouter une tâche', 'Add a task'), ICO.plus, 'pl-btn-primary') +
+      (day ? '' : btn('addTask', t('Ajouter une tâche', 'Add a task'), ICO.plus,
+        'pl-btn-primary') + (EX() ? btn('exam', t('J\'ai un examen', 'I have an exam'),
+        ICO.exam, 'pl-btn-ghost') : '')) +
       btn('export', t('Exporter ma journée', 'Export my day'), ICO.share, 'pl-btn-ghost') +
-      '<p class="pl-tools-lab">' + t('Réglages', 'Settings') + '</p>' +
+      '<details class="pl-set"' + (ui.tools ? ' open' : '') + '><summary>' + ICO.tune +
+      '<span>' + t('Réglages du planning', 'Schedule settings') + '</span>' + ICO.right +
+      '</summary><div class="pl-set-g">' +
       btn('rhythm', t('Ma journée type', 'My typical day'), ICO.tune, 'pl-btn-ghost') +
       btn('editTT', t('Emploi du temps', 'Timetable'), ICO.cal, 'pl-btn-ghost') +
       '<label class="pl-btn pl-btn-ghost" title="' + t('Prendre mon emploi du ' +
@@ -2218,11 +2357,12 @@
         ' title="' + t('Ton calendrier te prévient 10 min avant chaque créneau',
           'Your calendar alerts you 10 min before each slot') + '"') +
       btn('repropose', t('Re-proposer les plages', 'Re-suggest blocks'),
-        ICO.spark, 'pl-btn-ghost') +
-      '</div>';
+        ICO.spark, 'pl-btn-ghost') + tutoBtn() + '</div></details></div>';
   }
 
-  /* ---------- Vue Jour : frise du reveil au coucher ---------- */
+  /* ---------- Vue Jour ----------
+     De haut en bas : ce qui se passe maintenant, ce qu'il y a a faire, puis
+     la suite de la journee. Ce qui est passe se replie en un bouton. */
   function typeLabel(type) {
     return {
       school: t('Cours', 'Class'), prod: t('Travail perso', 'Study'),
@@ -2256,11 +2396,12 @@
       '<button type="button" class="pl-task-main" data-act="taskEdit" data-k="' +
       k + '" data-id="' + esc(x.id) + '"><span class="pl-task-t">' +
       esc(x.title) + '</span>' + (x.start != null
-        ? '<span class="pl-task-h">' + ICO.clock + toHHMM(x.start) +
+        ? '<span class="pl-task-h' + (k === todayKey() && !x.done && !x.struck &&
+          taskEnd(x) <= nowMin() ? ' is-late' : '') + '">' + ICO.clock + toHHMM(x.start) +
           (x.end != null && x.end > x.start ? ' – ' + toHHMM(x.end) : '') +
-          '</span>' : '') + '</button>' +
-      (k === todayKey() && !x.done && !x.struck &&
-        !(x.end != null && x.end <= nowMin())
+          '</span>' : '') + (EX() && EX().subOf(x) ? '<span class="pl-task-h">' +
+          esc(EX().subOf(x)) + '</span>' : '') + '</button>' +
+      (k === todayKey() && !x.done && !x.struck
         ? focusBtn(x.title, TYPE_COL[x.cat] || TYPE_COL.task,
           x.end != null && x.start != null ? x.end - x.start : 0, k + '|' + x.id)
         : '') +
@@ -2271,63 +2412,73 @@
       '</button></li>';
   }
 
+  const slotDone = (s, k) => {
+    if (s.task) return !!s.task.done;
+    const u = unitsOf(s);
+    return u.length > 0 && u.every((x) => isDone(k, x));
+  };
+  /* « 1h30 · B12 » : ce que le titre ne dit pas deja */
+  function slotSub(s) {
+    const a = [];
+    if (s.type !== 'school' && s.type !== 'task' && !s.gen && s.title &&
+      s.title !== typeLabel(s.type)) a.push(typeLabel(s.type));
+    if (!s.open && s.end > s.start && !(s.gen && isBedSlot(s))) a.push(fmtDur(s.end - s.start));
+    if (s.room) a.push(esc(s.room));
+    if (s.week) a.push(t('Sem. ', 'Wk ') + s.week);
+    if (s.src === 'once') a.push(t('ce jour', 'this day'));
+    const ex = s.task && EX() ? EX().subOf(s.task) : '';
+    if (ex) a.push(esc(ex));
+    return a.join(' · ');
+  }
+  const slotItems = (s, k, future) => (s.items && s.items.length
+    ? '<ul class="pl-items">' + s.items.map((it, i) => {
+      const u = s.id + '#' + i;
+      const on = isDone(k, u);
+      return '<li class="' + (on ? 'is-done' : '') + '"><button type="button" ' +
+        'class="pl-chk sm" data-act="tick" data-k="' + k + '" data-u="' +
+        esc(u) + '" aria-pressed="' + on + '"' + (future ? ' disabled' : '') +
+        ' aria-label="' + esc(it) + '">' + ICO.check + '</button><span>' + esc(it) +
+        '</span></li>';
+    }).join('') + '</ul>' : '');
+  /* attributs de la coche : creneau ou tache */
+  const tickAttr = (s, k, future) => (s.task
+    ? 'data-act="taskDone" data-k="' + k + '" data-id="' + esc(s.id) + '"'
+    : 'data-act="tick" data-k="' + k + '" data-u="' + esc(unitsOf(s)[0]) + '"' +
+      (future ? ' disabled' : '')) + ' aria-pressed="' + slotDone(s, k) + '"';
+  const canTick = (s) => !!s.task || (unitsOf(s).length > 0 && !(s.items && s.items.length));
+  const openAttr = (s, k) => 'data-act="' + (s.task ? 'taskEdit' : 'slot') + '" data-k="' + k +
+    '" data-id="' + esc(s.id) + '"';
+  const canFocus = (s, k, past) => (s.type === 'prod' || s.type === 'task') && !past &&
+    k === todayKey() && !slotDone(s, k) && !(s.task && s.task.struck);
+  const refOf = (s, k) => (s.task ? k + '|' + s.id : '');
+  /* un conseil a la fois : ecrire quoi faire, ou se preparer a la flemme */
+  const tipHtml = (s) => '<span class="pl-ev-if add">+ ' + (isAuto(s)
+    ? t('Écris ce que tu vas y faire', 'Write what you will do')
+    : t('Un plan contre la flemme', 'A plan for lazy moments')) + '</span>';
+
   function slotRow(s, k, state) {
-    const units = unitsOf(s);
-    const done = units.length && units.every((u) => isDone(k, u));
+    const done = slotDone(s, k);
     const dur = Math.max(0, s.end - s.start);
-    const future = state.future;
-    const tick = units.length && !(s.items && s.items.length)
-      ? '<button type="button" class="pl-chk" data-act="tick" data-k="' + k +
-        '" data-u="' + esc(units[0]) + '" aria-pressed="' + !!done + '"' +
-        (future ? ' disabled' : '') + ' aria-label="' + t('Fait', 'Done') +
-        '">' + ICO.check + '</button>'
-      : '';
-    const items = s.items && s.items.length
-      ? '<ul class="pl-items">' + s.items.map((it, i) => {
-        const u = s.id + '#' + i;
-        const on = isDone(k, u);
-        return '<li class="' + (on ? 'is-done' : '') + '"><button type="button" ' +
-          'class="pl-chk sm" data-act="tick" data-k="' + k + '" data-u="' +
-          esc(u) + '" aria-pressed="' + on + '"' + (future ? ' disabled' : '') +
-          '>' + ICO.check + '</button><span>' + esc(it) + '</span></li>';
-      }).join('') + '</ul>'
-      : '';
-    const sub = [];
-    if (s.type !== 'school') sub.push(typeLabel(s.type));
-    if (s.room) sub.push(esc(s.room));
-    if (s.type !== 'sleep' || s.start !== s.end) {
-      if (dur && s.type !== 'sleep') sub.push(fmtDur(dur));
-    }
-    if (s.week) sub.push(t('Sem. ', 'Wk ') + s.week);
-    if (s.src === 'once') sub.push(t('ce jour', 'this day'));
-    if (state.hint && s.auto && !(s.items && s.items.length)) {
-      sub.push(t('touche pour écrire tes tâches', 'tap to add your tasks'));
-    }
-    const isBed = s.gen && isBedSlot(s) && s.end - s.start === 60;
-    return '<li class="pl-ev t-' + s.type + (done ? ' is-done' : '') +
-      (state.now ? ' is-now' : '') + (state.past ? ' is-past' : '') +
-      (s.type === 'school' ? ' is-class' : '') + '" style="--c:' + colOf(s) +
-      '" data-s="' + s.start + '" data-e="' + (isBed ? s.start : s.end) + '"' +
-      (state.now ? ' data-now' : '') + '>' +
+    const soft = s.type === 'sleep' || s.type === 'meal' || s.type === 'travel';
+    const sub = slotSub(s);
+    const bed = s.gen && isBedSlot(s);
+    return '<li class="pl-ev t-' + s.type + (done ? ' is-done' : '') + (soft ? ' is-soft' : '') +
+      (state.past ? ' is-past' : '') + (s.type === 'school' ? ' is-class' : '') +
+      (s.task && s.task.struck ? ' is-struck' : '') +
+      '" style="--c:' + colOf(s) + ';--h:' + (soft ? 36 : 46 + Math.round(Math.min(180, dur) / 9)) +
+      'px" data-s="' + s.start + '" data-e="' + (bed ? s.start : s.end) + '">' +
       '<div class="pl-ev-time"><b>' + toHHMM(s.start) + '</b>' +
-      (isBed ? '' : '<span>' + toHHMM(s.end) + '</span>') + '</div>' +
-      '<div class="pl-ev-card"><button type="button" class="pl-ev-main" ' +
-      'data-act="slot" data-k="' + k + '" data-id="' + esc(s.id) + '">' +
-      (state.now ? '<span class="pl-ev-badge"><i class="pl-live" ' +
-        'aria-hidden="true"></i>' + t('Maintenant', 'Now') + '</span>' : '') +
-      '<span class="pl-ev-title">' + esc(s.title || typeLabel(s.type)) +
-      '</span><span class="pl-ev-sub">' + sub.join(' · ') + '</span>' +
+      (soft || s.open ? '' : '<span>' + toHHMM(s.end) + '</span>') + '</div>' +
+      '<div class="pl-ev-card"><button type="button" class="pl-ev-main" ' + openAttr(s, k) + '>' +
+      '<span class="pl-ev-title">' + esc(s.title || typeLabel(s.type)) + '</span>' +
+      (sub ? '<span class="pl-ev-sub">' + sub + '</span>' : '') +
       (s.ifThen ? '<span class="pl-ev-if"><b>' + t('Ton plan :', 'Your plan:') + '</b> ' +
-        esc(s.ifThen) + '</span>'
-        : (state.hint ? '<span class="pl-ev-if add">+ ' + t('Un plan contre la flemme',
-          'A plan for lazy moments') + '</span>' : '')) +
-      '</button>' + tick +
-      ((s.type === 'prod' || s.type === 'task') && !done && !state.past &&
-        k === todayKey()
-        ? focusBtn(focusTitleOf(s, k), colOf(s), dur) : '') + items +
-      (state.now ? '<div class="pl-ev-now" aria-hidden="true"><i style="' +
-        'transform:scaleX(' + state.ratio.toFixed(3) + ')"></i></div>' : '') +
-      '</div></li>';
+        esc(s.ifThen) + '</span>' : state.hint ? tipHtml(s) : '') + '</button>' +
+      (canFocus(s, k, state.past)
+        ? focusBtn(s.task ? s.title : focusTitleOf(s, k), colOf(s), s.open ? 0 : dur, refOf(s, k)) : '') +
+      (canTick(s) ? '<button type="button" class="pl-chk" ' + tickAttr(s, k, state.future) +
+        ' aria-label="' + t('Fait', 'Done') + '">' + ICO.check + '</button>' : '') +
+      slotItems(s, k, state.future) + '</div></li>';
   }
 
   /* titre envoye au Pomodoro : la premiere tache non cochee du creneau,
@@ -2343,69 +2494,96 @@
 
   /* ---------- Le moment qui correspond a l'heure exacte ---------- */
   function currentMoment(slots, nm) {
-    if (!slots.length) return null;
-    const cur = slots.filter((s) => nm >= s.start && nm < s.end)
-      .sort((a, b) => (a.end - a.start) - (b.end - b.start))[0];
+    /* une tache faite ou barree n'est plus « maintenant » */
+    const L = slots.filter((s) => !s.task || !(s.task.done || s.task.struck));
+    if (!L.length) return null;
+    const cur = L.filter((s) => nm >= s.start && nm < s.end)
+      .sort((a, b) => (b.task ? 1 : 0) - (a.task ? 1 : 0) ||
+        (a.end - a.start) - (b.end - b.start))[0];
     if (cur) return { kind: 'slot', s: cur };
-    const next = slots.find((s) => s.start > nm) || null;
-    if (nm < slots[0].start) return { kind: 'before', next: next };
+    const next = L.find((s) => s.start > nm) || null;
+    if (nm < L[0].start) return { kind: 'before', next: next };
     if (!next) return { kind: 'after', next: null };
     return { kind: 'free', next: next };
   }
 
+  /* textes qui changent avec l'heure (tickNow les remet a jour seuls) */
   function nowText(m, nm) {
-    if (!m) return { lab: '', title: '', sub: '', p: 0 };
+    const left = (n) => t('encore ', '') + fmtDur(n) + t('', ' left');
     if (m.kind === 'slot') {
       const s = m.s;
-      const left = s.end - nm;
-      return {
-        lab: t('En ce moment', 'Right now'),
-        title: s.title || typeLabel(s.type),
-        sub: (s.room ? s.room + ' · ' : '') + t('encore ', '') + fmtDur(left) +
-          t('', ' left') + ' · ' + t("jusqu'à ", 'until ') + toHHMM(s.end),
-        p: Math.round((nm - s.start) / Math.max(1, s.end - s.start) * 100)
-      };
+      return s.open ? { left: '', p: Math.min(100, Math.round((nm - s.start) / 0.6)) }
+        : { left: left(s.end - nm),
+          p: Math.round((nm - s.start) / Math.max(1, s.end - s.start) * 100) };
+    }
+    if (m.kind === 'free') return { left: left(m.next.start - nm), p: 0 };
+    if (m.kind === 'before' && m.next) {
+      return { left: t('dans ', 'in ') + fmtDur(m.next.start - nm), p: 0 };
+    }
+    return { left: '', p: 0 };
+  }
+  /* change quand la journee doit etre redessinee, pas a chaque minute */
+  function daySig(flow, nm) {
+    const m = currentMoment(flow, nm);
+    return [todayKey(), m ? m.kind : '', m && m.s ? m.s.id : m && m.next ? m.next.id : '',
+      flow.filter((s) => s.end <= nm).length].join('|');
+  }
+
+  const evName = (s) => s.title || typeLabel(s.type);
+  function nowHtml(m, nm, k, flow, tip) {
+    const x = nowText(m, nm);
+    const s = m.kind === 'slot' ? m.s : null;
+    const nx = s ? flow.find((y) => y.start >= s.end && y !== s &&
+      !(y.task && (y.task.done || y.task.struck))) : m.next;
+    const wrap = (cls, inner) => '<section class="pl-now k-' + m.kind + (cls || '') +
+      '" style="--c:' + (s ? colOf(s) : '#9aa4ff') + '">' + inner + '</section>';
+    const top = (lab) => '<div class="pl-now-top"><span class="pl-now-lab"><i class="pl-live" ' +
+      'aria-hidden="true"></i>' + lab + '</span><span class="pl-now-left">' + esc(x.left) +
+      '</span></div>';
+
+    if (s) {
+      const done = slotDone(s, k);
+      const how = s.task && EX() ? EX().howOf(s.task) : '';
+      const sub = slotSub(s);
+      const go = canFocus(s, k, false) ? focusBtn(s.task ? s.title : focusTitleOf(s, k), colOf(s),
+        s.open ? 0 : s.end - s.start, refOf(s, k)) : '';
+      const tick = canTick(s) ? '<button type="button" class="pl-now-ok" ' + tickAttr(s, k, false) +
+        '>' + ICO.check + '<span>' + (done ? t('Fait', 'Done') : t('C\'est fait', 'Mark done')) +
+        '</span></button>' : '';
+      return wrap(done ? ' is-done' : '', top(t('Maintenant', 'Now')) +
+        '<button type="button" class="pl-now-main" ' + openAttr(s, k) + '><b>' + esc(evName(s)) +
+        '</b><span>' + toHHMM(s.start) + (s.open ? '' : ' – ' + toHHMM(s.end)) +
+        (sub ? ' · ' + sub : '') + '</span>' +
+        (how ? '<span class="pl-now-how">' + esc(how) + '</span>' : '') +
+        (s.ifThen ? '<span class="pl-ev-if"><b>' + t('Ton plan :', 'Your plan:') + '</b> ' +
+          esc(s.ifThen) + '</span>' : tip === s ? tipHtml(s) : '') + '</button>' +
+        slotItems(s, k, false) +
+        '<div class="pl-ev-now" aria-hidden="true"><i style="transform:scaleX(' +
+        (x.p / 100).toFixed(3) + ')"></i></div>' +
+        (go || tick ? '<div class="pl-now-acts">' + go + tick + '</div>' : '') +
+        (nx ? '<p class="pl-now-next">' + t('Ensuite', 'Next') + ' · <b>' + esc(evName(nx)) +
+          '</b> ' + t('à', 'at') + ' ' + toHHMM(nx.start) + '</p>' : ''));
     }
     if (m.kind === 'free') {
-      return {
-        lab: t('En ce moment', 'Right now'),
-        title: t('Temps libre', 'Free time'),
-        sub: t('Ensuite : ', 'Next: ') + (m.next.title || typeLabel(m.next.type)) +
-          t(' à ', ' at ') + toHHMM(m.next.start) + ' · ' + t('dans ', 'in ') +
-          fmtDur(m.next.start - nm),
-        p: 0
-      };
+      return wrap('', top(t('Temps libre', 'Free time')) + '<p class="pl-now-next">' +
+        t('Ensuite', 'Next') + ' · <b>' + esc(evName(nx)) + '</b> ' + t('à', 'at') + ' ' +
+        toHHMM(nx.start) + '</p>' + (nx.start - nm >= 20
+        ? '<button type="button" class="pl-link pl-now-add" data-act="addAt" data-k="' + k +
+          '" data-s="' + Math.ceil(nm / 5) * 5 + '" data-e="' + nx.start + '">' + ICO.plus +
+          '<span>' + t('Y mettre quelque chose', 'Put something here') + '</span></button>' : ''));
     }
     if (m.kind === 'before') {
-      return {
-        lab: t('Ta journée commence', 'Your day starts'),
-        title: t('Avant ton réveil', 'Before you wake up'),
-        sub: (m.next ? (m.next.title || typeLabel(m.next.type)) + t(' à ', ' at ') +
-          toHHMM(m.next.start) : ''),
-        p: 0
-      };
+      return nx ? wrap('', top(esc(evName(nx)) + ' ' + t('à', 'at') + ' ' + toHHMM(nx.start))) : '';
     }
-    return {
-      lab: t('Journée terminée', 'Day done'),
-      title: t('Repos', 'Rest'),
-      sub: t('Demain se prépare ce soir.', 'Tomorrow starts tonight.'),
-      p: 100
-    };
+    /* la journee est finie : ce qui attend demain, en un toucher */
+    const d1 = addD(fromKey(k), 1);
+    const F1 = flowOn(d1).filter((y) => !(y.gen && y.type === 'sleep') && y.type !== 'meal');
+    const f1 = F1.find((y) => !isAuto(y)) || F1[0];
+    return wrap('', top(t('Journée terminée', 'Day done')) + (f1
+      ? '<button type="button" class="pl-now-main" data-act="openDay" data-k="' + dkey(d1) +
+        '"><span>' + t('Demain, ça commence par', 'Tomorrow starts with') + ' <b class="in">' +
+        esc(evName(f1)) + '</b> ' + t('à', 'at') + ' ' + toHHMM(f1.start) + '</span></button>' : ''));
   }
-
-  function nowBarHtml(m, nm) {
-    const x = nowText(m, nm);
-    return '<button type="button" class="pl-nowbar k-' + m.kind + '" ' +
-      'data-act="goNow" style="--c:' + (m.kind === 'slot' ? colOf(m.s) : '#9aa4ff') +
-      '"><span class="pl-nowbar-ring" style="--p:' + x.p + '"><b class="pl-nowbar-clock">' +
-      toHHMM(nm) + '</b></span><span class="pl-nowbar-txt"><small>' +
-      '<i class="pl-live" aria-hidden="true"></i>' + esc(x.lab) + '</small><b>' +
-      esc(x.title) + '</b><span class="pl-nowbar-sub">' + esc(x.sub) +
-      '</span></span>' + ICO.right + '</button>';
-  }
-
-  const nowLine = (nm) => '<li class="pl-nowline" aria-hidden="true">' +
-    '<span class="pl-nowline-t">' + toHHMM(nm) + '</span><i></i></li>';
 
   /* ---------- Vacances : bandeau du jour et choix de la zone ---------- */
   const fmtDay = (k) => fromKey(k).toLocaleDateString(loc(),
@@ -2452,63 +2630,75 @@
     const isToday = k === tk;
     const future = k > tk;
     const slots = slotsOn(date);
+    const flow = flowOn(date, slots);
     const tasks = tasksOn(date);
     const pr = progress(date, slots);
     const nm = isToday ? nowMin() : -1;
-    const mom = isToday ? currentMoment(slots, nm) : null;
-    let lineDone = !mom || mom.kind === 'slot';
-    /* les conseils (« touche pour écrire », « contre la flemme ») : une seule
-       fois, sur le prochain moment de travail, au lieu de chaque creneau */
-    const tip = k < tk ? null : slots.find((s) => s.type === 'prod' && !s.ifThen &&
-      !(isToday && nm >= s.end) && !unitsOf(s).every((u) => isDone(k, u)));
+    const mom = isToday ? currentMoment(flow, nm) : null;
+    const cur = mom && mom.kind === 'slot' ? mom.s : null;
+
+    /* l'heure est passee mais la tache n'est pas faite : elle remonte dans
+       « A faire » au lieu de rester perdue plus haut */
+    const isLate = (s) => isToday && s.task && !s.task.done && !s.task.struck &&
+      s.end <= nm && s !== cur;
+    const late = flow.filter(isLate).map((s) => s.task);
+    const todo = late.concat(tasks.filter((x) => x.start == null));
+    const gone = isToday ? flow.filter((s) => s !== cur && !isLate(s) &&
+      (s.end <= nm || (s.task && s.task.done && s.start <= nm))) : [];
+    const rest = flow.filter((s) => s !== cur && !isLate(s) && gone.indexOf(s) < 0);
+    /* les conseils : une seule fois, sur le prochain moment de travail */
+    const tip = k < tk ? null : (cur ? [cur] : []).concat(rest).find((s) => s.type === 'prod' &&
+      !s.ifThen && !slotDone(s, k)) || null;
+
     /* trous libres : entre la fin d'un creneau et le debut du suivant */
-    let list = '';
-    let cursor = null;
-    slots.forEach((s) => {
-      if (!lineDone && s.start > nm) { list += nowLine(nm); lineDone = true; }
-      if (cursor != null && s.start - cursor >= 30) {
-        list += '<li class="pl-gap"><button type="button" data-act="addAt" ' +
+    let cursor = cur ? cur.end : null;
+    const row = (s, past) => {
+      let h = '';
+      if (!past && k >= tk && cursor != null && s.start - cursor >= 30) {
+        h += '<li class="pl-gap"><button type="button" data-act="addAt" ' +
           'data-k="' + k + '" data-s="' + cursor + '" data-e="' + s.start + '">' +
-          '<span>' + t('Libre', 'Free') + ' · ' + fmtDur(s.start - cursor) +
-          '</span>' + ICO.plus + '</button></li>';
+          '<span>' + fmtDur(s.start - cursor) + ' ' + t('de libre', 'free') + '</span>' +
+          ICO.plus + '</button></li>';
       }
-      const now = !!(mom && mom.kind === 'slot' && mom.s === s);
-      const past = (k < tk) || (isToday && nm >= s.end);
-      list += slotRow(s, k, {
-        now: now, past: past, future: future, hint: s === tip,
-        ratio: now ? (nm - s.start) / Math.max(1, s.end - s.start) : 0
-      });
-      cursor = cursor == null ? s.end : Math.max(cursor, s.end);
-    });
-    if (!lineDone) list += nowLine(nm);
+      if (!past) cursor = Math.max(cursor == null ? 0 : cursor, s.end);
+      return h + slotRow(s, k, { past: past || k < tk, future: future, hint: s === tip });
+    };
+    const open = ui.past === k;
+    const list = (open ? gone.map((s) => row(s, true)).join('') : '') +
+      rest.map((s) => row(s, false)).join('');
+    const toTick = gone.filter((s) => !s.task && canTick(s) && !slotDone(s, k)).length;
+    const pastBtn = gone.length ? '<button type="button" class="pl-past" data-act="past" ' +
+      'aria-expanded="' + open + '">' + t('Plus tôt', 'Earlier') + ' · ' + (toTick
+      ? toTick + ' ' + t('à cocher', 'to tick') : gone.length) + ICO.right + '</button>' : '';
 
-    const pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
-    const timed = tasks.filter((x) => x.start != null)
-      .sort((a, b) => a.start - b.start);
-    const untimed = tasks.filter((x) => x.start == null);
-    const all = timed.concat(untimed);
     const nClass = slots.filter((s) => s.type === 'school').length;
+    const nTask = tasks.filter((x) => !x.struck).length;
     const hol = holidayOf(k);
+    const info = [nClass ? nClass + ' ' + t('cours', nClass > 1 ? 'classes' : 'class')
+      : hol ? t('Vacances', 'Holidays') : t('Pas de cours', 'No classes')];
+    if (nTask) info.push(nTask + ' ' + (nTask > 1 ? t('tâches', 'tasks') : t('tâche', 'task')));
+    const pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
 
-    return '<div class="pl-day">' + holiAskHtml() + (hol ? holiBanner(hol, k) : '') +
-      '<div class="pl-day-head"><div>' + (isToday ? ''
-        : '<span class="pl-day-kicker">' + (future ? t('À venir', 'Upcoming')
-          : t('Passé', 'Past')) + '</span>') + '<h3>' + esc(cap(fmtLong(date))) +
-      '</h3><p>' + (nClass ? nClass + ' ' + t('cours', nClass > 1 ? 'classes'
-        : 'class') : hol ? t('Vacances', 'Holidays') : t('Pas de cours',
-        'No classes')) + ' · ' + all.length +
-      ' ' + (all.length > 1 ? t('tâches', 'tasks') : t('tâche', 'task')) +
-      '</p></div><div class="pl-ring" style="--p:' + pct + '"><b>' + pct +
-      '%</b></div></div>' +
-      (mom ? nowBarHtml(mom, nm) : '') +
+    return '<div class="pl-day' + (isToday ? ' is-today' : '') + '" data-sig="' +
+      esc(isToday ? daySig(flow, nm) : '') + '">' + holiAskHtml() +
+      (hol ? holiBanner(hol, k) : '') + (EX() ? EX().dayHtml(k) : '') +
+      '<div class="pl-day-head"><div><h3>' + esc(cap(fmtLong(date))) + '</h3><p>' +
+      info.join(' · ') + '</p></div>' + (isToday ? '' : '<button type="button" class="pl-today" ' +
+        'data-act="today">' + t("Aujourd'hui", 'Today') + '</button>') +
+      (pr.total && !future ? '<div class="pl-ring" style="--p:' + pct + '" title="' +
+        t('Faits ce jour', 'Done this day') + '"><b>' + pr.done + '/' + pr.total + '</b></div>' : '') +
+      '</div><div class="pl-side">' + (mom ? nowHtml(mom, nm, k, flow, tip) : '') +
       /* un jour passe sans tache : rien a montrer */
-      (!all.length && k < tk ? '' : '<section class="pl-todo"><div class="pl-todo-head"><h4>' +
-      t('À faire ce jour', 'To do this day') + '</h4></div>' +
-      (all.length ? '<ul class="pl-tasks">' + all.map((x) => taskRow(x, k))
-        .join('') + '</ul>' : '') + (k < tk ? '' : quickForm(k)) + '</section>') +
-      (slots.length ? '<ol class="pl-tl">' + list + '</ol>'
-        : '<p class="pl-empty">' + t('Aucun créneau ce jour.', 'No slots this day.') +
-          '</p>') + '</div>';
+      (!todo.length && k < tk ? '' : '<section class="pl-todo is-day">' +
+        (todo.length ? '<div class="pl-todo-head"><h4>' + t('À faire', 'To do') + '</h4></div>' +
+          '<ul class="pl-tasks">' + todo.map((x) => taskRow(x, k)).join('') + '</ul>' : '') +
+        (k < tk ? '' : quickForm(k) + examRow(k)) + '</section>') +
+      '</div><section class="pl-flow">' + (isToday && (rest.length || gone.length)
+        ? '<div class="pl-todo-head"><h4>' + (rest.length ? t('La suite', 'Coming up') : '') +
+          '</h4>' + pastBtn + '</div>' : '') +
+      (flow.length ? (list ? '<ol class="pl-tl">' + list + '</ol>' : '')
+        : '<p class="pl-empty">' + t('Aucun créneau ce jour.', 'No slots this day.') + '</p>') +
+      '</section></div>';
   }
 
   /* ---------- Vue Semaine ---------- */
@@ -2561,6 +2751,8 @@
         '</b>' + (hol ? '<em>' + t('Vac.', 'Hol.') + '</em>' : '') +
         '<i class="pl-wbar"><i style="transform:scaleX(' + (pct / 100) +
         ')"></i></i></button>' +
+        examsOn(k).map((x) => '<button type="button" class="pl-wex" data-act="exam" data-id="' +
+          esc(x.id) + '">' + esc(x.name) + '</button>').join('') +
         (tasks.length ? '<button type="button" class="pl-wtasks" ' +
           'data-act="openDay" data-k="' + k + '">' + tasks.filter((x) => x.done)
           .length + '/' + tasks.length + ' ' + t('tâches', 'tasks') + '</button>'
@@ -2597,6 +2789,7 @@
         (k === tk ? ' is-today' : '') + (k < tk ? ' is-past' : '') +
         '" data-act="openDay" data-k="' + k + '" aria-label="' +
         esc(fmtLong(d)) + '"><b>' + d.getDate() + '</b><span class="pl-dots">' +
+        (examsOn(k).length ? '<i class="d-ex"></i>' : '') +
         (nCls ? '<i class="d-cls"></i>' : '') +
         (tasks.length > nDone ? '<i class="d-todo"></i>' : '') +
         (nDone ? '<i class="d-done"></i>' : '') + '</span>' +
@@ -2617,7 +2810,9 @@
       '<div class="pl-mgrid">' + cells + '</div>' +
       '<div class="pl-legend">' + (holiOn() || D.config.holiCustom.length
         ? '<span><i class="d-holi"></i>' + t('Vacances', 'Holidays') + '</span>'
-        : '') + '<span><i class="d-cls"></i>' + t('Cours', 'Classes') +
+        : '') + (EX() && EX().list().length ? '<span><i class="d-ex"></i>' +
+        t('Examen', 'Exam') + '</span>' : '') +
+      '<span><i class="d-cls"></i>' + t('Cours', 'Classes') +
       '</span><span><i class="d-todo"></i>' + t('À faire', 'To do') +
       '</span><span><i class="d-done"></i>' + t('Fait', 'Done') + '</span></div>' +
       '</div><section class="pl-todo pl-up"><div class="pl-todo-head"><h4>' +
@@ -2638,18 +2833,8 @@
   function afterBoard(r) {
     /* cocher une case ne rejoue plus l'entree de toute la journee */
     ui.dir = 'n';
-    if (D.view === 'day' && dkey(ui.cursor) === todayKey()) {
-      if (ui.lastNowDay !== todayKey()) {
-        ui.lastNowDay = todayKey();
-        const now = r.querySelector('.pl-ev.is-now, .pl-nowline');
-        if (now) {
-          const b = now.getBoundingClientRect();
-          if (b.top < 70 || b.bottom > window.innerHeight * .85) {
-            requestAnimationFrame(() => scrollToNow(r));
-          }
-        }
-      }
-    }
+    const set = r.querySelector('.pl-set');
+    if (set) set.addEventListener('toggle', () => { ui.tools = set.open; });
     if (D.view === 'week') {
       const td = r.querySelector('.pl-wcol.is-today');
       const box = r.querySelector('.pl-week');
@@ -2659,49 +2844,32 @@
     }
   }
 
-  function scrollToNow(r) {
-    const now = r.querySelector('.pl-ev.is-now, .pl-nowline');
-    if (!now) return;
-    const y = now.getBoundingClientRect().top + window.scrollY -
-      window.innerHeight * .32;
-    window.scrollTo({ top: Math.max(0, y), behavior: calm() ? 'auto' : 'smooth' });
-  }
-
-  /* toutes les 30 s : creneau en cours / passe sans tout redessiner */
+  /* toutes les 30 s : le temps qui reste, sans tout redessiner */
   function tickNow() {
     const r = root();
     if (!r || r.classList.contains('hidden') || r.offsetParent === null) return;
     if (screenNow() !== 'board') return;
     if (D.view === 'week') { weekNowTick(r); return; }
     if (D.view !== 'day') return;
-    if (dkey(ui.cursor) !== todayKey()) return;
-    const nm = nowMin();
-    const slots = slotsOn(ui.cursor);
-    const mom = currentMoment(slots, nm);
-    const want = mom && mom.kind === 'slot' ? mom.s.start + '-' + mom.s.end : '';
-    const el = r.querySelector('.pl-ev[data-now]');
-    const have = el ? el.getAttribute('data-s') + '-' + el.getAttribute('data-e') : '';
-    const bar = r.querySelector('.pl-nowbar');
-    if (want !== have || !bar || (mom && !bar.classList.contains('k-' + mom.kind))) {
+    const day = r.querySelector('.pl-day.is-today');
+    if (!day) return;
+    /* minuit passe, l'app restee ouverte : on suit le nouveau jour */
+    if (dkey(ui.cursor) !== todayKey()) {
+      ui.cursor = day0();
       render();
       return;
     }
-    r.querySelectorAll('.pl-ev').forEach((ev) => {
-      ev.classList.toggle('is-past', nm >= +ev.getAttribute('data-e'));
-    });
-    if (el) {
-      const s = +el.getAttribute('data-s');
-      const e = +el.getAttribute('data-e');
-      const b = el.querySelector('.pl-ev-now i');
-      if (b) b.style.transform = 'scaleX(' + ((nm - s) / Math.max(1, e - s)).toFixed(3) + ')';
-    }
+    const nm = nowMin();
+    const flow = flowOn(ui.cursor);
+    if (day.getAttribute('data-sig') !== daySig(flow, nm)) { render(); return; }
+    const now = r.querySelector('.pl-now');
+    const mom = now && currentMoment(flow, nm);
+    if (!mom) return;
     const x = nowText(mom, nm);
-    const q = (sel) => bar.querySelector(sel);
-    q('.pl-nowbar-clock').textContent = toHHMM(nm);
-    q('.pl-nowbar-sub').textContent = x.sub;
-    q('.pl-nowbar-ring').style.setProperty('--p', x.p);
-    const lt = r.querySelector('.pl-nowline-t');
-    if (lt) lt.textContent = toHHMM(nm);
+    const lf = now.querySelector('.pl-now-left');
+    if (lf) lf.textContent = x.left;
+    const b = now.querySelector('.pl-ev-now i');
+    if (b) b.style.transform = 'scaleX(' + (x.p / 100).toFixed(3) + ')';
   }
 
 
@@ -2789,8 +2957,9 @@
           '</button></div>' : '') +
       '<div class="dlg-actions">' +
       (cur ? '<button type="button" class="ghost danger" data-x="del">' +
-        t('Supprimer', 'Delete') + '</button>' : '') +
-
+        t('Supprimer', 'Delete') + '</button><button type="button" class="ghost" ' +
+        'data-x="strike">' + (cur.struck ? t('Rétablir', 'Restore') : t('Barrer', 'Strike out')) +
+        '</button>' : '') +
       '<span class="sp"></span><button type="button" class="ghost" data-x="cancel">' +
       t('Annuler', 'Cancel') + '</button><button type="submit" class="primary" ' +
       'value="ok">' + t('Enregistrer', 'Save') + '</button></div>', (dlg) => {
@@ -2843,6 +3012,16 @@
         };
       }
       dlg.querySelector('[data-x="cancel"]').onclick = () => dlg.close();
+      const strike = dlg.querySelector('[data-x="strike"]');
+      if (strike) {
+        strike.onclick = () => {
+          cur.struck = !cur.struck;
+          if (cur.struck) setTaskDone(k, cur, false);
+          save();
+          dlg.close();
+          render();
+        };
+      }
       const del = dlg.querySelector('[data-x="del"]');
       if (del) {
         del.onclick = () => {
@@ -2942,7 +3121,7 @@
 
   /* ---------- Creneau (cours / routine / ponctuel) ---------- */
   function findSlot(k, id) {
-    return slotsOn(fromKey(k)).find((s) => s.id === id) || null;
+    return slotsOn(fromKey(k), true).find((s) => s.id === id) || null;
   }
 
   function openSlot(k, id) {
@@ -3439,7 +3618,34 @@
       }
       case 'prev': go(-1); break;
       case 'next': go(1); break;
-      case 'goNow': scrollToNow(root()); break;
+      case 'pick':
+        if (k === dkey(ui.cursor)) return;
+        ui.dir = k > dkey(ui.cursor) ? 'r' : 'l';
+        ui.cursor = fromKey(k);
+        render();
+        break;
+      case 'weekPrev': case 'weekNext': {
+        const n = a === 'weekNext' ? 7 : -7;
+        ui.dir = n > 0 ? 'r' : 'l';
+        ui.cursor = addD(ui.cursor, n);
+        render();
+        break;
+      }
+      case 'past':
+        ui.past = ui.past === dkey(ui.cursor) ? '' : dkey(ui.cursor);
+        render();
+        break;
+      case 'quickMore': {
+        /* ce qui est deja ecrit part dans la fenetre complete */
+        const q = el.closest('form').elements.q;
+        const w = readWhen(q.value);
+        const v = q.value.trim();
+        q.value = '';
+        openTask(w && w.date ? w.date : dkey(ui.cursor), null, v
+          ? { title: w ? w.title : v, start: w ? w.start : null, end: w ? w.end : null } : null);
+        break;
+      }
+      case 'exam': if (EX()) EX().open(id || null); break;
       case 'today':
         ui.dir = dkey(ui.cursor) > todayKey() ? 'l' : 'r';
         ui.cursor = day0();
@@ -3487,6 +3693,7 @@
       case 'mode': {
         const v = el.getAttribute('data-v') === 'list' ? 'list' : 'plan';
         D.mode = v;
+        if (el.getAttribute('data-view')) D.view = el.getAttribute('data-view');
         ui.screen = null;
         save();
         document.dispatchEvent(new CustomEvent('justdo:planmode', { detail: { mode: v } }));
@@ -3819,9 +4026,10 @@
   let sw = null;
   function onTouchStart(e) {
     if (screenNow() !== 'board' || e.touches.length !== 1) { sw = null; return; }
-    const v = e.target.closest('.pl-view');
+    const strip = !!e.target.closest('.pl-strip');
+    const v = strip || e.target.closest('.pl-view');
     if (!v || e.target.closest('.pl-week, input, textarea, select')) { sw = null; return; }
-    sw = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    sw = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), strip: strip };
   }
   function onTouchEnd(e) {
     if (!sw) return;
@@ -3829,10 +4037,11 @@
     const dx = p.clientX - sw.x;
     const dy = p.clientY - sw.y;
     const dt = Date.now() - sw.t;
+    const n = sw.strip ? 7 : 1;
     sw = null;
     if (dt > 600 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
     vib(6);
-    go(dx < 0 ? 1 : -1);
+    go(dx < 0 ? n : -n);
   }
 
 
@@ -3956,7 +4165,7 @@
     /* nouvelle visite : on revient sur aujourd'hui */
     if (!ui.screen) ui.cursor = day0();
     ui.dir = 'u';
-    ui.lastNowDay = null;
+    ui.past = '';
     render();
   }
 
@@ -3999,12 +4208,26 @@
   window.planReload = function () {
     D = loadData();
     repairOnLoad();
+    if (EX()) EX().reload();
     const r = root();
     if (r && !r.classList.contains('hidden') && r.style.display !== 'none') render();
   };
 
   /* lecture seule pour l'accueil : resume du jour */
   window.JustDoPlan = {
+    /* examen.js travaille sur les memes donnees, avec les memes outils */
+    core: {
+      get D() { return D; },
+      save: save, saveQuiet: saveQuiet, setTaskDone: setTaskDone, slotsOn: slotsOn, taskEnd: taskEnd, isAuto: isAuto,
+      hasRoutine: hasRoutine, openDlg: openDlg, toast: toast, vib: vib, ICO: ICO,
+      t: t, isEN: isEN, esc: esc, cap: cap, uid: uid, dkey: dkey, fromKey: fromKey, addD: addD,
+      day0: day0, todayKey: todayKey, nowMin: nowMin, toMin: toMin, toHHMM: toHHMM, fmtShort: fmtShort,
+      colOf: (x) => TYPE_COL[x.cat] || TYPE_COL.task,
+      render: () => {
+        const r = root();
+        if (r && !r.classList.contains('hidden') && r.style.display !== 'none') render();
+      }
+    },
     readWhen: readWhen,
     /* raccourcis (raccourcis.js) : ajouter une tâche tout de suite */
     addTask: function () {
@@ -4079,7 +4302,7 @@
       if (!hasRoutine() || D.mode === 'list') return null;
       const d = day0();
       const k = dkey(d);
-      const slots = slotsOn(d).filter((s) => !(s.gen && isWakeSlot(s)));
+      const slots = flowOn(d).filter((s) => !(s.gen && isWakeSlot(s)));
       const nm = nowMin();
       const m = currentMoment(slots, nm);
       if (!m) return null;
@@ -4089,14 +4312,15 @@
         typeLabel: typeLabel(x.type), color: colOf(x),
         start: toHHMM(x.start), end: toHHMM(x.end),
         startMin: x.start, endMin: x.end,
-        focus: (x.type === 'prod' || x.type === 'task') &&
-          !unitsOf(x).every((u) => isDone(k, u)) ? focusTitleOf(x, k) : null,
-        mins: x.end - x.start, ifThen: x.ifThen || '', id: x.id
+        focus: (x.type === 'prod' || x.type === 'task') && !slotDone(x, k)
+          ? (x.task ? x.title : focusTitleOf(x, k)) : null,
+        mins: x.end - x.start, ifThen: x.ifThen || '', id: x.id,
+        ref: refOf(x, k), task: !!x.task
       } : null;
       return {
         kind: m.kind, nowMin: nm, slot: pack(s),
         after: m.kind === 'slot' ? pack(slots.find((x) => x.start >= m.s.end &&
-          x !== m.s) || null) : null,
+          x !== m.s && !(x.task && (x.task.done || x.task.struck))) || null) : null,
         progress: progress(d, slotsOn(d))
       };
     },

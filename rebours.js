@@ -35,8 +35,10 @@
     const keep = list.filter((x) => daysTo(x.date) >= -7).slice(0, 12);
     localStorage.setItem(K, JSON.stringify({ list: keep, at: Date.now() }));
   }
-  const upcoming = () => load().list.filter((x) => daysTo(x.date) >= 0)
-    .sort((a, b) => daysTo(a.date) - daysTo(b.date));
+  /* les examens prepares (examen.js) comptent aussi */
+  const upcoming = () => load().list.concat(window.JustDoExam ? window.JustDoExam.list()
+    .map((x) => ({ id: 'ex:' + x.id, name: x.name, date: x.date })) : [])
+    .filter((x) => daysTo(x.date) >= 0).sort((a, b) => daysTo(a.date) - daysTo(b.date));
 
   const PRESETS = () => en()
     ? ['Final exams', 'Mock exams', 'Midterms', 'Big test', 'Holidays']
@@ -57,10 +59,10 @@
       const n = daysTo(x.date);
       return '<button type="button" class="cd-chip' + (n <= 7 ? ' near' : '') + '" data-cd="' +
         esc(x.id) + '"><b>' + esc(label(n)) + '</b><span>' + esc(x.name) + '</span></button>';
-    }).join('') + (L.length < MAX
+    }).join('') + (!L.length && window.JustDoExam ? '<button type="button" class="cd-add ex" data-cd="ex">' +
+      t('J\'ai un examen', 'I have an exam') + '</button>' : '') + (L.length < MAX
       ? '<button type="button" class="cd-add' + (L.length ? ' sm' : '') + '" data-cd="">' +
-        (L.length ? '+' : t('+ Compte à rebours (bac, contrôle, vacances…)',
-          '+ Countdown (exam, test, holidays…)')) + '</button>'
+        (L.length ? '+' : t('+ Compte à rebours', '+ Countdown')) + '</button>'
       : '');
     if (L.length) el.querySelector('.cd-add.sm') &&
       el.querySelector('.cd-add.sm').setAttribute('aria-label', t('Ajouter un compte à rebours', 'Add a countdown'));
@@ -79,6 +81,9 @@
       esc(cur ? cur.name : '') + '" placeholder="' + t('Ex. : Bac de français', 'E.g. Final exams') + '">' +
       '<div class="cd-pre">' + PRESETS().map((p) => '<button type="button" class="cd-pre-b" data-p="' +
         esc(p) + '">' + esc(p) + '</button>').join('') + '</div>' +
+      (window.JustDoExam ? '<button type="button" class="cd-exam" data-x="exam"><b>' +
+        t('C\'est un examen ?', 'Is it an exam?') + '</b> ' + t('L\'app te place les séances de révision',
+        'The app plans your study sessions') + '</button>' : '') +
       '<label class="pl-flab">' + t('Quand ?', 'When?') + '</label>' +
       '<input class="pl-input pl-wide" type="date" name="date" required value="' + esc(def) +
       '" min="' + iso(new Date()) + '">' +
@@ -98,6 +103,15 @@
       if (p) { f.elements.name.value = p.getAttribute('data-p'); return; }
       const x = e.target.closest('[data-x]');
       if (!x) return;
+      if (x.getAttribute('data-x') === 'exam') {
+        const v = f.elements.name.value.trim();
+        const g = window.JustDoExam.fromText(v) || { kind: 'controle', subj: v };
+        dlg.close();
+        window.JustDoExam.form({ kind: g.kind, subj: g.subj, date: f.elements.date.value,
+          /* la date simple est remplacee par l'examen */
+          done: () => { if (cur) { save(load().list.filter((y) => y.id !== cur.id)); paint(); } } });
+        return;
+      }
       if (x.getAttribute('data-x') === 'del') {
         save(all.filter((y) => y !== cur));
         paint();
@@ -123,7 +137,10 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('#hm-cd-slot [data-cd]');
     if (!b) return;
-    edit(b.getAttribute('data-cd') || null);
+    const id = b.getAttribute('data-cd');
+    if (id === 'ex') window.JustDoExam.open();
+    else if (id.indexOf('ex:') === 0) window.JustDoExam.open(id.slice(3));
+    else edit(id || null);
   });
   /* minuit passé, app restée ouverte : les nombres suivent */
   document.addEventListener('visibilitychange', () => { if (!document.hidden) paint(); });

@@ -254,13 +254,14 @@
         esc(L.done) + '</span>' : '';
     const focus = s && s.focus && n.kind !== 'after'
       ? '<button type="button" class="hm-now-go" data-focus="' + esc(s.focus) +
-        '" data-c="' + esc(c) + '" data-m="' + (s.mins || 0) + '">' + svg(ICO_PLAY) +
+        '" data-c="' + esc(c) + '" data-m="' + (s.mins || 0) + '" data-ref="' + esc(s.ref || '') +
+        '">' + svg(ICO_PLAY) +
         '<span>' + esc(L.focus) + '</span></button>'
       : '<button type="button" class="hm-now-go ghosty" data-home="plan">' +
         '<span>' + esc(L.openPlan) + '</span>' + svg(ICO_ARR) + '</button>';
     const ift = !s || n.kind === 'after' ? ''
       : s.ifThen ? '<div class="hm-now-if"><b>' + esc(L.ifThen) + '</b> ' + esc(s.ifThen) + '</div>'
-        : (s.type === 'prod' || s.type === 'task') && s.id
+        : (s.type === 'prod' || s.type === 'task') && s.id && !s.task
           ? '<button type="button" class="hm-now-ifadd" data-ifedit="' + esc(s.id) + '">+ ' +
             esc(L.ifAdd) + '</button>' : '';
     const after = n.after
@@ -455,6 +456,7 @@
   let lastTrk = '';
   let lastLow = '';
   let lastTop = '';
+  let lastEx = '';
   let lastFact = null;
   function paintLive(force) {
     const lang = app.lang() === 'en' ? 'en' : 'fr';
@@ -466,6 +468,18 @@
       if (force || h !== lastNow) {
         lastNow = h;
         nb.innerHTML = h;
+      }
+    }
+    const eb = sec.querySelector('#hm-ex-slot');
+    if (eb && window.JustDoExam) {
+      const n = nowData();
+      const h = window.JustDoExam.homeHtml(n && n.kind === 'slot' && n.slot ? n.slot.id : '');
+      if (force || h !== lastEx) {
+        lastEx = h;
+        eb.innerHTML = h;
+        /* le jour de l'examen, rien ne passe avant */
+        if (/is-day/.test(h)) sec.querySelector('#hm-top-slot').before(eb);
+        else nb.after(eb);
       }
     }
     const tb = sec.querySelector('#hm-top-slot');
@@ -612,6 +626,7 @@
       '</div>' +
       '<div id="hm-top-slot" class="hm-slot"></div>' +
       '<div id="hm-now-slot" class="hm-slot"></div>' +
+      '<div id="hm-ex-slot" class="hm-slot"></div>' +
       featBlock +
       '<div id="hm-log-slot" class="hm-slot"></div>' +
       '<div id="hm-trk-slot" class="hm-slot"></div>' +
@@ -708,7 +723,7 @@
         const m = +f.dataset.m || 0;
         morph(f.closest('.hm-now'), () => window.pomoFocus({
           title: f.dataset.focus, color: f.dataset.c,
-          est: m ? Math.max(1, Math.round(m / 30)) : 1
+          est: m ? Math.max(1, Math.round(m / 30)) : 1, ref: f.dataset.ref || ''
         }));
       }
       return;
@@ -755,6 +770,7 @@
   }, 80);
   document.addEventListener('justdo:action', onAct);
   document.addEventListener('justdo:entry', onAct);
+  document.addEventListener('justdo:exam', onAct);
 
   /* l'heure avance : la carte "En ce moment" suit */
   setInterval(() => {

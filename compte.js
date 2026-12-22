@@ -453,6 +453,16 @@
           });
         });
         plan.someday = sd;
+        /* examens (examen.js) : reunis ; le resultat note reste */
+        var exs = [], exBy = {};
+        [base.exams, other.exams].forEach(function (l) {
+          (Array.isArray(l) ? l : []).forEach(function (x) {
+            if (!x || !x.id || gone[x.id]) return;
+            if (!exBy[x.id]) { exBy[x.id] = x; exs.push(x); }
+            else if (!exBy[x.id].res && x.res) exBy[x.id].res = x.res;
+          });
+        });
+        plan.exams = exs;
         /* coches : reunies ; une coche retiree en dernier reste retiree */
         plan.done = plan.done || {};
         Object.keys(other.done || {}).concat(Object.keys(plan.done)).forEach(function (k) {

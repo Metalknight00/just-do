@@ -3,7 +3,7 @@
    Réseau d'abord : on demande toujours le fichier au serveur,
    la copie du cache ne sert que hors ligne.
    ==================================================================== */
-const CACHE_NAME = 'justdo-cache-v1.9.1';
+const CACHE_NAME = 'justdo-cache-v1.10.0';
 const ASSETS = [
   './',
   './index.html',
@@ -32,6 +32,7 @@ const ASSETS = [
   './rangs.js',
   './compte.js',
   './planning.js',
+  './examen.js',
   './bilan.js',
   './accueil.js',
   './maj.js',
