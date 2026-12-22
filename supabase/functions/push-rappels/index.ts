@@ -11,7 +11,7 @@ const SITE = "https://metalknight00.github.io/just-do/";
 
 type Row = {
   endpoint: string; p256dh: string; auth: string; lang: string;
-  streak: number; kind: "serie" | "bilan"; local_day: string;
+  streak: number; kind: "serie" | "bilan" | "voeu" | "focus" | "brk"; local_day: string;
 };
 
 function b64url(bytes: Uint8Array): string {
@@ -41,6 +41,28 @@ function serviceKey(): string {
 
 function message(r: Row) {
   const en = r.lang === "en";
+  if (r.kind === "focus") {
+    return {
+      kind: "focus", title: en ? "Focus done. Take a break!" : "Focus terminé. Pause !",
+      body: en ? "Well done. Breathe, stretch, drink some water." : "Bien joué. Respire, étire-toi, bois un peu d'eau.",
+      tag: "justdo-pomo", url: "./#pomo",
+    };
+  }
+  if (r.kind === "brk") {
+    return {
+      kind: "brk", title: en ? "Break's over. Back to work!" : "Pause finie. Au travail !",
+      body: en ? "Your next focus is waiting for you." : "Ton prochain focus t'attend.",
+      tag: "justdo-pomo", url: "./#pomo",
+    };
+  }
+  if (r.kind === "voeu") {
+    // le texte de l'objectif est ajouté par le téléphone (jamais stocké sur le serveur)
+    return {
+      kind: "voeu", title: en ? "Remember why you do it" : "Rappelle-toi pourquoi tu le fais",
+      body: en ? "Today, one action counts. Open Just do." : "Aujourd'hui, une action compte. Ouvre Just do.",
+      tag: "justdo-voeu", url: "./#home",
+    };
+  }
   if (r.kind === "bilan") {
     return {
       title: en ? "Your weekly recap is ready" : "Ton bilan de la semaine est prêt",
@@ -127,11 +149,17 @@ Deno.serve(async (req) => {
       await webpush.sendNotification(
         { endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } },
         JSON.stringify(message(r)),
-        { TTL: 4 * 3600, urgency: "normal" },
+        r.kind === "focus" || r.kind === "brk"
+          ? { TTL: 300, urgency: "high" }
+          : { TTL: 4 * 3600, urgency: "normal" },
       );
       sent++;
-      const field = r.kind === "bilan" ? "last_bilan" : "last_sent";
-      await sb.from("push_subs").update({ [field]: r.local_day, fails: 0 }).eq("endpoint", r.endpoint);
+      const upd: Record<string, unknown> = { fails: 0 };
+      if (r.kind === "bilan") upd.last_bilan = r.local_day;
+      else if (r.kind === "serie") upd.last_sent = r.local_day;
+      else if (r.kind === "voeu") upd.last_goal = r.local_day;
+      else { upd.timer_end = null; upd.timer_kind = null; }
+      await sb.from("push_subs").update(upd).eq("endpoint", r.endpoint);
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
       if (code === 404 || code === 410) {

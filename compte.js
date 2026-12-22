@@ -17,6 +17,10 @@
   var K_AUTH = 'justdo-auth-session';
   var K_LOCAL = 'justdo-local-profile';
   var K_RELOAD = 'justdo-sync-reload';
+  /* { rev, hash, at } : version du Cloud et empreinte du local au dernier
+     echange, date de la derniere lecture complete. Permet de ne rien
+     telecharger quand rien n'a bouge. */
+  var K_META = 'justdo-sync-meta';
 
   var SYNC_KEYS = [
     'justdo-data',
@@ -32,6 +36,7 @@
     'justdo-pomo-stats',
     'justdo-rank-max',
     'justdo-discipline-plan',
+    'justdo-serie',
     'justdo-lang'
   ];
   // Cles dont un changement local doit partir vers le Cloud (l'etat du
@@ -506,42 +511,39 @@
         }));
     }
 
-    // Pomodoros termines (points des rangs, serie, bilan) : on garde le
-    // maximum de chaque jour, pour ne jamais compter deux fois la meme
-    // session. byDay et history = sessions par jour, minByDay = minutes
-    // par jour, bySubj = minutes par jour et par matiere.
-    var lPomo = isObj(localSnap['justdo-pomo-stats'])
-      ? localSnap['justdo-pomo-stats'] : {};
-    var cPomo = isObj(cloudSnap['justdo-pomo-stats'])
-      ? cloudSnap['justdo-pomo-stats'] : {};
-    if (lPomo.sessions || cPomo.sessions ||
-        lPomo.totalMinutes || cPomo.totalMinutes) {
-      var maxDays = function (a, b) {
-        var x = isObj(a) ? a : {}, y = isObj(b) ? b : {};
-        var out = {};
-        union(y, x).forEach(function (d) {
-          out[d] = Math.max(Number(y[d]) || 0, Number(x[d]) || 0);
-        });
-        return out;
-      };
-      var byDay = maxDays(lPomo.byDay, cPomo.byDay);
-      var daySum = 0;
-      Object.keys(byDay).forEach(function (d) { daySum += byDay[d]; });
-      var lS = isObj(lPomo.bySubj) ? lPomo.bySubj : {};
-      var cS = isObj(cPomo.bySubj) ? cPomo.bySubj : {};
-      var bySubj = {};
-      union(cS, lS).forEach(function (d) {
-        bySubj[d] = maxDays(lS[d], cS[d]);
-      });
-      writeJSON('justdo-pomo-stats', {
-        totalMinutes: Math.max(Number(lPomo.totalMinutes) || 0,
-          Number(cPomo.totalMinutes) || 0),
-        sessions: Math.max(Number(lPomo.sessions) || 0,
-          Number(cPomo.sessions) || 0, daySum),
-        byDay: byDay,
-        minByDay: maxDays(lPomo.minByDay, cPomo.minByDay),
-        history: maxDays(lPomo.history, cPomo.history),
-        bySubj: bySubj
+    /* Pomodoros termines (points des rangs, serie, bilan) : chaque
+       appareil a son compte, on additionne sans jamais compter deux fois
+       la meme session (JustDoPomoStats, rangs.js). */
+    var lPomo = localSnap['justdo-pomo-stats'];
+    var cPomo = cloudSnap['justdo-pomo-stats'];
+    if ((lPomo || cPomo) && window.JustDoPomoStats) {
+      writeJSON('justdo-pomo-stats',
+        window.JustDoPomoStats.merge(lPomo || {}, cPomo || {}));
+    }
+
+    /* La serie (serie.js) : seul son point de depart est stocke ; s'il
+       n'est pas le meme sur les deux appareils, les points different
+       (multiplicateur). On garde celui qui part le plus tot. */
+    var lSe = localSnap['justdo-serie'];
+    var cSe = cloudSnap['justdo-serie'];
+    var okSe = function (x) { return !!x && typeof x === 'object' && x.v === 1; };
+    var seedStart = function (x) {
+      var sd = x && x.seed;
+      if (!sd || typeof sd.date !== 'string' || typeof sd.count !== 'number') {
+        return Infinity;
+      }
+      var d = new Date(sd.date + 'T00:00:00').getTime();
+      return isNaN(d) ? Infinity : d - (sd.count - 1) * 864e5;
+    };
+    if (okSe(cSe) || okSe(lSe)) {
+      var se1 = okSe(lSe) ? lSe : null;
+      var se2 = okSe(cSe) ? cSe : null;
+      var keep = !se1 ? se2 : !se2 ? se1
+        : (seedStart(se2) < seedStart(se1) ? se2 : se1);
+      writeJSON('justdo-serie', {
+        v: 1,
+        seed: keep.seed || null,
+        best: Math.max((se1 && se1.best) || 0, (se2 && se2.best) || 0)
       });
     }
 
@@ -569,8 +571,20 @@
         };
         // Taches : pour chaque tache, la version modifiee le plus
         // recemment gagne (cochee, barree, titre, jour) ; une tache
-        // supprimee apres sa derniere modification ne revient pas.
-        var rem = maxMap(lP.removed, cP.removed);
+        // supprimee apres sa derniere modification ne revient pas. Les
+        // taches « plus tard » (someday) comptent comme un jour a part.
+        // Avant la v1.8.0, « removed » gardait les taches supprimees ;
+        // depuis, elles sont dans « deleted », et « removed » (cles avec
+        // un « | ») garde les propositions retirees de la semaine.
+        var keysOf = function (m, gen) {
+          var out = {};
+          Object.keys(isObj(m) ? m : {}).forEach(function (k) {
+            if ((k.indexOf('|') >= 0) === gen) out[k] = m[k];
+          });
+          return out;
+        };
+        var rem = maxMap(maxMap(lP.deleted, cP.deleted),
+          maxMap(keysOf(lP.removed, false), keysOf(cP.removed, false)));
         var best = {};
         var eachTask = function (fn) {
           [plan, other].forEach(function (p) {
@@ -579,22 +593,39 @@
                 if (x && x.id) fn(x, k);
               });
             });
+            (Array.isArray(p.someday) ? p.someday : []).forEach(function (x) {
+              if (x && x.id) fn(x, 'someday');
+            });
           });
         };
+        // meme date de modification : la tache deja reportee au lendemain
+        // (late) gagne, sinon elle ferait des allers-retours
         eachTask(function (x, k) {
           var o = best[x.id];
-          if (!o || tsOf(x) > tsOf(o.x)) best[x.id] = { x: x, k: k };
+          if (!o || tsOf(x) > tsOf(o.x) || (tsOf(x) === tsOf(o.x) &&
+              (Number(x.late) || 0) > (Number(o.x.late) || 0))) {
+            best[x.id] = { x: x, k: k };
+          }
         });
         var ag = {};
+        var sd = [];
         eachTask(function (x) {
           var b = best[x.id];
           if (!b || b.used) return;
           b.used = true;
           if ((rem[x.id] || 0) >= tsOf(b.x) && rem[x.id]) return;
-          (ag[b.k] || (ag[b.k] = [])).push(b.x);
+          if (b.k === 'someday') sd.push(b.x);
+          else (ag[b.k] || (ag[b.k] = [])).push(b.x);
         });
         plan.agenda = ag;
-        plan.removed = rem;
+        plan.someday = sd;
+        plan.deleted = rem;
+        plan.removed = keysOf(base.removed, true);
+        // liste ou planning : choix garde si la copie la plus recente vient
+        // d'une version qui ne le connait pas
+        if (plan.mode === undefined && other.mode !== undefined) {
+          plan.mode = other.mode;
+        }
         // Coches des creneaux : le changement le plus recent gagne (un
         // creneau decoche sur un appareil ne se recoche plus tout seul).
         var lTs = isObj(lP.doneTs) ? lP.doneTs : {};
@@ -637,14 +668,12 @@
     return stableStr(collectSnapshot()) !== before;
   }
 
+  /* Chaque page relit les donnees fusionnees, sans recharger l'appli */
   function refreshAppUI() {
-    if (typeof window.rangsRefresh === 'function') window.rangsRefresh();
     if (typeof window.planReload === 'function') window.planReload();
-    var pv = document.getElementById('pomo-view');
-    if (typeof window.pomoShow === 'function' && pv &&
-        !pv.classList.contains('hidden')) {
-      window.pomoShow();
-    }
+    if (typeof window.pomoReload === 'function') window.pomoReload();
+    if (typeof window.rangsRefresh === 'function') window.rangsRefresh();
+    if (window.justdoApp && window.justdoApp.reload) window.justdoApp.reload();
     paintChip();
   }
 
@@ -720,12 +749,26 @@
     });
   }
 
-  function dropSession() {
+  /* Plus de compte sur cet appareil (deconnexion, session expiree, compte
+     supprime) : on oublie la session et l'etat de la synchro, et le serveur
+     n'envoie plus ici les rappels du planning de ce compte (notif.js). */
+  function forgetSession() {
     session = null;
     syncedOnce = false;
+    clearTimeout(pushTimer);
+    clearTimeout(gentleT);
+    pushTimer = gentleT = null;
+    localStorage.removeItem(K_AUTH);
+    localStorage.removeItem(K_META);
+    if (window.JustDoNotif && window.JustDoNotif.unlink) {
+      try { window.JustDoNotif.unlink(); } catch (e) {}
+    }
+  }
+
+  function dropSession() {
+    forgetSession();
     lostNotice = true;
     authMode = 'login';
-    localStorage.removeItem(K_AUTH);
     paintChip();
   }
 
@@ -780,7 +823,8 @@
      partir avant : il recreerait la copie. */
   function deleteAccount() {
     clearTimeout(pushTimer);
-    pushTimer = null;
+    clearTimeout(gentleT);
+    pushTimer = gentleT = null;
     return authFetch(SB_URL + '/rest/v1/rpc/delete_my_account', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -790,20 +834,41 @@
     });
   }
 
-  function fetchProfile() {
+  /* Lit le profil du Cloud. known : version deja connue de cet appareil ;
+     si le Cloud a toujours la meme, le serveur repond une liste vide
+     (quelques octets au lieu de toutes les donnees) et on renvoie
+     undefined. Une copie sans version (envoyee avant la v1.8.0) est
+     toujours lue. */
+  function fetchProfile(known) {
     if (!session || !session.access_token || !session.user) {
       return Promise.resolve(null);
     }
-    var uid = encodeURIComponent(session.user.id);
-    return authFetch(
-      SB_URL + '/rest/v1/profiles?id=eq.' + uid + '&select=*',
-      { method: 'GET' }
-    ).then(function (r) {
+    var url = SB_URL + '/rest/v1/profiles?id=eq.' +
+      encodeURIComponent(session.user.id) + '&select=*' +
+      (known ? '&or=(app_data->>_rev.is.null,app_data->>_rev.neq.' +
+        encodeURIComponent(known) + ')' : '');
+    return authFetch(url, { method: 'GET' }).then(function (r) {
       if (!r.ok) throw mkErr('srv', r.status);
       return r.json();
     }).then(function (rows) {
-      return Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (Array.isArray(rows) && rows[0]) return rows[0];
+      return known ? undefined : null;
     });
+  }
+
+  /* Empreinte des donnees synchronisees (sans l'etat du minuteur, qui
+     change chaque seconde, ni la langue, propre a l'appareil) */
+  function hashSnap(snap) {
+    var o = {};
+    PUSH_KEYS.forEach(function (k) {
+      if (snap[k] !== undefined) o[k] = snap[k];
+    });
+    var str = stableStr(o);
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) {
+      h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    }
+    return (h >>> 0).toString(36) + '.' + str.length;
   }
 
   function pushProfile(pseudoOverride) {
@@ -813,62 +878,143 @@
     var pseudo = (pseudoOverride !== undefined
       ? pseudoOverride
       : (session.pseudo || localProf.pseudo || '')).trim().slice(0, 40);
+    var snap = collectSnapshot();
+    var hash = hashSnap(snap);
+    var rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     var payload = {
       id: session.user.id,
       email: session.user.email || '',
       pseudo: pseudo,
-      app_data: collectSnapshot()
+      app_data: Object.assign({}, snap, { _rev: rev })
     };
+    /* return=minimal : le serveur ne renvoie pas toute la copie */
     return authFetch(SB_URL + '/rest/v1/profiles?on_conflict=id', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates,return=representation'
+        'Prefer': 'resolution=merge-duplicates,return=minimal'
       },
       body: JSON.stringify(payload)
     }).then(function (r) {
       if (!r.ok) throw mkErr('srv', r.status);
-      return r.json();
-    }).then(function (rows) {
-      var row = Array.isArray(rows) && rows[0] ? rows[0] : null;
-      if (row && session) {
-        session.pseudo = row.pseudo || pseudo;
-        session.is_premium = !!row.is_premium;
+      var m = readJSON(K_META, null) || {};
+      writeJSON(K_META, { rev: rev, hash: hash, at: m.at || 0 });
+      if (session && session.pseudo !== pseudo) {
+        session.pseudo = pseudo;
         writeJSON(K_AUTH, session);
       }
-      return row;
+      return true;
     });
   }
 
-  /* Lit le cloud, fusionne, puis envoie. Renvoie true si le local a change.
-     onMerged(changed) : appele des la fusion, avant l'envoi. */
-  function syncWithCloud(pseudoOverride, onMerged) {
+  /* Une fenetre ouverte ou un texte en cours de saisie : on ne touche pas
+     aux donnees affichees pendant ce temps. */
+  function uiBusy() {
+    if (document.querySelector('dialog[open]')) return true;
+    var a = document.activeElement;
+    if (!a || !a.tagName) return false;
+    if (a.tagName === 'SELECT' || a.isContentEditable) return true;
+    return (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' &&
+      !/^(checkbox|radio|button|range|file)$/.test(a.type))) && !!a.value;
+  }
+
+  /* Lit le cloud, fusionne, puis envoie si l'appareil a quelque chose de
+     plus. Renvoie true si le local a change.
+     onMerged(changed) : appele des la fusion, avant l'envoi.
+     quick : si le Cloud n'a pas bouge depuis le dernier echange, rien
+     n'est telecharge (une fois par jour, on relit tout quand meme).
+     gentle : synchro pendant l'utilisation ; si une fenetre est ouverte,
+     la fusion attend (nouvel essai 5 s plus tard). */
+  var lastSync = 0;
+  var gentleT = null;
+  function doSync(o) {
     if (!session || !session.access_token) return Promise.resolve(false);
     var changed = false;
-    return fetchProfile().then(function (prof) {
-      if (prof && prof.app_data) {
-        changed = mergeSnapshot(prof.app_data);
+    var waiting = false;
+    var meta = readJSON(K_META, null) || {};
+    var known = o.quick && meta.rev && Date.now() - (meta.at || 0) < 864e5
+      ? meta.rev : '';
+    lastSync = Date.now();
+    return fetchProfile(known).then(function (prof) {
+      if (prof && o.gentle && uiBusy()) {
+        waiting = true;
+        clearTimeout(gentleT);
+        gentleT = setTimeout(quickSync, 5000);
+        return null;
       }
-      if (onMerged) onMerged(changed);
-      var pName = pseudoOverride !== undefined
-        ? pseudoOverride
+      var cloud = prof && isObj(prof.app_data) ? prof.app_data : null;
+      if (cloud) changed = mergeSnapshot(cloud);
+      if (prof && session) {
+        session.is_premium = !!prof.is_premium;
+        writeJSON(K_AUTH, session);
+      }
+      if (o.onMerged) o.onMerged(changed);
+      /* pendant l'utilisation, la page suit tout de suite : une saisie
+         faite juste apres partirait sinon de l'ancienne copie */
+      if (changed && o.gentle) refreshAppUI();
+      var pName = o.pseudo !== undefined
+        ? o.pseudo
         : (prof && prof.pseudo) || session.pseudo ||
           localProf.pseudo || '';
-      return pushProfile(pName);
+      var hash = hashSnap(collectSnapshot());
+      if (prof === undefined && hash === meta.hash) return null;
+      /* rien de plus que le Cloud : inutile de renvoyer la meme copie (et
+         de faire croire a l'autre appareil qu'il y a du nouveau) */
+      if (cloud && cloud._rev && hashSnap(cloud) === hash &&
+          (prof.pseudo || '') === pName.trim().slice(0, 40)) {
+        writeJSON(K_META, { rev: cloud._rev, hash: hash, at: Date.now() });
+        if (session.pseudo !== prof.pseudo) {
+          session.pseudo = prof.pseudo;
+          writeJSON(K_AUTH, session);
+        }
+        return null;
+      }
+      return pushProfile(pName).then(function () {
+        if (prof === undefined) return;
+        var m = readJSON(K_META, null) || {};
+        m.at = Date.now();
+        writeJSON(K_META, m);
+      });
     }).then(function () {
-      syncedOnce = true;
-      refreshAppUI();
+      if (!waiting) syncedOnce = true;
+      if (changed && !o.gentle) refreshAppUI();
+      else paintChip();
       return changed;
     }).catch(function (e) {
       if (e && e.code === 'expired') dropSession();
       throw e;
     });
   }
+  function syncWithCloud(pseudoOverride, onMerged) {
+    return doSync({ pseudo: pseudoOverride, onMerged: onMerged });
+  }
 
-  /* Envoi differe : on attend que l'utilisateur ait fini ses changements
-     (1,5 s) avant d'envoyer une seule copie au Cloud. Jamais avant la
-     premiere fusion, sinon une copie locale incomplete ecraserait le Cloud. */
+  /* ---------- Synchro pendant l'utilisation ----------
+     - apres un changement : envoi 1,5 s plus tard, quand la personne a
+       fini (schedulePush). Jamais avant la premiere fusion, sinon une copie
+       locale incomplete ecraserait le Cloud ;
+     - en revenant sur l'appli : on recupere ce que l'autre appareil a
+       envoye entre-temps, sans recharger la page ;
+     - en la quittant : ce qui attend encore part tout de suite. */
   var pushTimer = null;
+  var quickP = null;
+  var launched = false;   // premiere synchro terminee (reussie ou non)
+  function quickSync() {
+    if (!session || !session.access_token || pwReset) {
+      return Promise.resolve(false);
+    }
+    if (quickP) return quickP;
+    clearTimeout(gentleT);
+    gentleT = null;
+    quickP = doSync({ quick: true, gentle: true }).then(function (c) {
+      quickP = null;
+      return c;
+    }, function () {
+      quickP = null;
+      return false;
+    });
+    return quickP;
+  }
   function schedulePush(delay) {
     if (!session || !session.access_token || !syncedOnce) return;
     clearTimeout(pushTimer);
@@ -878,9 +1024,21 @@
     if (!pushTimer) return;
     clearTimeout(pushTimer);
     pushTimer = null;
-    pushProfile().catch(function (err) {
-      if (err && err.code === 'expired') dropSession();
-    });
+    if (document.visibilityState === 'hidden') {
+      /* l'appli se ferme peut-etre : un seul envoi, sans relire le Cloud
+         (l'autre appareil garde ses changements et les refusionnera) */
+      pushProfile().catch(function (err) {
+        if (err && err.code === 'expired') dropSession();
+      });
+      return;
+    }
+    if (quickP) { schedulePush(); return; }   // une synchro est en cours
+    quickSync();
+  }
+  function onReturn() {
+    if (!launched || document.visibilityState === 'hidden') return;
+    if (Date.now() - lastSync < 30000) return;
+    quickSync();
   }
 
   /* Recharge la page apres une synchro qui a change les donnees.
@@ -1424,10 +1582,8 @@
         deleteAccount().then(function () {
           busy = false;
           delAsk = false;
-          session = null;
-          syncedOnce = false;
+          forgetSession();
           authMode = 'signup';
-          localStorage.removeItem(K_AUTH);
           msgState = { type: 'ok', text: t('okDeleted') };
           paintChip();
           renderDialog();
@@ -1455,9 +1611,7 @@
     var outBtn = dlg.querySelector('#acc-out');
     if (outBtn) {
       outBtn.onclick = function () {
-        session = null;
-        syncedOnce = false;
-        localStorage.removeItem(K_AUTH);
+        forgetSession();
         msgState = null;
         paintChip();
         renderDialog();
@@ -1595,6 +1749,16 @@
     if (session && session.access_token && !already) {
       window.JustDoBootHold = new Promise(function (res) { release = res; });
     }
+    /* la fenetre des nouveautes (maj.js) et l'envoi des rappels du planning
+       (planning.js) attendent la fin de cette premiere synchro */
+    window.JustDoSyncPending = !!(session && session.access_token);
+    var finished = function () {
+      if (launched) return;
+      launched = true;
+      window.JustDoSyncPending = false;
+      document.dispatchEvent(new CustomEvent('justdo:synced'));
+    };
+    setTimeout(finished, 15000);
     var link = readLinkHash();
     var linkStep = link && link.access_token
       ? sessionFromLink(link)
@@ -1617,6 +1781,7 @@
       if (!session || !session.access_token) {
         setPwReset(false);
         release();
+        finished();
         return;
       }
       paintChip();
@@ -1624,28 +1789,34 @@
       // synchro suit (elle peut recharger la page).
       if (pwReset) {
         release();
+        finished();
         openDialog();
         return;
       }
       var merged = false;
-      syncWithCloud(undefined, function (changed) {
+      doSync({ quick: true, onMerged: function (changed) {
         merged = changed;
         // Rien de nouveau : l'appli s'affiche sans attendre l'envoi
         if (!changed) release();
-      }).then(function (changed) {
+      } }).then(function (changed) {
         if (changed && !already) {
           reloadOnce();
           return;
         }
         release();
+        finished();
         if (fromLink) notice('ok', 'okConfirmed');
       }).catch(function () {
         // Envoi rate apres une fusion qui a change les donnees : on
         // recharge quand meme, pour afficher les donnees fusionnees.
-        if (merged && !already) reloadOnce();
-        else release();
+        if (merged && !already) {
+          reloadOnce();
+          return;
+        }
+        release();
+        finished();
       });
-    }).catch(function () { release(); });
+    }).catch(function () { release(); finished(); });
     // Toute donnee synchronisee enregistree par l'appli (saisie, reglage,
     // tache, Pomodoro termine...) part vers le Cloud peu apres. Avant,
     // seuls quelques boutons declenchaient l'envoi : les reglages et les
@@ -1658,9 +1829,15 @@
       };
     }
     // En quittant l'appli (onglet cache, appli en arriere-plan), on envoie
-    // tout de suite ce qui attend encore.
+    // tout de suite ce qui attend encore ; en y revenant, on recupere ce que
+    // l'autre appareil a change.
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') flushPush();
+      else onReturn();
+    });
+    window.addEventListener('focus', onReturn);
+    window.addEventListener('online', function () {
+      if (launched) quickSync();
     });
   }
 
@@ -1674,6 +1851,8 @@
      sa session. */
   window.JustDoAuth = {
     pushCloud: function () { schedulePush(); },
+    /* relit le Cloud s'il a change (rappels du planning) */
+    refresh: function () { return launched ? quickSync() : Promise.resolve(false); },
     url: SB_URL,
     key: SB_KEY,
     user: function () {

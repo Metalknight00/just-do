@@ -148,8 +148,10 @@
     const gym = keys.map((k) => {
       const e = gymM[k];
       if (!e) return null;
-      const s = sess.find((x) => x.id === e.cat);
-      return { name: s ? s.name : '', color: s && /^#[0-9a-f]{6}$/i.test(s.color)
+      /* plusieurs activites possibles le meme jour (cats) */
+      const ids = Array.isArray(e.cats) && e.cats.length ? e.cats : [e.cat];
+      const s = sess.find((x) => x.id === ids[0]);
+      return { name: s ? s.name : '', n: ids.length, color: s && /^#[0-9a-f]{6}$/i.test(s.color)
         ? s.color : '#ff6b6b' };
     });
     /* minutes par jour : minByDay sur ce site (byDay = sessions, 25 min
@@ -183,7 +185,7 @@
       sleepAvg: slept.length ? slept.reduce((a, b) => a + b, 0) / slept.length : 0,
       sleepN: slept.length,
       sleepGood: slept.filter((v) => v >= 7 && v <= 9).length,
-      gymN: gym.filter(Boolean).length,
+      gymN: gym.reduce((a, g) => a + (g ? g.n || 1 : 0), 0),
       focusMin: focusMin, subjects: subjects,
       plan: pTot ? Math.round(pDone / pTot * 100) : null,
       points: window.rangsWeekPoints ? window.rangsWeekPoints(keys) : 0,

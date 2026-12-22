@@ -144,7 +144,7 @@ button.pg-card { cursor: pointer; }
 /* ---------- Voeu : « +1 vote » ---------- */
 .voeu-toast {
   position: fixed; left: 50%; z-index: 9200;
-  top: calc(14px + env(safe-area-inset-top, 0px));
+  top: calc(62px + env(safe-area-inset-top, 0px)); /* sous le badge de série, qui change au même moment */
   transform: translate(-50%, -20px); opacity: 0; pointer-events: none;
   padding: 9px 16px; border-radius: 99px;
   background: rgba(154, 164, 255, .95); color: #0b0b18;

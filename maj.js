@@ -397,8 +397,10 @@
       '</g></svg></div>';
   }
 
+  /* La fenetre reste tant que « Compris » n'est pas touche : un clic a
+     cote ou Echap ne la ferment pas. */
   function onKey(e) {
-    if (e.key === 'Escape') close();
+    if (e.key === 'Escape') e.preventDefault();
   }
 
   function close() {
@@ -449,11 +451,14 @@
 
     document.body.appendChild(overlay);
 
-    overlay.addEventListener('click', function (e) {
-      if (e.target === overlay) close();
-    });
     var ok = overlay.querySelector('#maj-ok');
-    ok.addEventListener('click', close);
+    /* vue seulement quand elle a ete lue : si la page se recharge avant
+       (synchro du compte), elle revient au lancement suivant */
+    ok.addEventListener('click', function () {
+      if (seenOnClose) setSeen(seenOnClose);
+      seenOnClose = null;
+      close();
+    });
     document.addEventListener('keydown', onKey);
 
     requestAnimationFrame(function () {
@@ -464,7 +469,11 @@
     });
   }
 
+  var seenOnClose = null;
+
   function canShow() {
+    /* synchro du compte en cours : elle peut recharger la page */
+    if (window.JustDoSyncPending) return false;
     var app = document.getElementById('app');
     if (!app || app.classList.contains('hidden')) return false;
     var ls = document.getElementById('lang-screen');
@@ -487,9 +496,9 @@
       tries++;
       if (canShow()) {
         clearInterval(timer);
-        setSeen(latest);
+        seenOnClose = latest;
         show(list);
-      } else if (tries >= 15) {
+      } else if (tries >= 40) {
         clearInterval(timer);
       }
     }, 1000);

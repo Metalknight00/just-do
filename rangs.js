@@ -1090,46 +1090,208 @@
     updateTopChip();
   }
 
-  /* Appele par le Pomodoro (pomodoro.js) a la fin de chaque session de
-     concentration : seul endroit qui ecrit les statistiques.
-     byDay et history = sessions par jour (history est lu par la serie,
-     le voeu et le classement), minByDay = minutes par jour, bySubj =
-     minutes par jour et par matiere (bilan de la semaine). */
-  window.rangsLogPomo = function (minutes, subj) {
-    var s = safeParse(K_POMO, null);
-    if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
-    var obj = function (v) {
-      return v && typeof v === "object" && !Array.isArray(v) ? v : {};
-    };
-    var day = fmtDate(new Date());
-    var min = Math.max(1, parseInt(minutes, 10) || 0);
-    var byDay = obj(s.byDay);
-    var before = parseInt(byDay[day], 10) || 0;
-    byDay[day] = before + 1;
-    // Les sessions du jour terminees avant les statistiques comptent 25 min.
-    var minByDay = obj(s.minByDay);
-    if (minByDay[day] == null) minByDay[day] = before * 25;
-    minByDay[day] = (Number(minByDay[day]) || 0) + min;
-    var history = obj(s.history);
-    Object.keys(byDay).forEach(function (d) {
-      history[d] = Math.max(parseInt(history[d], 10) || 0,
-        parseInt(byDay[d], 10) || 0);
-    });
-    var bySubj = obj(s.bySubj);
-    if (subj) {
-      var sd = obj(bySubj[day]);
-      var name = String(subj).slice(0, 80);
-      sd[name] = (Number(sd[name]) || 0) + min;
-      bySubj[day] = sd;
+  /* ===== Statistiques du Pomodoro (justdo-pomo-stats) =====
+     Champs lus par le reste de l'appli : sessions, totalMinutes, byDay et
+     history = sessions par jour (history est lu par la serie, le voeu et le
+     classement), minByDay = minutes par jour, bySubj = minutes par jour et
+     par matiere (bilan de la semaine).
+     v2 (v1.8.0) : avant, la synchro gardait le plus grand nombre de sessions
+     de chaque jour, donc 3 Pomodoros sur le telephone et 2 sur l'ordinateur
+     le meme jour donnaient 3 au lieu de 5. Maintenant chaque appareil a son
+     propre compte (dev[id] : h = sessions, m = minutes, s = matieres), et les
+     champs ci-dessus sont la somme : base (avant la v2) + appareils.
+     Une copie ecrite par une ancienne version sert de plancher : le total ne
+     descend jamais en dessous de ce qu'elle montre. */
+  var PS = (function () {
+    var K_DEV = "justdo-device";
+    function obj(x) {
+      return x && typeof x === "object" && !Array.isArray(x) ? x : {};
     }
-    var rec = Object.assign({}, s, {
-      sessions: (parseInt(s.sessions, 10) || 0) + 1,
-      totalMinutes: (parseInt(s.totalMinutes, 10) || 0) + min,
-      byDay: byDay,
-      minByDay: minByDay,
-      history: history,
-      bySubj: bySubj
-    });
+    function int(x) { return Math.max(0, parseInt(x, 10) || 0); }
+    function devId() {
+      var d = "";
+      try { d = localStorage.getItem(K_DEV) || ""; } catch (e) { d = ""; }
+      if (!/^[a-z0-9]{6,20}$/.test(d)) {
+        d = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        try { localStorage.setItem(K_DEV, d); } catch (e) { /* plein */ }
+      }
+      return d;
+    }
+    function nums(m) {
+      var o = {};
+      Object.keys(obj(m)).forEach(function (k) {
+        var v = int(m[k]);
+        if (v) o[k] = v;
+      });
+      return o;
+    }
+    function subjs(m) {
+      var o = {};
+      Object.keys(obj(m)).forEach(function (k) {
+        var d = nums(m[k]);
+        if (Object.keys(d).length) o[k] = d;
+      });
+      return o;
+    }
+    function maxMap(a, b) {
+      var o = nums(b);
+      Object.keys(obj(a)).forEach(function (k) {
+        var v = Math.max(o[k] || 0, int(a[k]));
+        if (v) o[k] = v;
+      });
+      return o;
+    }
+    function maxSubj(a, b) {
+      var o = subjs(b);
+      Object.keys(obj(a)).forEach(function (k) { o[k] = maxMap(a[k], o[k]); });
+      return o;
+    }
+    function isV2(s) {
+      return !!s && s.v === 2 && !!s.base && typeof s.base === "object";
+    }
+    /* champs visibles d'une copie -> { sessions, totalMinutes, n, m, s }.
+       Jours d'avant les minutes (v1.1.0) : 25 min par session. */
+    function flat(s) {
+      s = obj(s);
+      var n = maxMap(s.byDay, s.history);
+      var m = nums(s.minByDay);
+      Object.keys(n).forEach(function (k) {
+        if (m[k] == null) m[k] = n[k] * 25;
+      });
+      return {
+        sessions: int(s.sessions), totalMinutes: int(s.totalMinutes),
+        n: n, m: m, s: subjs(s.bySubj)
+      };
+    }
+    function core(s) {
+      if (!isV2(s)) return { base: flat(s), dev: {} };
+      var dev = {};
+      Object.keys(obj(s.dev)).forEach(function (id) {
+        var d = obj(s.dev[id]);
+        dev[id] = { h: nums(d.h), m: nums(d.m), s: subjs(d.s) };
+      });
+      return {
+        base: {
+          sessions: int(s.base.sessions), totalMinutes: int(s.base.totalMinutes),
+          n: nums(s.base.n), m: nums(s.base.m), s: subjs(s.base.s)
+        },
+        dev: dev
+      };
+    }
+    function derive(c) {
+      var b = c.base;
+      var out = {
+        v: 2, base: b, dev: c.dev,
+        sessions: b.sessions, totalMinutes: b.totalMinutes,
+        byDay: Object.assign({}, b.n), minByDay: Object.assign({}, b.m),
+        bySubj: subjs(b.s)
+      };
+      Object.keys(c.dev).forEach(function (id) {
+        var d = c.dev[id];
+        Object.keys(d.h).forEach(function (k) {
+          out.byDay[k] = (out.byDay[k] || 0) + d.h[k];
+          out.sessions += d.h[k];
+        });
+        Object.keys(d.m).forEach(function (k) {
+          out.minByDay[k] = (out.minByDay[k] || 0) + d.m[k];
+          out.totalMinutes += d.m[k];
+        });
+        Object.keys(d.s).forEach(function (k) {
+          var day = out.bySubj[k] || (out.bySubj[k] = {});
+          Object.keys(d.s[k]).forEach(function (n) {
+            day[n] = (day[n] || 0) + d.s[k][n];
+          });
+        });
+      });
+      out.history = Object.assign({}, out.byDay);
+      return out;
+    }
+    /* releve la base pour que le total ne soit jamais sous « old » */
+    function floor(c, old) {
+      var L = flat(old);
+      var d = derive(c);
+      var b = c.base;
+      [["n", "byDay"], ["m", "minByDay"]].forEach(function (f) {
+        Object.keys(L[f[0]]).forEach(function (k) {
+          var diff = L[f[0]][k] - (d[f[1]][k] || 0);
+          if (diff > 0) b[f[0]][k] = (b[f[0]][k] || 0) + diff;
+        });
+      });
+      Object.keys(L.s).forEach(function (k) {
+        Object.keys(L.s[k]).forEach(function (n) {
+          var diff = L.s[k][n] - ((d.bySubj[k] || {})[n] || 0);
+          if (diff > 0) {
+            var day = b.s[k] || (b.s[k] = {});
+            day[n] = (day[n] || 0) + diff;
+          }
+        });
+      });
+      d = derive(c);
+      if (L.sessions > d.sessions) b.sessions += L.sessions - d.sessions;
+      if (L.totalMinutes > d.totalMinutes) {
+        b.totalMinutes += L.totalMinutes - d.totalMinutes;
+      }
+      return c;
+    }
+    /* une ancienne version a pu ajouter des sessions aux champs visibles
+       sans toucher a base et dev : ils comptent aussi */
+    function open(s) {
+      var c = core(s);
+      return isV2(s) ? floor(c, s) : c;
+    }
+    function add(s, day, min, sub) {
+      var c = open(s);
+      var id = devId();
+      var d = c.dev[id] || (c.dev[id] = { h: {}, m: {}, s: {} });
+      d.h[day] = (d.h[day] || 0) + 1;
+      d.m[day] = (d.m[day] || 0) + min;
+      if (sub) {
+        var x = d.s[day] || (d.s[day] = {});
+        x[sub] = (x[sub] || 0) + min;
+      }
+      return derive(c);
+    }
+    function merge(a, b) {
+      var A = isV2(a), B = isV2(b);
+      var c;
+      if (A && B) {
+        var ca = core(a), cb = core(b);
+        var dev = {};
+        Object.keys(ca.dev).concat(Object.keys(cb.dev)).forEach(function (id) {
+          var x = ca.dev[id] || { h: {}, m: {}, s: {} };
+          var y = cb.dev[id] || { h: {}, m: {}, s: {} };
+          dev[id] = {
+            h: maxMap(x.h, y.h), m: maxMap(x.m, y.m), s: maxSubj(x.s, y.s)
+          };
+        });
+        c = {
+          base: {
+            sessions: Math.max(ca.base.sessions, cb.base.sessions),
+            totalMinutes: Math.max(ca.base.totalMinutes, cb.base.totalMinutes),
+            n: maxMap(ca.base.n, cb.base.n),
+            m: maxMap(ca.base.m, cb.base.m),
+            s: maxSubj(ca.base.s, cb.base.s)
+          },
+          dev: dev
+        };
+      } else {
+        c = core(A ? a : B ? b : a);
+      }
+      floor(c, a);
+      floor(c, b);
+      return derive(c);
+    }
+    return { add: add, merge: merge };
+  })();
+  /* lu par compte.js (fusion des appareils) */
+  window.JustDoPomoStats = PS;
+
+  /* Appele par le Pomodoro (pomodoro.js) a la fin de chaque session de
+     concentration : seul endroit qui ecrit les statistiques. */
+  window.rangsLogPomo = function (minutes, subj) {
+    var min = Math.max(1, parseInt(minutes, 10) || 0);
+    var rec = PS.add(safeParse(K_POMO, null), fmtDate(new Date()), min,
+      subj ? String(subj).slice(0, 80) : "");
     if (typeof store === "object" && store && store.set) {
       store.set(K_POMO, rec); // passe par la synchro Cloud
     } else {

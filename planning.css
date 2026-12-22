@@ -1558,4 +1558,174 @@ html.perf-mode .pl-task-t { transition: none; }
 .pl-rem-test:empty { display: none; }
 .pl-toast.pl-toast-rem { border-color: rgba(79, 209, 161, .45); }
 
+/* ---------- v1.4.1 : tableau plus calme ---------- */
+/* reglages : une seule action forte, le reste discret */
+.pl-tools-lab {
+  flex: 1 1 100%;
+  margin-top: 6px;
+  color: var(--mut);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.pl-tools .pl-btn-ghost {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-color: var(--line);
+  color: #c9cbd8;
+  font-size: 13px;
+  font-weight: 560;
+}
+.pl-tools .pl-btn-ghost svg { width: 15px; height: 15px; opacity: .8; }
+.pl-tools .pl-btn-primary { flex-basis: 100%; }
+
+/* creneau en cours : visible sans clignoter ni deborder */
+.pl-ev.is-now .pl-ev-card {
+  border-width: 1px;
+  border-left-width: 3px;
+  background: color-mix(in srgb, var(--c) 14%, #0d0d16);
+  transform: none;
+  box-shadow: none;
+}
+.pl-ev.is-now::before { animation: none; }
+.pl-live::after { animation: none; }
+.pl-nowbar { box-shadow: none; }
+
+/* tache repetee : choix de la date de fin */
+.pl-until { display: grid; gap: 6px; margin-top: 6px; }
+.pl-until[hidden] { display: none; }
+.pl-until small { font-size: 12px; }
+
+.pl-repbox {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--mut);
+  font-size: 13px;
+}
+
 /* fin de planning.css */
+
+
+/* ---------- Vue Liste (to-do) ---------- */
+.pl-mode { margin: 0; padding: 2px; border-radius: 11px; }
+.pl-mode button { padding: 6px 14px; font-size: 12.5px; border-radius: 9px; }
+.pl-sc-list { display: grid; gap: 12px; }
+.pl-sc-list .pl-head { align-items: center; }
+.pl-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(212, 175, 90, .22);
+  border-radius: var(--rad);
+  background: var(--pl-card);
+}
+.pl-quick .pl-input { min-height: 44px; font-size: 15px; }
+.pl-quick-go { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.pl-quick-go svg { width: 18px; height: 18px; }
+.pl-quick-when { display: flex; gap: 6px; flex-basis: 100%; }
+.pl-quick-when button {
+  padding: 6px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 99px;
+  color: var(--mut);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background .2s, color .2s, border-color .2s;
+}
+.pl-quick-when button.on { color: #f3dca0; border-color: var(--pg-l); background: var(--pg-d); }
+.pl-lsec .pl-todo-head h4 { display: inline-flex; align-items: center; gap: 6px; }
+.pl-lsec .pl-todo-head h4 svg { width: 15px; height: 15px; color: var(--pg); fill: currentColor; }
+.pl-lcount { color: var(--mut); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pl-ltop { border-color: rgba(212, 175, 90, .4); }
+.pl-ltomorrow, .pl-llater { background: var(--pl-card); border-color: var(--pl-line); }
+.pl-ltomorrow .pl-todo-head h4, .pl-llater .pl-todo-head h4 { color: var(--mut); }
+.pl-late { font-style: normal; color: #e7a35c; }
+.pl-star { width: 34px; height: 34px; border-color: transparent; color: #6f6f80; }
+.pl-star svg { width: 17px; height: 17px; }
+.pl-star[aria-pressed="true"] { color: var(--pg); }
+.pl-star[aria-pressed="true"] svg { fill: currentColor; }
+.pl-li.is-top { background: rgba(212, 175, 90, .07); }
+.pl-lnote { margin: 2px 4px 0; }
+.pl-choices { grid-template-columns: 1fr; }
+.pl-choice { min-height: 78px; }
+.pl-choice svg { flex: none; }
+@media (min-width: 620px) {
+  .pl-choices { grid-template-columns: 1fr 1fr; }
+}
+
+
+/* ---------- Vacances scolaires (v1.5.2) ---------- */
+.pl-holi {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(79, 209, 161, .28);
+  border-radius: 14px;
+  background: rgba(79, 209, 161, .08);
+}
+.pl-holi > svg, .pl-holi-ask h4 svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #4fd1a1;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.pl-holi > div { flex: 1; min-width: 0; }
+.pl-holi b { display: block; font-size: 14.5px; font-weight: 720; }
+.pl-holi span { display: block; margin-top: 2px; color: var(--mut); font-size: 12.5px; }
+.pl-holi-ask {
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--pg-l);
+  border-radius: 14px;
+  background: var(--pg-d);
+}
+.pl-holi-ask h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 720;
+}
+.pl-holi-ask > p { margin: 6px 0 10px; color: var(--mut); font-size: 13px; line-height: 1.45; }
+.pl-holi-ask .pl-pills { margin-bottom: 8px; }
+.pl-holi-help { margin-bottom: 6px; color: var(--mut); font-size: 12.5px; }
+.pl-holi-help summary { cursor: pointer; }
+.pl-holi-help p { margin-top: 6px; line-height: 1.6; }
+.pl-holi-list { display: grid; gap: 6px; margin: 4px 0 12px; list-style: none; }
+.pl-holi-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.pl-holi-list b { flex: 1; font-weight: 640; }
+.pl-holi-list span { color: var(--mut); }
+.pl-holi-add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.pl-wcol.is-holi .pl-wcol-head { background: rgba(79, 209, 161, .07); }
+.pl-wcol-head em {
+  display: block;
+  color: #4fd1a1;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.pl-mcell.is-holi:not(.is-today) {
+  background: rgba(79, 209, 161, .07);
+  border-color: rgba(79, 209, 161, .2);
+}
+.d-holi { background: #4fd1a1; border-radius: 2px !important; }

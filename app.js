@@ -137,8 +137,19 @@ const NAV_ICO = {
     '2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 ' +
     '1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
 };
+/* Planifier en mode Liste (planning.js) : autre nom, autre icone */
+NAV_ICO.planList = '<rect x="3" y="3" width="18" height="18" rx="3"/>' +
+  '<path d="M7 8.5l1.5 1.5L11 7.5M7 15l1.5 1.5L11 14M14 9h4M14 15.5h4"/>';
+const planIsList = () => {
+  try {
+    const p = JSON.parse(localStorage.getItem('justdo-discipline-plan') || 'null');
+    return !!(p && p.mode === 'list');
+  } catch (e) { return false; }
+};
+const icoOf = v => (v === 'plan' && planIsList()
+  ? NAV_ICO.planList : NAV_ICO[v] || NAV_ICO.custom);
 const navBtnHTML = (v, label) => {
-  const p = NAV_ICO[v] || NAV_ICO.custom;
+  const p = icoOf(v);
   return `<svg class="nav-ico" viewBox="0 0 24 24" ` +
     `aria-hidden="true">${p}</svg>` +
     `<span class="nav-tx">${escHTML(label)}</span>`;
@@ -151,13 +162,14 @@ const I18N = {
     work: 'Études et travail',
     study: 'Méthodes de révision',
     plan: 'Planifier la discipline',
+    planList: 'Tâches pour aujourd\'hui',
     settings: 'Paramètres',
     home: 'Aujourd\'hui',
     soon: 'Bientôt', day: 'Jour',
     fab: "+ Aujourd'hui", p3: '3 mois', p6: '6 mois',
     p12: '1 an', all: 'Tout',
     save: 'Enregistrer', cancel: 'Annuler', del: 'Supprimer',
-    streak: 'Série en cours', best: 'Meilleure série',
+    streak: 'Jours d\'affilée', best: 'Record d\'affilée',
     logged: 'Jours enregistrés', avg: 'Moyenne',
     sessions: 'Séances', last7: '7 derniers jours',
     days: 'jours', dayOne: 'jour', noEntry: 'Aucun enregistrement',
@@ -194,6 +206,7 @@ const I18N = {
     sessHint:
       'Une activité supprimée laisse ses anciennes cases en gris.',
     sessNone: 'Crée une activité pour pouvoir la choisir.',
+    sessMulti: 'Tu peux en choisir plusieurs.',
     oldSession: 'Ancienne activité',
     perfTitle: 'Mode performance',
     perfDesc:
@@ -241,13 +254,14 @@ const I18N = {
     work: 'Study and work',
     study: 'Study methods',
     plan: 'Plan Discipline',
+    planList: 'Tasks for today',
     settings: 'Settings',
     home: 'Today',
     soon: 'Soon', day: 'Day',
     fab: '+ Today', p3: '3 months', p6: '6 months',
     p12: '1 year', all: 'All',
     save: 'Save', cancel: 'Cancel', del: 'Delete',
-    streak: 'Current streak', best: 'Best streak',
+    streak: 'Days in a row', best: 'Best run',
     logged: 'Days logged', avg: 'Average',
     sessions: 'Workouts', last7: 'Last 7 days',
     days: 'days', dayOne: 'day', noEntry: 'No entry',
@@ -284,6 +298,7 @@ const I18N = {
     sessHint:
       'A deleted activity leaves its old squares in grey.',
     sessNone: 'Create an activity to be able to pick it.',
+    sessMulti: 'You can pick several.',
     oldSession: 'Old activity',
     perfTitle: 'Performance mode',
     perfDesc:
@@ -387,10 +402,20 @@ const catLabel = (tr, id) => {
   const c = tr.cats && tr.cats.find(x => x[0] === id);
   return c ? c[1][lang] : '';
 };
+/* Activites d'un jour de sport : plusieurs possibles (cats), l'ancien
+   format n'en avait qu'une (cat), toujours rempli pour la compatibilite */
+const catsOf = r => {
+  if (!r) return [];
+  if (Array.isArray(r.cats) && r.cats.length) return r.cats;
+  return r.cat ? [r.cat] : [];
+};
+/* nombre de seances d'un jour : au moins 1 si le jour est note */
+const sessCount = r => Math.max(1, catsOf(r).length);
 const valueText = (tr, r) => {
   if (tr.kind === 'binary') {
     if (tr === TRACKERS.gym) {
-      return catLabel(tr, r.cat) || t('oldSession');
+      const names = catsOf(r).map(id => catLabel(tr, id) || t('oldSession'));
+      return names.length ? names.join(' + ') : t('oldSession');
     }
     return tr.name[lang];
   }
@@ -508,10 +533,15 @@ function syncTrackers() {
 let lang = localStorage.getItem('justdo-lang');
 if (lang !== 'fr' && lang !== 'en') lang = null;
 
-let data = store.get('justdo-data', {});
-['sleep', 'gym', 'prod'].forEach(k => {
-  if (!data[k] || typeof data[k] !== 'object') data[k] = {};
-});
+let data = {};
+function loadData() {
+  const d = store.get('justdo-data', {});
+  data = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+  ['sleep', 'gym', 'prod'].forEach(k => {
+    if (!data[k] || typeof data[k] !== 'object') data[k] = {};
+  });
+}
+loadData();
 const saveData = () => store.set('justdo-data', data);
 // Trace datee des saisies supprimees : sans elle, la synchro Cloud
 // les faisait revenir depuis l'autre appareil.
@@ -531,10 +561,11 @@ const small = () =>
 let start = null, visits = null;
 let cur = 'sleep', page = 0, filter = 'all';
 let periodW = small() ? 13 : 26;
-let editDate = null, entryVal = 0, entryCat = null;
+let editDate = null, entryVal = 0, entryCat = null, entryCats = [];
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
+let lastStats = [];   /* chiffres affichés, pour « Exporter mes résultats » */
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -655,7 +686,7 @@ function renderSettings() {
    Toutes les cles justdo-* du telephone dans un fichier JSON, sauf la
    session de connexion (jeton personnel, jamais dans un fichier). */
 const L = (fr, en) => (lang === 'en' ? en : fr);
-const BK_SKIP = ['justdo-auth-session', 'justdo-sync-reload'];
+const BK_SKIP = ['justdo-auth-session', 'justdo-sync-reload', 'justdo-sync-meta', 'justdo-device'];
 let bkPending = null;
 
 function backupCardHTML() {
@@ -773,7 +804,7 @@ const BUILTIN = {
   },
   plan: {
     el: '#plan-view',
-    title: () => t('plan'),
+    title: () => t(planIsList() ? 'planList' : 'plan'),
     show: () => { if (window.planShow) window.planShow(); }
   },
   settings: {
@@ -791,6 +822,29 @@ const todayIdx = () => diffDays(today0(), start);
 const defaultPage = () =>
   Math.max(0, Math.floor(todayIdx() / (periodW * 7)));
 
+/* Premier jour du suivi. La grille commence au plus tard a la premiere
+   saisie (donnees importees ou venues du Cloud plus anciennes que cet
+   appareil). */
+function loadStart() {
+  let s = (localStorage.getItem('justdo-start') || '')
+    .replace(/"/g, '');
+  const known = /^\d{4}-\d{2}-\d{2}$/.test(s);
+  if (!known) s = iso(today0());
+  let first = s;
+  Object.keys(data).forEach(tk => {
+    const rec = data[tk];
+    if (!rec || typeof rec !== 'object') return;
+    Object.keys(rec).forEach(k => {
+      if (k < first && /^\d{4}-\d{2}-\d{2}$/.test(k)) first = k;
+    });
+  });
+  if (!known || first < s) {
+    s = first;
+    localStorage.setItem('justdo-start', s);
+  }
+  start = parseISO(s);
+}
+
 /* ===== Démarrage ===== */
 function startApp() {
   $('#lang-screen').classList.add('hidden');
@@ -806,27 +860,7 @@ function startApp() {
   }
   loadCfg();
 
-  let s = (localStorage.getItem('justdo-start') || '')
-    .replace(/"/g, '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-    s = iso(today0());
-    localStorage.setItem('justdo-start', s);
-  }
-  // La grille commence au plus tard a la premiere saisie (donnees
-  // importees ou venues du Cloud plus anciennes que cet appareil)
-  let first = s;
-  Object.keys(data).forEach(tk => {
-    const rec = data[tk];
-    if (!rec || typeof rec !== 'object') return;
-    Object.keys(rec).forEach(k => {
-      if (k < first && /^\d{4}-\d{2}-\d{2}$/.test(k)) first = k;
-    });
-  });
-  if (first < s) {
-    s = first;
-    localStorage.setItem('justdo-start', s);
-  }
-  start = parseISO(s);
+  loadStart();
 
   const ti = iso(today0());
   let firstToday = false;
@@ -910,7 +944,7 @@ function navLabel(v) {
   if (v === 'home') return t('home');
   if (v === 'pomo') return 'Pomodoro';
   if (v === 'meth') return t('study');
-  if (v === 'plan') return t('plan');
+  if (v === 'plan') return t(planIsList() ? 'planList' : 'plan');
   if (v === 'settings') return t('settings');
   if (TRACKERS[v]) return TRACKERS[v].name[lang];
   const ex = extras()[v];
@@ -1094,6 +1128,13 @@ function setTitle(txt) {
 let viewRAF = 0;
 let lastSavedView = null;
 let curView = null;
+/* Liste <-> Planning (planning.js) : nom et icone du menu a jour */
+document.addEventListener('justdo:planmode', () => {
+  const b = $('.nav-item[data-view="plan"]');
+  if (b) b.innerHTML = navBtnHTML('plan', navLabel('plan'));
+  if (curView === 'plan') setTitle(navLabel('plan'));
+});
+
 function setView(v) {
   paintStreak();
   const wasOpen = $('#drawer').classList.contains('open');
@@ -1172,12 +1213,38 @@ function renderTracker() {
   renderStats();
   renderHeat();
   renderLegend();
+  renderExportBtn();
   if (pulseKey) {
     const c = $(`.cell[data-k="${pulseKey}"]`);
     if (c) c.classList.add('pulse');
     pulseKey = null;
   }
 }
+
+/* « Exporter mes résultats » : image 3:4 du suivi (export.js) */
+const EXP_COL = { sleep: '#7891ff', gym: '#ff6b6b', prod: '#2dd47b' };
+function renderExportBtn() {
+  const b = $('#export-btn');
+  if (!b) return;
+  b.hidden = !window.JustDoExport;
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5' +
+    'M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span>' +
+    escHTML(lang === 'en' ? 'Export my results' : 'Exporter mes résultats') + '</span>';
+}
+$('#export-btn').onclick = () => {
+  if (!window.JustDoExport) return;
+  const tr = TRACKERS[cur];
+  let sub = $('#range').textContent;
+  if (filter !== 'all' && tr.cats) {
+    const f = tr.cats.find(([id]) => id === filter);
+    if (f) sub = f[1][lang] + ' · ' + sub;
+  }
+  window.JustDoExport.tracker({
+    title: $('#page-title').textContent,
+    color: EXP_COL[cur] || safeColor(tr.color) || '#9aa4ff',
+    range: sub, stats: lastStats, heat: $('#heat')
+  });
+};
 
 function renderToolbar() {
   $('#period').innerHTML = [13, 26, 52].map((w, i) => {
@@ -1259,7 +1326,7 @@ $('#filters').onclick = e => {
 function renderStats() {
   const tr = TRACKERS[cur], rec = data[cur];
   const keys = Object.keys(rec)
-    .filter(k => filter === 'all' || rec[k].cat === filter)
+    .filter(k => filter === 'all' || catsOf(rec[k]).indexOf(filter) >= 0)
     .sort();
   const set = new Set(keys);
   let d = today0();
@@ -1285,11 +1352,15 @@ function renderStats() {
   ];
   if (tr.kind === 'binary') {
     const from = iso(addDays(today0(), -6));
+    /* sport : chaque activite du jour compte comme une seance (sauf
+       quand on filtre sur une seule activite) */
+    const n = k => (cur === 'gym' && filter === 'all' ? sessCount(rec[k]) : 1);
+    const sum = ks => ks.reduce((a, k) => a + n(k), 0);
     cards.push({
-      v: keys.length, f: int, l: t(tr.cnt || 'sessions')
+      v: sum(keys), f: int, l: t(tr.cnt || 'sessions')
     });
     cards.push({
-      v: keys.filter(k => k >= from).length,
+      v: sum(keys.filter(k => k >= from)),
       f: int, l: t('last7')
     });
   } else {
@@ -1298,6 +1369,7 @@ function renderStats() {
     cards.push({ v: keys.length, f: int, l: t('logged') });
     cards.push({ v: avg, f: fmtH, l: t('avg') });
   }
+  lastStats = cards.map(c => ({ val: c.f(c.v), lab: c.l }));
   $('#stats').innerHTML = cards.map((c, i) =>
     `<div class="stat" style="--i:${i}">` +
     '<div class="s-val">0</div>' +
@@ -1325,8 +1397,16 @@ function countUp(el, to, f) {
 function cellOf(tr, rc) {
   if (tr.kind === 'hours') return ['c-' + tr.rate(rc.value), ''];
   if (cur === 'gym') {
-    const col = sessionColor(rc.cat);
-    return col ? ['c-s dot', `--cc:${col};`] : ['c-x dot', ''];
+    const cols = catsOf(rc).map(sessionColor).filter(Boolean);
+    if (!cols.length) return ['c-x dot', ''];
+    if (cols.length === 1) return ['c-s dot', `--cc:${cols[0]};`];
+    /* plusieurs activites : la case est partagee entre leurs couleurs */
+    const step = 100 / cols.length;
+    const stops = cols.map((c, i) =>
+      `color-mix(in srgb,${c} 62%,#08080e) ${(i * step).toFixed(1)}% ` +
+      `${((i + 1) * step).toFixed(1)}%`).join(',');
+    return ['c-s c-multi dot',
+      `--cc:${cols[0]};background:linear-gradient(135deg,${stops});`];
   }
   return ['c-s dot', `--cc:${safeColor(tr.color)};`];
 }
@@ -1370,7 +1450,7 @@ function renderHeat() {
         const [cc, ss] = cellOf(tr, rc);
         cls += ' ' + cc;
         st = ss;
-        if (filter !== 'all' && rc.cat !== filter) cls += ' dim';
+        if (filter !== 'all' && catsOf(rc).indexOf(filter) < 0) cls += ' dim';
       } else {
         cls += ' c-n';
       }
@@ -1405,7 +1485,7 @@ function legendItems(tr) {
       c: 'c-s dot', st: `--cc:${s.color}`, l: s.name
     }));
     const old = Object.keys(data.gym).some(
-      k => !sessionColor(data.gym[k].cat)
+      k => !catsOf(data.gym[k]).some(id => sessionColor(id))
     );
     if (old) a.push({ c: 'c-x dot', st: '', l: t('oldSession') });
     return a;
@@ -1507,6 +1587,10 @@ function openEntry(key) {
   editDate = key;
   entryVal = ex ? ex.value : tr.def;
   entryCat = ex ? ex.cat : (has ? tr.cats[0][0] : null);
+  /* sport : plusieurs activites le meme jour */
+  entryCats = cur === 'gym'
+    ? (ex ? catsOf(ex).slice() : (has ? [tr.cats[0][0]] : []))
+    : [];
   $('#e-title').textContent = tr.name[lang];
   $('#e-date').textContent = longDate(parseISO(key));
   $('#e-val-wrap').classList.toggle('hidden',
@@ -1522,9 +1606,11 @@ function openEntry(key) {
   }
   if (has) {
     $('#e-cats').innerHTML = tr.cats.map(([id, l]) =>
-      chipHTML('data-c', id, l[lang], id === entryCat,
+      chipHTML('data-c', id, l[lang],
+        cur === 'gym' ? entryCats.indexOf(id) >= 0 : id === entryCat,
         cur === 'gym' ? sessionColor(id) : null)
-    ).join('');
+    ).join('') + (cur === 'gym' && tr.cats.length > 1
+      ? `<span class="cfg-hint e-multi">${escHTML(t('sessMulti'))}</span>` : '');
   } else if (cur === 'gym') {
     $('#e-cats').innerHTML =
       `<span class="cfg-hint">${escHTML(t('sessNone'))}</span>`;
@@ -1557,15 +1643,42 @@ $('#e-val-wrap').onclick = e => {
 $('#e-cats').onclick = e => {
   const b = e.target.closest('[data-c]');
   if (!b) return;
-  entryCat = b.dataset.c;
+  const id = b.dataset.c;
+  if (cur === 'gym') {
+    /* une activite supprimee depuis ne doit pas bloquer la derniere */
+    const known = (TRACKERS.gym.cats || []).map(c => c[0]);
+    entryCats = entryCats.filter(x => known.indexOf(x) >= 0);
+    const i = entryCats.indexOf(id);
+    if (i >= 0) {
+      /* il reste toujours au moins une activite cochee */
+      if (entryCats.length === 1) return;
+      entryCats.splice(i, 1);
+    } else {
+      entryCats.push(id);
+    }
+    b.classList.toggle('on', entryCats.indexOf(id) >= 0);
+    return;
+  }
+  entryCat = id;
   $$('#e-cats .chip').forEach(x => {
     x.classList.toggle('on', x === b);
   });
 };
 $('#e-save').onclick = () => {
-  data[cur][editDate] = {
-    value: entryVal, cat: entryCat, ts: Date.now()
-  };
+  if (cur === 'gym') {
+    /* dans l'ordre des activites ; cat = la premiere (ancien format,
+       lu par le bilan, les rangs et les anciennes versions) */
+    const order = (TRACKERS.gym.cats || []).map(c => c[0]);
+    const cats = entryCats.slice().sort((a, b) =>
+      (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+    data.gym[editDate] = cats.length > 1
+      ? { value: entryVal, cat: cats[0], cats: cats, ts: Date.now() }
+      : { value: entryVal, cat: cats[0] || null, ts: Date.now() };
+  } else {
+    data[cur][editDate] = {
+      value: entryVal, cat: entryCat, ts: Date.now()
+    };
+  }
   saveData();
   document.dispatchEvent(new CustomEvent('justdo:entry',
     { detail: { tracker: cur, date: editDate } }));
@@ -1883,7 +1996,7 @@ window.justdoApp = {
     setTitle(title);
   },
   label: v => navLabel(v),
-  icon: v => NAV_ICO[v] || NAV_ICO.custom,
+  icon: v => icoOf(v),
   custom: () => (cfg && cfg.custom ? Object.assign({}, cfg.custom)
     : null),
   newTracker: () => {
@@ -1906,7 +2019,29 @@ window.justdoApp = {
     if (!r) return null;
     return { text: valueText(TRACKERS[v], r), rate: TRACKERS[v].rate(r.value) };
   },
-  trackers: () => Object.keys(TRACKERS)
+  trackers: () => Object.keys(TRACKERS),
+  /* Donnees fusionnees par la synchro (compte.js) : relues et reaffichees
+     sans recharger la page. Le planning et le Pomodoro relisent les leurs
+     (planReload, pomoReload). */
+  reload: () => {
+    if (!cfg || !start) return;
+    loadData();
+    loadCfg();
+    loadStart();
+    visits = store.get('justdo-visits', visits);
+    renderCustomNav();
+    paintStreak();
+    const v = curView;
+    if (TRACKERS[v]) {
+      page = Math.min(page, defaultPage());
+      renderTracker();
+    } else if (v === 'custom') {
+      setView('home');
+    } else if (v === 'home' || v === 'prog') {
+      const ex = extras()[v];
+      if (ex) ex.show();
+    }
+  }
 };
 
 

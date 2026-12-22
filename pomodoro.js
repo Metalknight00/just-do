@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Just do - Pomodoro (v0.7.0 Obsidian Deep Focus)
+   Just do - Pomodoro (v1.8.0)
    ========================================================================== */
 (function () {
   var KS = 'justdo-pomo-settings';
@@ -14,7 +14,8 @@
     a: 25, b: 50, short: 5, long: 15, every: 4,
     autoBreaks: false, autoPomos: false,
     autoCheck: false, bottom: true, sound: true,
-    noise: 'off', noiseVol: 40
+    noise: 'off', noiseVol: 40,
+    sndF: 'cloche', sndB: 'levelup'
   };
 
   var P = {
@@ -70,8 +71,14 @@
       stDay: 'Jour',
       stTime: 'Temps',
       stEmpty: 'Termine un Pomodoro pour voir tes statistiques ici.',
+      sEndF: 'Fin du focus', sEndB: 'Fin de la pause',
+      mine: 'Ma musique', mineNew: 'Ma musique (importer)…', change: 'Changer de musique',
+      test: 'Écouter', sStop: 'Couper le son', prep: 'Préparation…',
+      eBig: 'Fichier trop lourd (25 Mo max).', eRead: 'Ce fichier ne peut pas être lu.',
+      mineNote: 'Ta musique reste sur cet appareil. Les 15 premières secondes jouent.',
       done: 'Fermer', chk: 'Cocher', close: 'Fermer',
-      fromPlan: 'Planifier'
+      fromPlan: 'Planifier',
+      fromList: 'De ta liste :'
     },
     en: {
       focus: 'Focus', short: 'Short break', long: 'Long break',
@@ -125,8 +132,14 @@
       stDay: 'Day',
       stTime: 'Time',
       stEmpty: 'Finish a Pomodoro to see your stats here.',
+      sEndF: 'End of focus', sEndB: 'End of break',
+      mine: 'My music', mineNew: 'My music (import)…', change: 'Change music',
+      test: 'Play', sStop: 'Stop sound', prep: 'Preparing…',
+      eBig: 'File too large (25 MB max).', eRead: 'This file cannot be read.',
+      mineNote: 'Your music stays on this device. The first 15 seconds play.',
       done: 'Close', chk: 'Check', close: 'Close',
-      fromPlan: 'Planner'
+      fromPlan: 'Planner',
+      fromList: 'From your list:'
     }
   };
 
@@ -161,6 +174,8 @@
       sound: r.sound !== undefined ? !!r.sound : DEF.sound,
       noise: r.noise === 'white' || r.noise === 'brown' ? r.noise : 'off',
       noiseVol: num(r.noiseVol, DEF.noiseVol, 5, 100),
+      sndF: typeof r.sndF === 'string' ? r.sndF.slice(0, 20) : DEF.sndF,
+      sndB: typeof r.sndB === 'string' ? r.sndB.slice(0, 20) : DEF.sndB,
       ts: Number(r.ts) || 0 // date du dernier changement (synchro Cloud)
     };
   }
@@ -178,6 +193,8 @@
           est: num(x.est, 1, 1, 99),
           done: num(x.done, 0, 0, 999),
           checked: !!x.checked,
+          /* lien vers la tache de la liste (Planifier) : « date|id » */
+          ref: typeof x.ref === 'string' ? x.ref.slice(0, 60) : '',
           ts: Number(x.ts) || 0 // dernier changement (synchro Cloud)
         };
       });
@@ -191,7 +208,8 @@
       if (x && x.id) old[x.id] = x;
     });
     var sig = function (x) {
-      return JSON.stringify([x.txt, x.note || '', x.est, x.done, !!x.checked]);
+      return JSON.stringify([x.txt, x.note || '', x.est, x.done, !!x.checked,
+        x.ref || '']);
     };
     var now = Date.now();
     tasks.forEach(function (x) {
@@ -235,7 +253,20 @@
       link: fixLink(r.link)
     };
   }
-  function saveSt() { store.set(KST, st); }
+  function saveSt() { store.set(KST, st); pushTimer(); }
+
+  /* Fin prevue envoyee au serveur : la notification « Pause ! » ou
+     « Au travail » arrive meme si l'app est fermee (rappels actives). */
+  var lastTimer = null;
+  function pushTimer() {
+    var N = window.JustDoNotif;
+    if (!N || !N.timer) return;
+    var on = !!(st.run && st.endAt);
+    var sig = on ? st.endAt + '|' + st.mode : '';
+    if (sig === lastTimer) return;
+    lastTimer = sig;
+    try { N.timer(on ? st.endAt + 3000 : null, st.mode === 'focus' ? 'focus' : 'brk'); } catch (e) {}
+  }
 
   /* Lien avec un creneau du Planifier : sert a ranger les minutes
      de focus par matiere (titre du creneau) */
@@ -254,10 +285,10 @@
     return pad(m) + ':' + pad(r);
   }
 
-  // Un seul contexte audio pour toute la session. Avant, chaque sonnerie
-  // en creait un nouveau (jamais ferme). Il est aussi "debloque" au clic
-  // sur Demarrer : sur iPhone, un son lance plus tard par le minuteur,
-  // sans clic, restait muet.
+  // Contexte audio du bruit de fond, un seul pour toute la session. Les
+  // sonneries ont le leur (sonneries.js). Tous deux sont "debloques" au
+  // clic sur Demarrer (unlockAudio) : sur iPhone, un son lance plus tard
+  // par le minuteur, sans clic, restait muet.
   var actx = null;
   function audioCtx() {
     if (!actx) {
@@ -271,23 +302,19 @@
     return actx;
   }
 
-  function beep() {
-    if (!cfgP.sound) return;
+  function unlockAudio() {
+    if (cfgP.noise !== 'off') audioCtx();
+    if (cfgP.sound && window.JustDoSons) window.JustDoSons.unlock();
+  }
+
+  /* Sonnerie de fin : son choisi pour la fin du focus ou de la pause
+     (sonneries.js : sons fabriques ou musique importee sur l'appareil) */
+  var quiet = false;
+  function beep(wasFocus) {
+    if (quiet || !cfgP.sound || !window.JustDoSons) return;
     try {
-      var ctx = audioCtx();
-      if (!ctx) return;
-      [0, 0.22, 0.44].forEach(function (t0, i) {
-        var o = ctx.createOscillator();
-        var g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.value = i === 2 ? 784 : 587.33;
-        g.gain.setValueAtTime(0.0001, ctx.currentTime + t0);
-        g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + t0 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t0 + 0.18);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(ctx.currentTime + t0);
-        o.stop(ctx.currentTime + t0 + 0.19);
-      });
+      window.JustDoSons.play(wasFocus ? 'focus' : 'brk',
+        wasFocus ? cfgP.sndF : cfgP.sndB, tr('sStop'));
     } catch (e) {}
   }
 
@@ -437,7 +464,13 @@
 
   // Appelee apres une fin de session, une fois la phase suivante choisie
   function notifyEnd(wasFocus) {
-    if (!notifOn()) return;
+    // Les rappels push (notif.js) annoncent aussi la fin du minuteur : ici
+    // la page est ouverte, c'est elle qui previent, et l'envoi prevu par le
+    // serveur est annule (pushTimer).
+    var push = false;
+    try { push = !!(window.JustDoNotif && window.JustDoNotif.on()); } catch (e) {}
+    if (!notifOn() && !(push && notifSupported() &&
+      Notification.permission === 'granted')) return;
     // Page sous les yeux : la sonnerie et l'ecran suffisent
     if (!document.hidden && document.hasFocus()) return;
     var next = tr(st.mode) + ' (' + Math.round(durSec(st.mode) / 60) + ' min)';
@@ -471,7 +504,8 @@
   function syncClock() {
     if (!st.run || !st.endAt) return;
     var left = (st.endAt - Date.now()) / 1000;
-    if (left <= 0) complete(false);
+    /* retour dans l'app longtemps apres la fin : la notification a deja sonne */
+    if (left <= 0) { quiet = left < -20; complete(false); quiet = false; }
     else st.rem = left;
   }
 
@@ -539,7 +573,7 @@
   }
 
   function toggleRun() {
-    if (cfgP.sound || cfgP.noise !== 'off') audioCtx();
+    unlockAudio(); /* geste : le son pourra jouer a la fin */
     syncClock();
     if (st.run) {
       st.rem = Math.max(1, Math.ceil((st.endAt - Date.now()) / 1000));
@@ -602,9 +636,9 @@
   }
 
   /* Statistiques (justdo-pomo-stats) : ecrites par rangs.js
-     (rangsLogPomo), seul endroit qui les modifie. byDay et history =
-     sessions par jour, minByDay = minutes par jour, bySubj = minutes par
-     jour et par matiere (bilan de la semaine). */
+     (rangsLogPomo), seul endroit qui les modifie, appareil par appareil.
+     byDay et history = sessions par jour, minByDay = minutes par jour,
+     bySubj = minutes par jour et par matiere (bilan de la semaine). */
   function dayKey(d) {
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' +
       pad(d.getDate());
@@ -625,16 +659,19 @@
 
   function complete(silent, keepRunning) {
     stopLoop();
-    if (!silent) beep();
     var canAuto = !silent || !!keepRunning;
     var wasFocus = st.mode === 'focus';
+    if (!silent) beep(wasFocus);
     if (wasFocus) {
       if (!silent) logPomo(durSec('focus'));
       st.doneCount += 1;
       var tk = activeTask();
       if (tk) {
         tk.done += 1;
-        if (cfgP.autoCheck && tk.done >= tk.est) tk.checked = true;
+        if (cfgP.autoCheck && tk.done >= tk.est) {
+          tk.checked = true;
+          doneRef(tk);
+        }
         sortTasks();
         saveT();
       }
@@ -653,6 +690,19 @@
     if (!silent) notifyEnd(wasFocus);
     noiseSync();
     render();
+    /* fin d'un focus : le cadran fait une onde et affiche +1 */
+    if (wasFocus && !silent) {
+      var dial = document.querySelector('#pomo-view .pomo-dial') || document.querySelector('.pomo-dial');
+      if (dial && !document.documentElement.classList.contains('perf-mode')) {
+        var bu = document.createElement('div');
+        bu.className = 'pomo-burst';
+        bu.setAttribute('aria-hidden', 'true');
+        bu.innerHTML = '<i></i><i></i><b>+1</b>';
+        dial.appendChild(bu);
+        setTimeout(function () { if (bu.parentNode) bu.parentNode.removeChild(bu); }, 1500);
+      }
+      try { if (navigator.vibrate) navigator.vibrate([30, 80, 30]); } catch (e) { /* ignore */ }
+    }
   }
 
   /* Elements du minuteur gardes en memoire (refaits apres render) */
@@ -1024,6 +1074,7 @@
           '</div>' +
         '</div>' +
 
+        fromListHTML() +
         '<div id="p-list">' +
           (tkHtml || (editId === 'new' ? '' :
             '<div class="pomo-empty">' + tr('emptyTasks') + '</div>')) +
@@ -1089,6 +1140,11 @@
           '<label class="set-row sw-row"><span>' + tr('snd') + '</span>' +
             '<input type="checkbox" id="ps-sn"' +
               (cfgP.sound ? ' checked' : '') + '></label>' +
+          sndRow('F') + sndRow('B') +
+          '<p class="snd-note" id="ps-snd-note"' +
+            (cfgP.sndF === 'mine' || cfgP.sndB === 'mine' ? '' : ' hidden') + '>' +
+            tr('mineNote') + '</p>' +
+          '<input type="file" id="ps-file" accept="audio/*" hidden>' +
           '<label class="set-row sw-row"><span>' + tr('ntf') +
               '<small class="set-hint" id="ps-nt-h">' + notifHint() +
               '</small></span>' +
@@ -1119,6 +1175,90 @@
     paintTitle();
     bind(root);
     bindStats(root);
+  }
+
+  /* ligne « Fin du focus / Fin de la pause » : liste des sons + bouton Ecouter */
+  function slotOf(k) { return k === 'F' ? 'focus' : 'brk'; }
+  function mineLabel(k) {
+    var n = window.JustDoSons ? window.JustDoSons.name(slotOf(k)) : '';
+    return n ? tr('mine') + ' : ' + n : tr('mineNew');
+  }
+  function sndRow(k) {
+    var S = window.JustDoSons;
+    if (!S) return '';
+    var v = S.valid(cfgP['snd' + k], slotOf(k));
+    var opts = S.ORDER.map(function (id) {
+      return '<option value="' + id + '"' + (v === id ? ' selected' : '') + '>' +
+        escHTML(S.label(id, lg())) + '</option>';
+    }).join('') +
+      '<option value="mine"' + (v === 'mine' ? ' selected' : '') + '>' +
+        escHTML(mineLabel(k)) + '</option>';
+    return '<div class="set-row snd-row"><span>' + tr('sEnd' + k) + '</span>' +
+        '<select class="snd-sel" id="ps-snd' + k + '" data-k="' + k + '" data-prev="' + v + '">' +
+          opts + '</select>' +
+        '<button type="button" class="snd-test" data-k="' + k + '" aria-label="' +
+          tr('test') + '" title="' + tr('test') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+          '<path d="M8 5.5v13l10.5-6.5z"/></svg></button>' +
+      '</div>' +
+      '<button type="button" class="snd-chg" id="ps-chg' + k + '" data-k="' + k + '"' +
+        (v === 'mine' ? '' : ' hidden') + '>' + tr('change') + '</button>';
+  }
+
+  function bindSounds(root) {
+    var S = window.JustDoSons;
+    if (!S) return;
+    var file = $('#ps-file', root), note = $('#ps-snd-note', root), want = null;
+    function sel(k) { return $('#ps-snd' + k, root); }
+    function refresh() {
+      ['F', 'B'].forEach(function (k) {
+        var s = sel(k); if (!s) return;
+        s.querySelector('option[value="mine"]').textContent = mineLabel(k);
+        $('#ps-chg' + k, root).hidden = s.value !== 'mine';
+      });
+      var any = sel('F').value === 'mine' || sel('B').value === 'mine';
+      note.hidden = !any;
+      if (any) note.textContent = tr('mineNote');
+    }
+    function pick(k) { want = k; file.value = ''; file.click(); }
+    ['F', 'B'].forEach(function (k) {
+      var s = sel(k);
+      s.onchange = function () {
+        if (s.value === 'mine' && !S.name(slotOf(k))) { pick(k); return; }
+        s.dataset.prev = s.value;
+        refresh();
+      };
+      $('#ps-chg' + k, root).onclick = function () { pick(k); };
+    });
+    $$('.snd-test', root).forEach(function (b) {
+      b.onclick = function () {
+        S.unlock();
+        S.play(slotOf(b.dataset.k), sel(b.dataset.k).value, tr('sStop'));
+      };
+    });
+    file.addEventListener('cancel', function () {
+      if (!want) return;
+      var s = sel(want);
+      if (s.value === 'mine' && !S.name(slotOf(want))) s.value = s.dataset.prev;
+      want = null; refresh();
+    });
+    file.onchange = function () {
+      var k = want, f = file.files && file.files[0];
+      want = null;
+      if (!k || !f) return;
+      var s = sel(k), o = s.querySelector('option[value="mine"]');
+      o.textContent = tr('prep'); s.value = 'mine';
+      S.unlock();
+      S.importFile(slotOf(k), f).then(function () {
+        s.dataset.prev = 'mine';
+        refresh();
+      }).catch(function (e) {
+        if (!S.name(slotOf(k))) s.value = s.dataset.prev === 'mine' ? S.DEF[slotOf(k)] : s.dataset.prev;
+        refresh();
+        note.hidden = false;
+        note.textContent = e && e.message === 'big' ? tr('eBig') : tr('eRead');
+      });
+    };
+    S.loadNames().then(refresh);
   }
 
   function bind(root) {
@@ -1162,6 +1302,20 @@
       saveT(); saveSt(); render();
     };
 
+    Array.prototype.forEach.call(root.querySelectorAll('.pomo-from-b'), function (b) {
+      b.onclick = function () {
+        var ref = b.getAttribute('data-ref');
+        var x = fromList().find(function (y) { return y.ref === ref; });
+        if (!x) { render(); return; }
+        var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+        tasks.push({ id: id, txt: x.title.slice(0, 140), note: '', est: 1,
+          done: 0, checked: false, ref: ref });
+        st.activeId = id;
+        sortTasks();
+        saveT(); saveSt(); render();
+      };
+    });
+
     var addBtn = $('#p-add-btn', root);
     if (addBtn) addBtn.onclick = function () {
       editId = 'new';
@@ -1196,8 +1350,15 @@
         if (editId === 'new') {
           var id = Date.now().toString(36) +
             Math.random().toString(36).slice(2, 5);
+          /* en mode Liste, la tache va aussi dans la liste du jour */
+          var ref = '';
+          try {
+            ref = (window.JustDoPlan && window.JustDoPlan.addToday &&
+              window.JustDoPlan.addToday(txt)) || '';
+          } catch (e) { ref = ''; }
           tasks.push({
-            id: id, txt: txt, note: note, est: est, done: 0, checked: false
+            id: id, txt: txt, note: note, est: est, done: 0, checked: false,
+            ref: ref
           });
           if (!st.activeId) st.activeId = id;
         } else {
@@ -1225,6 +1386,7 @@
         if (!tk) return;
         if (k === 'chk') {
           tk.checked = !tk.checked;
+          if (tk.checked) doneRef(tk);
           sortTasks();
           saveT();
         } else if (k === 'edit') {
@@ -1241,6 +1403,7 @@
 
     var dlg = $('#pomo-dlg', root);
     $('#p-cfg-btn', root).onclick = function () { dlg.showModal(); };
+    bindSounds(root);
     $('#p-dlg-x', root).onclick = function () { dlg.close(); };
     dlg.onclick = function (e) { if (e.target === dlg) dlg.close(); };
     $('#p-dlg-ok', root).onclick = function () { dlg.close(); };
@@ -1271,6 +1434,7 @@
     // seul "Fermer" enregistrait : les interrupteurs semblaient actifs
     // mais n'etaient jamais pris en compte.
     dlg.addEventListener('close', function () {
+      if (window.JustDoSons) window.JustDoSons.stop();
       var prev = JSON.stringify(cfgP);
       var prevDur = durSec(st.mode);
       cfgP.a = num($('#ps-a', root).value, cfgP.a, 1, 180);
@@ -1286,6 +1450,10 @@
       var nz = $('input[name="ps-nz"]:checked', root);
       if (nz) cfgP.noise = nz.value;
       cfgP.noiseVol = num($('#ps-nv', root).value, cfgP.noiseVol, 5, 100);
+      if ($('#ps-sndF', root)) {
+        cfgP.sndF = $('#ps-sndF', root).value;
+        cfgP.sndB = $('#ps-sndB', root).value;
+      }
       if (JSON.stringify(cfgP) !== prev) cfgP.ts = Date.now();
       saveS();
       sortTasks(); saveT();
@@ -1302,6 +1470,17 @@
   }
 
   window.pomoShow = function () { render(); };
+
+  /* Taches et reglages fusionnes par la synchro (compte.js) : relus sans
+     toucher au minuteur en cours */
+  window.pomoReload = function () {
+    var full = durSec(st.mode);
+    cfgP = loadS();
+    tasks = loadT();
+    if (!st.run && st.rem === full) st.rem = durSec(st.mode);
+    var v = $('#pomo-view');
+    if (v && !v.classList.contains('hidden')) render();
+  };
 
   // Bouton « Lancer un Pomodoro » du planning : passe en Focus, lance le
   // minuteur et ouvre la page Pomodoro. Un Focus deja lance continue tel
@@ -1338,6 +1517,55 @@
     setTimeout(resumeIfRunning, 0);
   }
 
+  /* taches du jour de la liste (Planifier) pas encore dans Focus */
+  function fromList() {
+    var l = null;
+    try {
+      l = window.JustDoPlan && window.JustDoPlan.todayTasks
+        ? window.JustDoPlan.todayTasks() : null;
+    } catch (e) { l = null; }
+    if (!l || !l.length) return [];
+    var have = {};
+    tasks.forEach(function (x) {
+      if (x.ref) have[x.ref.split('|')[1]] = true;
+      if (!x.checked) have['t:' + x.txt.toLowerCase()] = true;
+    });
+    return l.filter(function (x) {
+      return !have[x.id] && !have['t:' + x.title.toLowerCase()];
+    }).slice(0, 6);
+  }
+  function fromListHTML() {
+    var l = fromList();
+    if (!l.length) return '';
+    return '<div class="pomo-from"><span>' + tr('fromList') + '</span>' +
+      l.map(function (x) {
+        return '<button type="button" class="pomo-from-b" data-ref="' +
+          escHTML(x.ref) + '">+ ' + escHTML(x.title) + '</button>';
+      }).join('') + '</div>';
+  }
+
+  /* cochee ou decochee dans la liste : pareil ici */
+  window.pomoRefDone = function (id, on) {
+    var ch = false;
+    tasks.forEach(function (x) {
+      if (x.ref && x.ref.split('|')[1] === id && x.checked !== on) {
+        x.checked = on;
+        ch = true;
+      }
+    });
+    if (!ch) return;
+    sortTasks();
+    saveT();
+    var v = $('#pomo-view');
+    if (v && !v.classList.contains('hidden')) render();
+  };
+
+  /* tache finie ici : elle est aussi cochee dans la liste du Planifier */
+  function doneRef(tk) {
+    if (!tk.ref || !window.JustDoPlan || !window.JustDoPlan.checkRef) return;
+    try { window.JustDoPlan.checkRef(tk.ref); } catch (e) { /* */ }
+  }
+
   /* Lance une session de focus depuis le Planifier :
      la tache du meme nom est choisie (ou creee), puis le minuteur part */
   window.pomoFocus = function (o) {
@@ -1351,16 +1579,18 @@
       tk = {
         id: Math.random().toString(36).slice(2, 9), txt: title,
         note: '', est: Math.max(1, Math.min(12, o.est || 1)),
-        done: 0, checked: false
+        done: 0, checked: false, ref: ''
       };
       tasks.unshift(tk);
       sortTasks();
-      saveT();
     }
+    if (o.ref) tk.ref = String(o.ref).slice(0, 60);
+    saveT();
     st.activeId = tk.id;
     st.link = fixLink({ title: title, color: o.color });
     var keep = st.run && st.mode === 'focus';
     if (!keep) {
+      unlockAudio();
       stopLoop();
       st.mode = 'focus';
       st.rem = durSec('focus');
@@ -1371,5 +1601,6 @@
     if (window.setView) window.setView('pomo');
     else render();
     if (!keep) startLoop();
+    noiseSync();
   };
 })();

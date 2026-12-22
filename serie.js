@@ -56,6 +56,15 @@
         if (plan.done[d] && Object.keys(plan.done[d]).length) set.add(d);
       });
     }
+    /* taches de la liste cochees (date du jour ou elles ont ete faites) */
+    if (plan && plan.agenda && typeof plan.agenda === 'object') {
+      Object.keys(plan.agenda).forEach((d) => {
+        const l = plan.agenda[d];
+        if (Array.isArray(l)) {
+          l.forEach((x) => { if (x && x.done) set.add(x.doneOn || d); });
+        }
+      });
+    }
     return set;
   }
 
@@ -238,5 +247,116 @@
   document.addEventListener('justdo:action', repaint);
   window.addEventListener('storage', repaint);
 
-  window.JustDoSerie = { get: get, days: lastDays, sheet: sheet, active: activeSet, FLAME: FLAME, SHIELD: SHIELD };
+  /* ---------- La fete : premiere action du jour = serie securisee ----------
+     Un seul ecran plein, une fois par jour : la flamme s'allume, le compteur
+     roule (39 -> 40), quelques etincelles, une vibration courte. Toucher
+     n'importe ou ferme. Mode Performance / mouvement reduit : simple fondu. */
+  const K_FETE = 'justdo-fete';    /* date du dernier affichage (local) */
+  const FX = {
+    fr: { secured: 'Série sécurisée', sub: 'Aujourd\'hui compte. Reviens demain.', day: 'jour de série', days: 'jours de série',
+      first: 'Le premier jour. Le plus dur est fait.', joker: '+1 joker : un jour raté ne cassera pas ta série.',
+      record: 'Nouveau record.', vow: 'Un vote de plus pour : ', tap: 'Touche pour continuer',
+      m: { 3: '3 jours. Le cerveau commence à suivre.', 7: 'Une semaine entière.', 14: 'Deux semaines. Ça devient toi.',
+        21: '21 jours. C\'est une habitude maintenant.', 30: 'Un mois. Respect.', 50: '50 jours. Peu de gens arrivent ici.',
+        100: '100 jours. Obsession.', 200: '200 jours. Inarrêtable.', 365: 'Un an. Légende.' } },
+    en: { secured: 'Streak secured', sub: 'Today counts. Come back tomorrow.', day: 'day streak', days: 'day streak',
+      first: 'Day one. The hardest part is done.', joker: '+1 joker: a missed day won\'t break your streak.',
+      record: 'New record.', vow: 'One more vote for: ', tap: 'Tap to continue',
+      m: { 3: '3 days. Your brain is starting to follow.', 7: 'A full week.', 14: 'Two weeks. This is becoming you.',
+        21: '21 days. It\'s a habit now.', 30: 'One month. Respect.', 50: '50 days. Few people get here.',
+        100: '100 days. Obsession.', 200: '200 days. Unstoppable.', 365: 'One year. Legend.' } }
+  };
+  const FLAME_FX = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs>' +
+    '<linearGradient id="fete-g1" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff4d2e"/><stop offset=".55" stop-color="#ff9a2e"/><stop offset="1" stop-color="#ffd86b"/></linearGradient>' +
+    '<linearGradient id="fete-g2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#ffc24a"/></linearGradient></defs>' +
+    '<path fill="url(#fete-g1)" d="M12 22c4 0 7-2.7 7-6.8 0-3.4-2.2-5.6-3.6-7.2-.3 1.6-1.1 2.7-2.2 3.3.3-3.4-1.2-6.4-4.2-8.3.2 3.1-1.5 5-3 6.8C4.8 11.3 5 13 5 15.2 5 19.3 8 22 12 22z"/>' +
+    '<path class="fete-core" fill="url(#fete-g2)" d="M12 21c2.1 0 3.6-1.4 3.6-3.4 0-1.8-1.1-3-1.9-3.9-.2.9-.7 1.5-1.3 1.8.1-1.9-.7-3.5-2.3-4.6.1 1.7-.8 2.8-1.6 3.8-.6.8-.5 1.7-.5 2.9 0 2 1.6 3.4 4 3.4z"/></svg>';
+  let feteWas = null;   /* todayOn + compteur au dernier regard */
+  function feteLook() {
+    cache = null;
+    const r = get();
+    return { on: r.todayOn, count: r.count, jokers: r.jokers, best: r.best };
+  }
+  function feteCheck(kind) {
+    const before = feteWas;
+    let now;
+    try { now = feteLook(); } catch (e) { return; }
+    feteWas = now;
+    if (!before || before.on || !now.on) return;
+    const tk = key(day0());
+    if (localStorage.getItem(K_FETE) === tk) return;
+    try { localStorage.setItem(K_FETE, tk); } catch (e) { /* plein */ }
+    window.__jdFeteAt = Date.now();
+    /* la fenetre de saisie se ferme d'abord */
+    setTimeout(() => fete(before, now), kind === 'pomo' ? 1250 : 380);
+  }
+  function feteNote(before, now) {
+    const L = FX[lg()];
+    if (now.jokers > before.jokers) return L.joker;
+    if (L.m[now.count]) return L.m[now.count];
+    if (now.count === 1) return L.first;
+    if (now.count > 3 && now.count >= now.best && now.count > before.best) return L.record;
+    return L.sub;
+  }
+  function fete(before, now) {
+    if (document.getElementById('fete-ov')) return;
+    const L = FX[lg()];
+    const calm = document.documentElement.classList.contains('perf-mode') ||
+      (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    let vow = '';
+    try {
+      const v = window.JustDoVoeu && JustDoVoeu.get();
+      if (v && v.text) vow = v.text.length > 70 ? v.text.slice(0, 68) + '…' : v.text;
+    } catch (e) { /* ignore */ }
+    const from = Math.max(0, now.count - 1);
+    let sparks = '';
+    if (!calm) {
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * 360 + (i % 2 ? 9 : -6);
+        const d = 70 + (i * 37) % 60;
+        sparks += '<i style="--a:' + a + 'deg;--d:' + d + 'px;--t:' + (0.1 + (i % 5) * 0.035).toFixed(3) + 's"></i>';
+      }
+    }
+    const ov = document.createElement('div');
+    ov.id = 'fete-ov';
+    ov.className = 'fete-ov' + (calm ? ' calm' : '');
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-label', L.secured + ' : ' + now.count);
+    ov.innerHTML =
+      '<div class="fete-in">' +
+        '<div class="fete-fl"><span class="fete-glow"></span><span class="fete-sp">' + sparks + '</span>' + FLAME_FX + '</div>' +
+        '<div class="fete-k">' + esc(L.secured) + '</div>' +
+        '<div class="fete-n"><span class="fete-roll"><b>' + from + '</b><b>' + now.count + '</b></span></div>' +
+        '<div class="fete-u">' + esc(now.count > 1 ? L.days : L.day) + '</div>' +
+        '<p class="fete-note">' + esc(feteNote(before, now)) + '</p>' +
+        (vow ? '<p class="fete-vow">' + esc(L.vow) + '<b>« ' + esc(vow) + ' »</b></p>' : '') +
+        '<div class="fete-tap">' + esc(L.tap) + '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    let shut = false;
+    const close = () => {
+      if (shut) return;
+      shut = true;
+      ov.classList.remove('show');
+      ov.classList.add('out');
+      setTimeout(() => ov.remove(), 420);
+      document.removeEventListener('keydown', onKey);
+      if (window.paintStreak) window.paintStreak();
+    };
+    const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') close(); };
+    ov.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('show')));
+    try { if (!calm && navigator.vibrate) navigator.vibrate([16, 60, 26]); } catch (e) { /* ignore */ }
+    setTimeout(close, calm ? 2600 : 3400);
+  }
+  setTimeout(() => { try { feteWas = feteLook(); } catch (e) { /* ignore */ } }, 0);
+  const onAct = (e) => { const k = e && e.detail && e.detail.kind; setTimeout(() => feteCheck(k), 0); };
+  document.addEventListener('justdo:entry', onAct);
+  document.addEventListener('justdo:action', onAct);
+  /* donnees arrivees d'un autre appareil : on reprend sans feter */
+  window.addEventListener('storage', () => { try { feteWas = feteLook(); } catch (e) { /* ignore */ } });
+
+  window.JustDoSerie = { fete: () => { const n = feteLook(); fete({ on: false, count: n.count - 1, jokers: n.jokers, best: n.best }, n); }, get: get, days: lastDays, sheet: sheet, active: activeSet, FLAME: FLAME, SHIELD: SHIELD };
 })();
