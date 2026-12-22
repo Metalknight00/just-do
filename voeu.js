@@ -28,10 +28,11 @@
       ideas: ['Avoir mon bac avec mention', 'Finir ce que je commence',
         'Ne plus réviser la veille', 'Être en forme et bien dormir'],
       cancel: 'Annuler', kicker: 'Ton vœu', tap: 'Touche pour continuer',
-      change: 'changer mon vœu', vote: '+1 vote pour ton vœu',
-      votes: '{n} votes cette semaine pour la personne que tu veux devenir',
-      vote1: '1 vote cette semaine pour la personne que tu veux devenir',
-      vote0: 'Pas encore de vote cette semaine. Noter ta nuit en est déjà un.'
+      change: 'changer mon vœu',
+      add1: 'Et d\'une cette semaine.', addN: 'Et de {n} cette semaine.',
+      votes: '{n} choses faites pour ça cette semaine',
+      vote1: '1 chose faite pour ça cette semaine',
+      vote0: 'Rien encore cette semaine. Noter ta nuit, ça compte déjà.'
     },
     en: {
       q1: 'What is your goal?', q2: 'Who do you want to become?',
@@ -40,10 +41,11 @@
       ideas: ['Pass my exams with honors', 'Finish what I start',
         'Stop cramming the night before', 'Be fit and sleep well'],
       cancel: 'Cancel', kicker: 'Your vow', tap: 'Tap to continue',
-      change: 'change my vow', vote: '+1 vote for your vow',
-      votes: '{n} votes this week for the person you want to become',
-      vote1: '1 vote this week for the person you want to become',
-      vote0: 'No vote yet this week. Logging your sleep already counts as one.'
+      change: 'change my vow',
+      add1: 'First one this week.', addN: 'That\'s {n} this week.',
+      votes: '{n} things done for it this week',
+      vote1: '1 thing done for it this week',
+      vote0: 'Nothing yet this week. Logging your sleep already counts.'
     }
   };
   function T() {
@@ -252,7 +254,7 @@
     });
   }
 
-  /* ---------- Les votes : chaque action est un vote pour le voeu ----------
+  /* ---------- Les actions de la semaine (« votes » dans le code) ----------
      une habitude notee (par tableau et par jour), un pomodoro termine,
      une tache cochee dans Planifier. Lundi -> dimanche. */
   function p2(n) { return String(n).padStart(2, '0'); }
@@ -322,7 +324,9 @@
       var n = votes();
       /* la fete de la serie montre deja le voeu : pas de petit message en double */
       var fete = Date.now() - (window.__jdFeteAt || 0) < 1500;
-      if (lastVotes !== null && n > lastVotes && getVoeu() && !fete) toast(T().vote);
+      if (lastVotes !== null && n > lastVotes && getVoeu() && !fete) {
+        toast(n === 1 ? T().add1 : T().addN.replace('{n}', n));
+      }
       lastVotes = n;
     }, 60);
   }

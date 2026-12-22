@@ -179,7 +179,7 @@
       '<button type="button" class="home-app home-feat" ' +
       'data-home="' + o.go + '" ' +
       'style="--tc:' + okColor(o.color) + ';--i:' + i + '">' +
-      '<span class="home-ico">' + svg(o.ico) + '</span>' +
+      '<span class="ico-w"><span class="home-ico">' + svg(o.ico) + '</span></span>' +
       '<span class="home-tx">' +
       '<span class="home-lab">' + esc(o.label) + '</span>' +
       '<span class="home-sub">' + esc(o.sub) + '</span>' +

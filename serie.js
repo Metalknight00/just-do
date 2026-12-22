@@ -257,15 +257,15 @@
   const FX = {
     fr: { secured: 'Série sécurisée', sub: 'Aujourd\'hui compte. Reviens demain.', day: 'jour de série', days: 'jours de série',
       first: 'Le premier jour. Le plus dur est fait.', joker: '+1 joker : un jour raté ne cassera pas ta série.',
-      record: 'Nouveau record.', vow: 'Un vote de plus pour : ', tap: 'Touche pour continuer',
-      m: { 3: '3 jours. Le cerveau commence à suivre.', 7: 'Une semaine entière.', 14: 'Deux semaines. Ça devient toi.',
-        21: '21 jours. C\'est une habitude maintenant.', 30: 'Un mois. Respect.', 50: '50 jours. Peu de gens arrivent ici.',
+      record: 'Nouveau record.', vow: 'Un jour de plus pour : ', tap: 'Touche pour continuer',
+      m: { 3: '3 jours. C\'est souvent là que ça lâche. Pas cette fois.', 7: 'Une semaine entière.', 14: 'Deux semaines sans lâcher.',
+        21: '3 semaines. Avoue, tu pensais pas tenir.', 30: 'Un mois. Respect.', 50: '50 jours. La moitié de 100.',
         100: '100 jours. Obsession.', 200: '200 jours. Inarrêtable.', 365: 'Un an. Légende.' } },
     en: { secured: 'Streak secured', sub: 'Today counts. Come back tomorrow.', day: 'day streak', days: 'day streak',
       first: 'Day one. The hardest part is done.', joker: '+1 joker: a missed day won\'t break your streak.',
-      record: 'New record.', vow: 'One more vote for: ', tap: 'Tap to continue',
-      m: { 3: '3 days. Your brain is starting to follow.', 7: 'A full week.', 14: 'Two weeks. This is becoming you.',
-        21: '21 days. It\'s a habit now.', 30: 'One month. Respect.', 50: '50 days. Few people get here.',
+      record: 'New record.', vow: 'One more day for: ', tap: 'Tap to continue',
+      m: { 3: '3 days. This is where most people quit. Not this time.', 7: 'A full week.', 14: 'Two weeks without quitting.',
+        21: '3 weeks. Admit it, you didn\'t think you\'d last.', 30: 'One month. Respect.', 50: '50 days. Halfway to 100.',
         100: '100 days. Obsession.', 200: '200 days. Unstoppable.', 365: 'One year. Legend.' } }
   };
   const FLAME_FX = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs>' +
@@ -332,7 +332,7 @@
         '<div class="fete-n"><span class="fete-roll"><b>' + from + '</b><b>' + now.count + '</b></span></div>' +
         '<div class="fete-u">' + esc(now.count > 1 ? L.days : L.day) + '</div>' +
         '<p class="fete-note">' + esc(feteNote(before, now)) + '</p>' +
-        (vow ? '<p class="fete-vow">' + esc(L.vow) + '<b>« ' + esc(vow) + ' »</b></p>' : '') +
+        (vow ? '<p class="fete-vow">' + esc(L.vow) + '<b>«\u00A0' + esc(vow) + '\u00A0»</b></p>' : '') +
         '<div class="fete-tap">' + esc(L.tap) + '</div>' +
       '</div>';
     document.body.appendChild(ov);

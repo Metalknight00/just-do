@@ -90,8 +90,8 @@ button.pg-card { cursor: pointer; }
   text-decoration: underline; cursor: pointer;
 }
 .pg-vtext { font-size: 20px; font-weight: 800; line-height: 1.3; margin: 4px 0 10px; overflow-wrap: anywhere; }
-.pg-vtext::before { content: "« "; color: var(--acc); }
-.pg-vtext::after { content: " »"; color: var(--acc); }
+.pg-vtext::before { content: "«\00a0"; color: var(--acc); }
+.pg-vtext::after { content: "\00a0»"; color: var(--acc); }
 .pg-votes { color: #c8c8d8; font-size: 13.5px; }
 .pg-voeu.none .pg-btn { margin-top: 12px; min-height: 42px; padding: 0 18px; }
 .pg-rank, .pg-row { display: flex; align-items: center; gap: 14px; }
@@ -150,7 +150,7 @@ button.pg-card { cursor: pointer; }
 .hm-cd-b.alt { background: rgba(255, 255, 255, .08); color: var(--txt); }
 .hm-cd-b svg { width: 14px; height: 14px; }
 
-/* ---------- Voeu : « +1 vote » ---------- */
+/* ---------- Voeu : petit message « Et de 12 cette semaine » ---------- */
 .voeu-toast {
   position: fixed; left: 50%; z-index: 9200;
   top: calc(62px + env(safe-area-inset-top, 0px)); /* sous le badge de série, qui change au même moment */
@@ -165,7 +165,7 @@ button.pg-card { cursor: pointer; }
 
 /* ---------- Bilan : le voeu ---------- */
 .bl-voeu {
-  margin-top: 22px; font-size: 20px; font-weight: 750; line-height: 1.35;
+  margin: 6px 0 20px; font-size: 20px; font-weight: 750; line-height: 1.35;
   color: #dfe1ff; overflow-wrap: anywhere; max-width: 520px;
 }
 
@@ -247,17 +247,27 @@ button.pg-card { cursor: pointer; }
   0%, 100% { --pc: #ef4b50; }
   50% { --pc: #2dd47b; }
 }
-#tabbar [data-go="prog"] svg,
-.nav-item[data-view="prog"] svg,
-.home-app[data-home="prog"] {
-  animation: progRG 4s ease-in-out infinite;
+/* (--pc et progRG ne servent plus que dans la fenetre des nouveautes)
+   Ici, deux fleches superposees : la verte apparait et disparait sur la
+   rouge. Meme rendu, mais c'est la puce graphique qui travaille : la
+   couleur etait recalculee a chaque image, sur toutes les pages, et
+   occupait un tiers du processeur d'un telephone lent sans rien toucher. */
+.pg { display: inline-grid; flex: none; }
+.pg > svg { grid-area: 1 / 1; color: #ef4b50 !important; stroke: #ef4b50 !important; }
+.pg > .pg2 {
+  color: #2dd47b !important;
+  stroke: #2dd47b !important;
+  animation: pgFade 4s ease-in-out infinite;
 }
-#tabbar [data-go="prog"] svg,
-.nav-item[data-view="prog"] svg {
-  color: var(--pc) !important;
-  stroke: var(--pc) !important;
+@keyframes pgFade { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.nav-item .pg { opacity: .75; transition: opacity .16s; }
+.nav-item .pg .nav-ico { opacity: 1; }
+.nav-item:hover .pg, .nav-item.active .pg { opacity: 1; }
+/* telephone : le menu de cote ne s'ouvre plus (4 onglets), rien n'y bouge */
+@media (max-width: 899px) {
+  #drawer:not(.open) { visibility: hidden; }
+  #drawer:not(.open) *, #drawer:not(.open) *::before { animation: none !important; transition: none !important; }
 }
-.home-app[data-home="prog"] { --tc: var(--pc) !important; }
 .nt-intro { color: #dcdce8; font-size: 14.5px; line-height: 1.5; margin: 2px 0 14px; }
 .pl-ev-if { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.4; color: #cfd0dc; }
 .pl-ev-if b { color: var(--c); font-weight: 750; }
@@ -298,17 +308,23 @@ button.pg-card { cursor: pointer; }
   0%, 100% { transform: translateY(0) rotate(0); }
   50% { transform: translateY(-3px) rotate(-3deg); }
 }
-@keyframes icoGlow {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tc) 0%, transparent); }
-  50% { box-shadow: 0 0 22px 2px color-mix(in srgb, var(--tc) 38%, transparent); }
-}
+@keyframes icoGlow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 /* tuiles des outils : chaque icone flotte, decalee des autres */
 .home-app .home-ico svg {
   animation: icoFloat 3.6s ease-in-out infinite;
   animation-delay: calc(var(--i, 0) * -0.45s);
 }
 /* Planifier la discipline : l'icone respire et s'illumine, la fleche avance */
-.home-app.home-feat .home-ico { animation: icoGlow 2.8s ease-in-out infinite; }
+/* le halo est dessine une fois, seule sa transparence bouge */
+.ico-w { position: relative; display: grid; flex: none; }
+.ico-w::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 28%;
+  box-shadow: 0 0 22px 2px color-mix(in srgb, var(--tc) 38%, transparent);
+  animation: icoGlow 2.8s ease-in-out infinite;
+}
 .home-app.home-feat .home-arrow { animation: featArrow 1.8s ease-in-out infinite; }
 @keyframes featArrow { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
 /* onglet actif : petit rebond de l'icone */
@@ -317,16 +333,16 @@ button.pg-card { cursor: pointer; }
 /* menu : l'icone de la ligne survolee ou active flotte */
 .nav-item.active svg, .nav-item:hover svg { animation: icoFloat 3s ease-in-out infinite; }
 
-html.perf-mode .home-app .home-ico svg, html.perf-mode .home-app.home-feat .home-ico,
+html.perf-mode .home-app .home-ico svg, html.perf-mode .ico-w::before, html.perf-mode .pg2,
 html.perf-mode .home-app.home-feat .home-arrow, html.perf-mode .nav-item svg,
 html.perf-mode .mjt-i { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .home-app .home-ico svg, .home-app.home-feat .home-ico, .home-app.home-feat .home-arrow,
+  .home-app .home-ico svg, .ico-w::before, .pg2, .home-app.home-feat .home-arrow,
   .nav-item svg, #tabbar button svg, .mjt-i { animation: none !important; }
 }
 /* Progres garde sa bascule rouge/vert meme active */
-#tabbar button.active[data-go="prog"] svg { animation: tabPop .45s cubic-bezier(.2, 1.6, .4, 1), progRG 4s ease-in-out infinite; }
-.nav-item.active[data-view="prog"] svg, .nav-item[data-view="prog"]:hover svg { animation: icoFloat 3s ease-in-out infinite, progRG 4s ease-in-out infinite; }
+#tabbar button.active[data-go="prog"] .pg2 { animation: tabPop .45s cubic-bezier(.2, 1.6, .4, 1), pgFade 4s ease-in-out infinite; }
+.nav-item.active[data-view="prog"] .pg2, .nav-item[data-view="prog"]:hover .pg2 { animation: icoFloat 3s ease-in-out infinite, pgFade 4s ease-in-out infinite; }
 
 
 /* ---------- v1.8 : commandes du Pomodoro + outils de focus (focus.js) ---------- */

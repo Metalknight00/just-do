@@ -402,13 +402,22 @@
   height: 7px;
   border-radius: 50%;
   background: var(--c);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent);
+  position: relative;
+}
+/* l'onde : un disque qui grandit et s'efface (aucun redessin) */
+.hm-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
   animation: hmLive 2s ease-out infinite;
 }
-.hm-now.k-after .hm-live, .hm-now.k-before .hm-live { animation: none; opacity: .5; }
+.hm-now.k-after .hm-live, .hm-now.k-before .hm-live { opacity: .5; }
+.hm-now.k-after .hm-live::after, .hm-now.k-before .hm-live::after { animation: none; }
 @keyframes hmLive {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); }
-  70%, 100% { box-shadow: 0 0 0 9px transparent; }
+  0% { opacity: .6; transform: scale(1); }
+  70%, 100% { opacity: 0; transform: scale(3.5); }
 }
 .hm-now-pr {
   font-size: 12px;
@@ -606,7 +615,7 @@
 
 /* Mode Performance */
 html.perf-mode .hm-now, html.perf-mode .hm-log-c, html.perf-mode .hm-bilan,
-html.perf-mode .hm-live { animation: none !important; }
+html.perf-mode .hm-live::after { animation: none !important; }
 html.perf-mode .hm-now { box-shadow: none !important; }
 html.perf-mode #home-view:not(.hidden),
 html.perf-mode .home-app {
@@ -631,7 +640,7 @@ html.perf-mode .home-feat:hover .home-arrow {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hm-now, .hm-log-c, .hm-bilan, .hm-live, .hm-now-bar i,
+  .hm-now, .hm-log-c, .hm-bilan, .hm-live::after, .hm-now-bar i,
   .home-app, .home-ico, .home-ico::after, .home-arrow {
     animation: none !important;
     transition: none !important;

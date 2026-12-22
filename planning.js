@@ -4008,6 +4008,12 @@
     readWhen: readWhen,
     /* raccourcis (raccourcis.js) : ajouter une tâche tout de suite */
     addTask: function () {
+      /* Planifier jamais ouvert : on demande une tâche, donc la liste */
+      if (!D.mode && !hasRoutine()) {
+        D.mode = 'list';
+        save();
+        document.dispatchEvent(new CustomEvent('justdo:planmode', { detail: { mode: 'list' } }));
+      }
       if (D.mode === 'list') {
         ui.screen = null;
         ui.focusQuick = true;

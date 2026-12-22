@@ -93,11 +93,15 @@ let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   deferredPrompt = e;
-  const btn = $('#st-install-android');
-  if (btn) btn.classList.remove('hidden');
+  /* le bouton remplace le guide, meme si Parametres est deja ouvert */
+  if (curView === 'settings') renderSettings();
 });
 
+/* L'icone de l'iPhone doit etre opaque : fabriquee ici, seulement la ou elle
+   sert (iPhone, app pas encore installee). Avant : a chaque ouverture, sur
+   tous les appareils (80 ms de blocage sur un telephone lent). */
 function initSolidAppIcon() {
+  if (!isIOS || isInstalled()) return;
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
@@ -178,8 +182,10 @@ const icoOf = v => (v === 'plan' && planIsList()
   ? NAV_ICO.planList : NAV_ICO[v] || NAV_ICO.custom);
 const navBtnHTML = (v, label) => {
   const p = icoOf(v);
-  return `<svg class="nav-ico" viewBox="0 0 24 24" ` +
-    `aria-hidden="true">${p}</svg>` +
+  const ico = c => `<svg class="nav-ico${c}" viewBox="0 0 24 24" ` +
+    `aria-hidden="true">${p}</svg>`;
+  /* Progres : fleche rouge et verte superposees (orga.css, .pg) */
+  return (v === 'prog' ? `<i class="pg">${ico('') + ico(' pg2')}</i>` : ico('')) +
     `<span class="nav-tx">${escHTML(label)}</span>`;
 };
 
@@ -373,6 +379,13 @@ const I18N = {
       'full screen from your home screen.'
   }
 };
+/* Typographie : les signes doubles restent colles a leur mot, jamais seuls
+   en debut ou en fin de ligne sur un petit ecran */
+Object.keys(I18N.fr).forEach(k => {
+  const v = I18N.fr[k];
+  if (typeof v !== 'string') return;
+  I18N.fr[k] = v.replace(/ ([?!:;»])/g, '\u00A0$1').replace(/« /g, '«\u00A0');
+});
 const t = k => I18N[lang][k];
 const DAYS = {
   fr: ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
@@ -996,8 +1009,7 @@ function applyStatic() {
     const v = b.dataset.view;
     b.innerHTML = navBtnHTML(v, navLabel(v));
   });
-  const tabProgSvg = $('#tabbar [data-go="prog"] svg');
-  if (tabProgSvg) tabProgSvg.innerHTML = NAV_ICO.prog;
+  $$('#tabbar .pg svg').forEach(s => { s.innerHTML = NAV_ICO.prog; });
   $$('#focus-sw [data-fs]').forEach(b => {
     b.textContent = b.dataset.fs === 'meth' ? t('tabMeth') : 'Pomodoro';
   });

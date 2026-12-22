@@ -117,8 +117,8 @@
       how4: "Musculation / Sport : +45 pts par séance validée.",
       how5: "Série régulière : bonus progressif plafonné " +
         "à x2 maximum.",
-      quote: "« Chaque action est un vote pour la personne que tu veux devenir. » " +
-        "Chaque point que tu gagnes en est un. — James Clear",
+      quote: "« Chaque action est un vote pour la personne que tu veux " +
+        "devenir. » — James Clear",
       noDrop: "Un rang débloqué est acquis à vie : " +
         "tu ne redescends jamais.",
       warnTitle: "Hmm…",
@@ -150,8 +150,8 @@
       how4: "Workout / Gym: +45 pts per logged session.",
       how5: "Consistency streak: progressive multiplier " +
         "capped at x2 max.",
-      quote: "\"Every action is a vote for the person you want to become.\" " +
-        "Every point you earn is one. — James Clear",
+      quote: "\"Every action is a vote for the person you want to " +
+        "become.\" — James Clear",
       noDrop: "Once unlocked, a rank is yours forever: " +
         "you never drop down.",
       warnTitle: "Hmm…",
@@ -1065,7 +1065,9 @@
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) updateTopChip();
     });
-    setInterval(updateTopChip, 4000);
+    /* apres chaque action ; le minuteur n'est qu'un filet (minuit) */
+    document.addEventListener("justdo:action", function () { setTimeout(updateTopChip, 60); });
+    setInterval(updateTopChip, 60000);
     updateTopChip();
   }
 
