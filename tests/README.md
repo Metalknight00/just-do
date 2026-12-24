@@ -62,7 +62,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_controles.py` | contrôles, partiels, oraux et examens : fenêtre, chapitres, séances placées dans les moments libres et quoi faire à chacune, séance manquée replacée toute seule, fiche « où j'en suis », accueil, semaine, mois, rappels, agenda, image, mode Liste, téléphone, anglais |
 | `t_tableaux.py` | tableaux perso : jusqu'à 5, idées toutes prêtes, en heures, oui / non ou en nombre, plusieurs scores par jour, courbe, anciennes notes gardées quand le type change, limites, suppression, menu, accueil, bilan, téléphone, anglais |
 | `t_nouveautes_1110.py` | nouveautés de la 1.11.0 : comptes à rebours, succès, « juste 5 minutes », focus passé, repris ou oublié en pause, ambiances sonores, mode moine, raccourcis (icône, clavier, pastille), « maths demain 17h », emploi du temps au doigt, « Te revoilà », saisie plus rapide, vœu « Plus tard », premier lancement ; aucun lien ni fichier vers un autre site ; fichiers et sons gardés hors ligne |
-| `t_cartes.py` | cartes de révision (Focus > Cartes) : calcul FSRS-6 comparé à 1 680 réponses de l'implémentation de référence (`fsrs_reference.py`), paquets, quatre notes, annuler, historique, réglages, import (20 000 lignes, doublons, lignes et fichiers abîmés), sauvegarde et restauration après effacement, plusieurs comptes sur le même appareil, deux fenêtres, 2 000 cartes, hors connexion, téléphone, anglais ; aucune carte envoyée au Cloud |
+| `t_cartes.py` | cartes de révision (Focus > Cartes) : calcul FSRS-6 comparé à 1 680 réponses de l'implémentation de référence (`fsrs_reference.py`), paquets, quatre notes, annuler, historique, réglages, import (20 000 lignes, doublons, lignes et fichiers abîmés), sauvegarde et restauration après effacement, plusieurs comptes sur le même appareil, deux fenêtres, 2 000 cartes, hors connexion, téléphone, anglais ; fichier d'un autre compte, cartes restées ailleurs, export et import de la fenêtre Compte, compte supprimé ; aucune carte envoyée au Cloud |
 | `t_nouveautes_180.py` | plusieurs sports le même jour, fête de la série, export en image, sonneries et musique de l'appareil |
 | `t_methodes.py` | méthodes de révision et ressources de chaque matière |
 | `t_nouveautes.py` | nouveautés de la 1.6.0 : premier lancement guidé, vœu (« Plus tard » retenu), 4 onglets, série unique et jokers, Progrès, bilan de la semaine, « Si… alors… », Focus, export vers l'agenda, page pub, confidentialité, aucune mesure d'audience |
@@ -80,6 +80,9 @@ classement, des amis, du lancement et des deux appareils les remplacent par
 un faux serveur dans la page (`MOCK_JS` dans `outils.py`). Les tests qui ne
 portent pas sur le premier lancement ni sur la fête de la série les marquent
 comme déjà vus (`DEPART_FAIT` et `FETE_VUE`).
+Ce blocage ne couvre que l'onglet principal : un test qui ouvre une autre
+fenêtre coupe Internet dans tout le navigateur (`SANS_INTERNET` dans
+`t_cartes.py`).
 Aucun vrai compte n'est créé et aucun e-mail n'est envoyé. Chaque test
 utilise un profil Chrome neuf, supprimé à la fin.
 

@@ -1,4 +1,4 @@
-# @parties-5
+# @parties-6
 # Cartes de revision (Focus > Cartes), phase 1 : FSRS-6 compare a la reference,
 # paquets, revision a quatre notes, historique, imports, sauvegarde, plusieurs
 # comptes sur le meme appareil, 2 000 cartes, hors connexion.
@@ -35,9 +35,15 @@ ALERTES = ("window.__dit=[];window.alert=function(x){window.__dit.push(x);};"
 C = 'window.JustDoCartes'
 
 
+# Aucun acces a Internet, dans tout le navigateur : block_supabase ne couvre que
+# l'onglet principal, pas une fenetre ouverte en plus.
+SANS_INTERNET = ('--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , '
+                 'EXCLUDE 127.0.0.1')
+
+
 class Page:
     def __init__(self, lang='fr', extra='', tel=False, vue='cartes', w=1280, h=900):
-        self.b = b = Browser(w, h)
+        self.b = b = Browser(w, h, extra=(SANS_INTERNET,))
         mock_supabase(b)
         for src in (horloge_le('2027-01-04'), AVANCE, ALERTES):
             b.call('Page.addScriptToEvaluateOnNewDocument', {'source': src})
@@ -582,12 +588,21 @@ if partie(4):
         print('[Deux fenetres ouvertes]')
         compte('alice')
         b.ev("window.__f=window.open(location.href);true")
-        b.until("!!(window.__f&&window.__f.JustDoCartes)", 15)
+        # la fin du chargement : avant compte.js, l'app ne sait pas encore qui
+        # est connecte
+        b.until("!!(window.__f&&window.__f.JustDoAuth&&"
+                "window.__f.document.readyState==='complete')", 15)
         x = b.ev("(async()=>{const A=%s,B=window.__f.JustDoCartes,a=await A.lire(),z=await B.lire(),"
                  "id=[...a.cards.keys()][0],t=Date.now();await A.repondre(a,id,3,t,1);let ko='';try{await "
                  "B.repondre(z,id,1,t+5,1);}catch(x){ko=x.code;}const f=await A.lire();return [ko,"
                  "f.cards.get(id).reps,f.jour.n];})()" % C)
         r.check('la meme carte notee deux fois : la seconde est refusee', x == ['conflit', 1, 1], x)
+        b.ev("window.__f.close();true")
+        b.goto(URL + '?direct=1#cartes')
+        pg.pret()
+        b.until("!!document.querySelector('#cartes-view .fc')", 8)
+        r.check('lancement directement sur Cartes : celles du compte', 'Paquet Alice' in
+                pg.t('#cartes-view'), pg.t('#cartes-view')[:80])
 
 # ==========================================================================
 if partie(5):
@@ -720,6 +735,226 @@ if partie(5):
         pg.va('pomo')
         r.check('stockage bloque : un message clair, le Pomodoro marche', 'bloque' in x and
                 b.ev("!document.querySelector('#pomo-view').classList.contains('hidden')"), x)
+
+# ==========================================================================
+if partie(6):
+    print('[Rien de perdu, rien de melange]')
+    with Page() as pg:
+        b = pg.b
+        ESP = ("window.__f='';(function(){var c=URL.createObjectURL;URL.createObjectURL=function(x){"
+               "if(x&&x.type==='application/json') x.text().then(function(s){window.__f=s;});return "
+               "c.call(URL,x);};HTMLAnchorElement.prototype.click=function(){};})();window.__dit=[];true")
+        LOCAL = ("window.justdoOpenAccount();Array.from(document.querySelectorAll('dialog[open] button'))"
+                 ".find(function(x){return /Mode Local/i.test(x.innerText);}).click();true")
+
+        def js(code):
+            return b.ev("(async()=>{const D=%s,e=await D.lire(),par=q=>[...e.cards.values()].find("
+                        "c=>c.q===q),t=Date.now();%s})()" % (C, code))
+
+        def compte(n):
+            b.ev((session(n) if n else "localStorage.removeItem('justdo-auth-session');") + 'true')
+            pg.recharge()
+            b.wait(0.8)
+
+        def exporte(sel='#st-bk-exp'):
+            if sel == '#st-bk-exp':
+                pg.va('settings')
+            b.ev(ESP)
+            pg.clic(sel, 0)
+            b.until("!!window.__f", 8)
+            return b.ev('window.__f')
+
+        def choisit(txt, sel='#st-bk-file'):
+            b.ev("(function(s){var i=document.querySelector(%s),d=new DataTransfer();d.items.add(new File("
+                 "[s],'s.json'));i.files=d.files;i.dispatchEvent(new Event('change'));})(%s);true" % (
+                     J(sel), J(txt)))
+            b.wait(0.5)
+
+        def restaure(txt, coche=False):
+            pg.va('settings')
+            choisit(txt)
+            m = nb(b.ev("document.getElementById('st-bk-ok').closest('.st-card').innerText"))
+            if coche:
+                pg.clic('#st-bk-cartes', 0.1)
+            b.ev("window.__avant=1;document.getElementById('st-bk-ok').click();true")
+            b.until("!window.__avant&&document.readyState==='complete'", 10)
+            pg.pret()
+            return m
+
+        def carte(q, o=None):
+            return [c for c in pg.base()['cards'] if c['q'] == q and (not o or c['o'] == o)]
+
+        compte('alice')
+        pg.paquet('Paquet Alice', [('a%d' % i, 'r') for i in range(5)])
+        js("await D.repondre(e,par('a0').id,3,t,900);")
+        fa = exporte()
+        r.check('fichier : le compte est reconnu sans y etre ecrit', json.loads(fa)['cartes']['de'] and
+                'u-alice' not in json.dumps(json.loads(fa)['cartes']) and '@' not in
+                json.dumps(json.loads(fa)['cartes']), json.loads(fa)['cartes']['de'])
+
+        print('  1. ranger dans un compte garde le plus recent')
+        js("await D.repondre(e,par('a0').id,3,t+864e5,900);await D.corriger(e,par('a1').id,'a1','NEUF');"
+           "await D.supprimer(e,'cards',par('a4').id,true);")
+        avant = pg.base('u:u-alice')
+        compte(None)
+        m = restaure(fa, coche=True)
+        r.check('sans compte : on explique, une case a cocher', 'viennent d\'un compte' in m and
+                'connecte-toi' in m, m)
+        js("await D.ajouter(e,[...e.decks.keys()][0],[{q:'locale',a:'x'}]);")
+        compte('alice')
+        pg.va('cartes')
+        pg.clic('#cartes-view [data-a="adopter"]', 0.8)
+        d = pg.base('u:u-alice')
+        c = {x['q']: x for x in d['cards']}
+        v = {x['q']: x for x in avant['cards']}
+        r.check('progression et texte recents gardes', c['a0'] == v['a0'] and c['a0']['reps'] == 2 and
+                c['a1']['a'] == 'NEUF', c['a0'])
+        r.check('nouvelle carte ajoutee, supprimee revenue, historique uni, rien en double', len(d['cards'])
+                == 6 and not c['a4']['del'] and 'locale' in c and len(d['logs']) == len(avant['logs']) == 2
+                and not pg.base('local')['cards'] and not pg.base('local')['logs'], len(d['cards']))
+
+        print('  2. une carte supprimee revient telle qu\'elle etait en dernier')
+        js("await D.repondre(e,par('a2').id,4,t,900);await D.corriger(e,par('a2').id,'a2','DERNIER');"
+           "await D.supprimer(e,'cards',par('a2').id,true);")
+        x = carte('a2')[0]
+        m = restaure(fa)
+        y = carte('a2')[0]
+        r.check('meme progression, meme texte, plus supprimee', x['del'] and not y['del'] and all(
+            y[k] == x[k] for k in ('a', 'st', 's', 'd', 'due', 'last', 'reps')) and y['reps'] == 1, y)
+        r.check('son propre fichier : aucune question en plus', 'compte' not in m, m)
+        d = pg.base()
+        restaure(fa)
+        r.check('restaurer encore ne change plus rien', pg.base() == d)
+
+        print('  3. fichier d\'un autre compte')
+        compte('bob')
+        pg.paquet('Paquet Bob', [('b0', 'x')])
+        d = pg.base()
+        m = restaure(fa)
+        r.check('on previent', 'd\'un autre compte' in m and 'Ajouter ces cartes à mon compte' in m, m)
+        r.check('case non cochee : aucune carte melangee', pg.base() == d)
+        pg.va('settings')
+        z = json.loads(fa)
+        z['cartes']['cards'].append({'id': 'illisible'})
+        choisit(json.dumps(z))
+        m = nb(pg.t('#settings-view'))
+        r.check('... et les cartes illisibles sont annoncees', '1 illisible(s) laissée(s) de côté' in m)
+        pg.clic('#st-bk-no')
+        choisit(fa)
+        b.shot('cartes-pc-autre-compte')
+        b.ev("window.__u=window.JustDoAuth.user;window.JustDoAuth.user=function(){return {id:'u-alice',"
+             "pseudo:'x'};};true")
+        pg.clic('#st-bk-ok', 0.5)
+        r.check('compte change avant de valider : on redemande', has(b, '#st-bk-ok') and
+                not has(b, '#st-bk-cartes') and pg.base() == d)
+        b.ev("window.JustDoAuth.user=window.__u;true")
+        pg.clic('#st-bk-no')
+        restaure(fa, coche=True)
+        n = pg.base()
+        r.check('case cochee : ajoutees a Bob, celles d\'Alice intactes',
+                len([x for x in n['cards'] if x['o'] == 'u:u-bob']) == 6 and
+                [x for x in n['cards'] if x['o'] == 'u:u-alice'] ==
+                [x for x in d['cards'] if x['o'] == 'u:u-alice'])
+
+        print('  4. exporter quand des cartes sont ailleurs')
+        pg.va('settings')
+        r.check('Parametres : le texte parle des cartes', 'cartes de révision' in pg.t('#settings-view'))
+        exporte()
+        r.check('connecte, rien en attente : aucune question', b.ev('window.__dit') == [], b.ev('window.__dit'))
+        compte(None)
+        exporte()
+        x = b.ev('window.__dit')
+        r.check('deconnecte : on previent avant', len(x) == 1 and 'connecte-toi' in x[0], x)
+        b.ev(ESP + ";window.confirm=function(){return false;};true")
+        pg.clic('#st-bk-exp', 0.8)
+        r.check('... et on peut renoncer', b.ev('window.__f') == '')
+        pg.recharge()
+        pg.paquet('Sans compte', [('l0', 'x')])
+        compte('bob')
+        exporte()
+        x = b.ev('window.__dit')
+        r.check('connecte, cartes de l\'appareil pas rangees : on previent', len(x) == 1 and
+                'onglet Cartes' in x[0], x)
+
+        print('  5. fenetre Compte')
+        b.ev(LOCAL)
+        b.wait(0.4)
+        r.check('on dit que les cartes n\'y sont pas', 'Tes cartes de révision n\'y sont pas' in
+                pg.t('dialog[open]'))
+        b.shot('cartes-pc-fenetre-compte')
+        cp = exporte('#acc-exp')
+        b.ev("localStorage.setItem('justdo-essai','1');window.__avant=1;true")
+        d = pg.base()
+        choisit(fa, '#acc-file')
+        b.wait(1.2)
+        r.check('fichier avec des cartes : refuse, on dit ou l\'importer', b.ev('window.__avant') == 1 and
+                'Paramètres > Sauvegarde' in pg.t('.acc-msg, dialog[open]') and 'Rien n\'a été importé' in
+                pg.t('dialog[open]') and pg.base() == d)
+        choisit(cp, '#acc-file')
+        ok = b.until("!window.__avant&&document.readyState==='complete'", 8)
+        pg.pret()
+        r.check('fichier de Compte : importe comme avant', ok and pg.base() == d)
+
+        print('  6. compte supprime')
+        compte('bob')
+        pg.va('cartes')
+        x = pg.t('#cartes-view')
+        r.check('connecte : on voit celles du compte', 'Paquet Bob' in x and 'Sans compte' not in x, x)
+        b.ev("window.justdoOpenAccount();document.getElementById('acc-del').click();true")
+        b.wait(0.3)
+        fill(b, '#acc-del-in', 'SUPPRIMER')
+        n = len(sb_calls(b))
+        pg.clic('#acc-del-yes', 1.2)
+        x = pg.base()
+        r.check('ses cartes restent, sans compte, avec leur historique',
+                not [y for y in x['cards'] if y['o'] == 'u:u-bob'] and
+                sorted(y['q'] for y in x['cards'] if y['o'] == 'local') ==
+                ['a0', 'a1', 'a2', 'a3', 'a4', 'b0', 'l0'] and
+                [y for y in x['logs'] if y['o'] == 'local'], [(y['o'], y['q']) for y in x['cards']])
+        r.check('celles d\'Alice ne bougent pas', [y for y in x['cards'] if y['o'] == 'u:u-alice'] ==
+                [y for y in d['cards'] if y['o'] == 'u:u-alice'])
+        r.check('compte bien supprime et deconnecte', 'a été supprimé' in pg.t('dialog[open]') and
+                not b.ev("localStorage.getItem('justdo-auth-session')") and
+                'cartes' not in pg.t('dialog[open] .acc-msg'), pg.t('dialog[open] .acc-msg'))
+        pg.ferme()
+        b.wait(0.6)
+        x = pg.t('#cartes-view')
+        r.check('l\'onglet Cartes, reste ouvert derriere, les montre aussitot', 'Paquet Bob' in x and
+                'Sans compte' in x, x)
+        r.check('aucune carte envoyee', 'Paquet Bob' not in json.dumps(sb_calls(b)))
+
+        # panne (ou app fermee) pendant le deplacement : rien n'est perdu
+        compte('carl')
+        pg.paquet('Paquet Carl', [('c%d' % i, 'x') for i in range(3)])
+        pg.va('home')
+        b.ev("window.justdoOpenAccount();document.getElementById('acc-del').click();window.__put="
+             "IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new Error("
+             "'panne');};true")
+        b.wait(0.3)
+        fill(b, '#acc-del-in', 'SUPPRIMER')
+        pg.clic('#acc-del-yes', 1.0)
+        x = pg.base()
+        r.check('deplacement impossible : on le dit, le compte est bien supprime, rien n\'est perdu',
+                'Relance l\'app' in pg.t('dialog[open] .acc-msg') and
+                not b.ev("localStorage.getItem('justdo-auth-session')") and
+                len([y for y in x['cards'] if y['o'] == 'u:u-carl']) == 3, pg.t('dialog[open] .acc-msg'))
+        pg.recharge()
+        pg.va('cartes')
+        x = pg.base()
+        r.check('... au lancement suivant, elles sont la', 'Paquet Carl' in pg.t('#cartes-view') and
+                not [y for y in x['cards'] if y['o'] == 'u:u-carl'] and
+                b.ev("localStorage.getItem('jd-cartes-rendre')") is None)
+        b.errors[:] = [e for e in b.errors if 'panne' not in e]   # panne voulue
+
+        # serveur en panne : le compte reste, ses cartes aussi
+        compte('alice')
+        b.ev("localStorage.setItem('__sbmock',JSON.stringify({del:500}));window.justdoOpenAccount();"
+             "document.getElementById('acc-del').click();true")
+        b.wait(0.3)
+        fill(b, '#acc-del-in', 'SUPPRIMER')
+        d = pg.base()
+        pg.clic('#acc-del-yes', 0.8)
+        r.check('suppression refusee par le serveur : rien ne bouge', pg.base() == d)
 
 b = type('Fin', (), {'errors': errs})()
 n = r.end(b)

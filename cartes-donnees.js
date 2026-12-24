@@ -502,6 +502,14 @@
   }
 
   /* ---------- Sauvegarde (Paramètres > Sauvegarde, app.js) ---------- */
+  /* Reconnait le compte d'un fichier sans y ecrire ni e-mail ni identifiant */
+  function marque(o) {
+    if (o === 'local') return o;
+    return [2166136261, 84696351].map((h) => {
+      for (let i = 0; i < o.length; i++) h = Math.imul(h ^ o.charCodeAt(i), 16777619);
+      return (h >>> 0).toString(36);
+    }).join('-');
+  }
   function exporter() {
     const o = espace(), r = {};
     return tx(STORES, 'readonly', (t) => {
@@ -510,7 +518,7 @@
       if (espace() !== o) throw err('compte');
       const sans = (x) => { const y = Object.assign({}, x); delete y.o; return y; };
       if (!r.decks.result.length) return null;
-      return { v: 1, decks: r.decks.result.map(sans), cards: r.cards.result.map(sans),
+      return { v: 1, de: marque(o), decks: r.decks.result.map(sans), cards: r.cards.result.map(sans),
         logs: r.logs.result.map(sans), opts: propreOpts(r.meta.result[0]) };
     });
   }
@@ -525,92 +533,115 @@
     c.forEach((y, id) => { if (!d.has(y.k)) c.delete(id); });
     l.forEach((y, id) => { if (!c.has(y.c)) l.delete(id); });
     return { decks: d, cards: c, logs: l, opts: propreOpts(x.opts),
+      de: typeof x.de === 'string' ? x.de : '',
       perdues: x.cards.length - c.size,
       n: Array.from(c.values()).filter((y) => !y.del && !d.get(y.k).del).length };
   }
-  /* Reunit le fichier et l'appareil : rien n'est retire. Ligne presente des
-     deux cotes : la plus recente ; supprimee ici mais pas dans le fichier :
-     elle revient. v = resultat de verifier(). */
-  function restaurer(v) {
-    return attendre(() => {
-      const o = espace();
-      return tx(STORES, 'readwrite', (t) => {
-        ['decks', 'cards'].forEach((s) => {
-          const st = t.objectStore(s);
-          const r = st.getAll(de(o));
-          r.onsuccess = () => {
-            const la = new Map(r.result.map((x) => [x.id, x]));
-            v[s].forEach((x, id) => {
-              const y = la.get(id);
-              /* jamais de suppression venue du fichier */
-              if (y && !y.del && (x.del || y.ts >= x.ts)) return;
-              if (y && y.del && x.del) return;
-              st.put(Object.assign({}, x, { o: o }));
-            });
-          };
+  /* De deux versions d'une meme ligne, la plus recente. Supprimee d'un seul
+     cote : elle revient, telle qu'elle etait en dernier. */
+  function recente(y, x) {
+    if (!y) return x;
+    const r = y.ts >= x.ts ? y : x;
+    return r.del && !(y.del && x.del) ? Object.assign({}, r, { del: 0, ts: apres(r) }) : r;
+  }
+  /* Ajoute des lignes a l'espace o, dans la transaction t. Rien n'est retire,
+     rien n'est double. L : { decks, cards, logs } (lignes), opts */
+  function reunir(t, o, L) {
+    ['decks', 'cards'].forEach((s) => {
+      const st = t.objectStore(s);
+      st.getAll(de(o)).onsuccess = (ev) => {
+        const la = new Map(ev.target.result.map((x) => [x.id, x]));
+        L[s].forEach((x) => {
+          const y = la.get(x.id), r = recente(y, x);
+          if (r !== y) st.put(Object.assign({}, r, { o: o }));
         });
-        const lg = t.objectStore('logs');
-        const r = lg.getAll(de(o));
-        r.onsuccess = () => {
-          const la = new Map(r.result.map((x) => [x.id, x]));
-          v.logs.forEach((x, id) => {
-            const y = la.get(id);
-            if (!y || (x.x && !y.x)) lg.put(Object.assign({}, x, { o: o }));
-          });
-        };
-        const mt = t.objectStore('meta');
-        const g = mt.get([o, 'opts']);
-        g.onsuccess = () => { if (!g.result) mt.put(Object.assign({ o: o, k: 'opts' }, v.opts)); };
-      }).then(() => { garderBase(); prevenir(o); return v.n; });
+      };
+    });
+    const lg = t.objectStore('logs');
+    lg.getAll(de(o)).onsuccess = (ev) => {
+      const la = new Map(ev.target.result.map((x) => [x.id, x]));
+      L.logs.forEach((x) => {
+        const y = la.get(x.id);
+        if (!y || (x.x && !y.x)) lg.put(Object.assign({}, x, { o: o }));
+      });
+    };
+    if (!L.opts) return;
+    const mt = t.objectStore('meta');
+    mt.get([o, 'opts']).onsuccess = (ev) => {
+      if (!ev.target.result) mt.put(Object.assign({}, L.opts, { o: o, k: 'opts' }));
+    };
+  }
+  /* v = resultat de verifier(), o = l'espace montre a la personne */
+  function restaurer(v, o) {
+    return attendre(() => {
+      if (o !== espace()) throw err('compte');
+      return tx(STORES, 'readwrite', (t) => reunir(t, o, v))
+        .then(() => { garderBase(); prevenir(o); return v.n; });
     });
   }
+  /* D'ou viennent les cartes d'un fichier : '' (ce compte, ou sans compte),
+     'autre' (un autre compte), 'absent' (un compte, et personne n'est connecte) */
+  const provenance = (v) => (!v.de || v.de === 'local' || v.de === marque(espace()) ? ''
+    : espace() === 'local' ? 'absent' : 'autre');
 
   /* ---------- Cartes creees sans compte ---------- */
   /* { local: cartes en attente sur l'appareil, ailleurs: un compte en a } */
   function autres() {
     const o = espace();
-    let a, b, ail = false;
+    let a, b, c;
     return tx(['decks', 'cards'], 'readonly', (t) => {
       a = tout(t, 'decks', 'local');
       b = tout(t, 'cards', 'local');
-      const c = t.objectStore('decks').openKeyCursor(IDBKeyRange.lowerBound(['u:']));
-      c.onsuccess = () => {
-        const k = c.result;
-        if (!k) return;
-        if (k.key[0] !== o) ail = true;
-        else k.continue([o, []]);
-      };
+      c = t.objectStore('decks').getAll(IDBKeyRange.lowerBound(['u:']));
     }).then(() => {
       const d = new Set(a.result.filter((x) => !x.del).map((x) => x.id));
       return { local: o === 'local' ? 0 : b.result.filter((x) => !x.del && d.has(x.k)).length,
-        paquets: o === 'local' ? 0 : d.size, ailleurs: ail };
+        paquets: o === 'local' ? 0 : d.size,
+        ailleurs: c.result.some((x) => !x.del && x.o !== o) };
     });
   }
-  /* Les ranger dans le compte connecte, a la demande de la personne : tout
-     change d'espace en une seule fois */
+  /* Tout change d'espace en une seule fois ; ce qui est deja la-bas en plus
+     recent reste */
+  function deplacer(d, o) {
+    return tx(STORES, 'readwrite', (t) => {
+      const L = {};
+      STORES.forEach((s, i) => {
+        tout(t, s, d).onsuccess = (ev) => {
+          L[s] = ev.target.result;
+          if (i < STORES.length - 1) return;
+          L.opts = L.meta.find((x) => x.k === 'opts');
+          reunir(t, o, L);
+          STORES.forEach((x) => t.objectStore(x).delete(de(d)));
+        };
+      });
+    }).then(() => { prevenir(o); prevenir(d); });
+  }
+  /* Les ranger dans le compte connecte, a la demande de la personne */
   function adopter() {
     return attendre(() => {
       const o = espace();
       if (o === 'local') throw err('compte');
-      return tx(STORES, 'readwrite', (t) => {
-        STORES.forEach((s) => {
-          const st = t.objectStore(s);
-          const r = st.getAll(de('local'));
-          r.onsuccess = () => {
-            r.result.forEach((x) => { if (s !== 'meta') st.put(Object.assign({}, x, { o: o })); });
-            st.delete(de('local'));
-          };
-        });
-      }).then(() => { prevenir(o); prevenir('local'); });
+      return deplacer('local', o);
     });
   }
+  /* Compte supprime (compte.js) : les cartes de son espace o restent sur
+     l'appareil, sans compte. C'est note d'abord : si l'app est fermee avant
+     la fin, le prochain lancement reprend. */
+  const RENDRE = 'jd-cartes-rendre';
+  function rendre(o) {
+    if (!/^u:./.test(o || '')) return Promise.resolve();
+    try { localStorage.setItem(RENDRE, o); } catch (e) { /* plein */ }
+    return deplacer(o, 'local').then(() => localStorage.removeItem(RENDRE));
+  }
+  try { rendre(localStorage.getItem(RENDRE)).catch(() => {}); } catch (e) { /* bloque */ }
 
   window.JustDoCartes = {
     espace: espace, lire: lire, paquet: paquet, corriger: corriger, supprimer: supprimer,
     ajouter: ajouter, options: options, comptes: comptes, suivante: suivante, apercu: apercu,
     repondre: repondre, annuler: annuler, historique: historique, analyser: analyser,
     trier: trier, cle: cle, exporter: exporter, verifier: verifier, restaurer: restaurer,
-    autres: autres, adopter: adopter, change: (f) => ecoute.push(f),
+    autres: autres, adopter: adopter, rendre: rendre, provenance: provenance,
+    change: (f) => ecoute.push(f),
     MAX: { q: Q_MAX, a: A_MAX, nom: NOM_MAX, cartes: IMPORT_MAX }
   };
 })();

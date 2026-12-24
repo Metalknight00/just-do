@@ -78,7 +78,8 @@
       localSave: 'Enregistrer le pseudo local',
       backupTitle: 'Sauvegarde & Transfert (.json)',
       backupSub: 'Exporte ta progression en un fichier pour la ' +
-        'restaurer sur un autre appareil.',
+        'restaurer sur un autre appareil. Tes cartes de révision n\'y ' +
+        'sont pas : pour elles, va dans Paramètres > Sauvegarde.',
       exportBtn: 'Exporter mes données',
       importBtn: 'Importer une sauvegarde',
       errFields: 'Remplis bien ton e-mail et un mot de passe ' +
@@ -94,6 +95,9 @@
       okLocal: 'Profil local enregistré.',
       okImport: 'Sauvegarde importée avec succès !',
       errImport: 'Fichier de sauvegarde invalide.',
+      errCartes: 'Rien n\'a été importé : ce fichier contient des cartes ' +
+        'de révision. Importe-le dans Paramètres > Sauvegarde pour tout ' +
+        'retrouver.',
       needConfirm: 'Compte créé ! Ouvre le lien de confirmation reçu ' +
         'par e-mail, puis connecte-toi ici.',
       errConfirm: 'Adresse e-mail pas encore confirmée : ouvre le lien ' +
@@ -134,7 +138,10 @@
       delYes: 'Supprimer définitivement',
       delNo: 'Annuler',
       okDeleted: 'Ton compte a été supprimé. Tes données restent sur ' +
-        'cet appareil.'
+        'cet appareil.',
+      koCartes: 'Ton compte a été supprimé, mais tes cartes de révision ' +
+        'n\'ont pas encore pu en être sorties. Relance l\'app : elle ' +
+        'réessaiera toute seule.'
     },
     en: {
       btnAcc: 'Account',
@@ -165,7 +172,8 @@
       localSave: 'Save local username',
       backupTitle: 'Backup & Transfer (.json)',
       backupSub: 'Export your progress to a file to restore it ' +
-        'on another device.',
+        'on another device. Your flashcards are not in it: for them, ' +
+        'go to Settings > Backup.',
       exportBtn: 'Export my data',
       importBtn: 'Import a backup',
       errFields: 'Please enter a valid email and password ' +
@@ -181,6 +189,8 @@
       okLocal: 'Local profile saved.',
       okImport: 'Backup imported successfully!',
       errImport: 'Invalid backup file.',
+      errCartes: 'Nothing was imported: this file contains flashcards. ' +
+        'Import it in Settings > Backup to get everything back.',
       needConfirm: 'Account created! Open the confirmation link sent ' +
         'to your email, then log in here.',
       errConfirm: 'Email not confirmed yet: open the link sent to ' +
@@ -219,7 +229,9 @@
       delYes: 'Delete permanently',
       delNo: 'Cancel',
       okDeleted: 'Your account was deleted. Your data stays on this ' +
-        'device.'
+        'device.',
+      koCartes: 'Your account was deleted, but your flashcards could not ' +
+        'be taken out of it yet. Restart the app: it will try again.'
     }
   };
 
@@ -1692,6 +1704,9 @@
         if (busy || !wordOk()) return;
         busy = true;
         delYes.disabled = true;
+        // l'espace de ses cartes de revision, a relever avant la deconnexion
+        var C = window.JustDoCartes;
+        var esp = C && C.espace();
         deleteAccount().then(function () {
           busy = false;
           delAsk = false;
@@ -1700,6 +1715,8 @@
           msgState = { type: 'ok', text: t('okDeleted') };
           paintChip();
           renderDialog();
+          // elles restent sur l'appareil, sans compte
+          if (C) C.rendre(esp).catch(function () { notice('err', 'koCartes'); });
         }, function (e) {
           busy = false;
           msgState = { type: 'err', text: errText(e) };
@@ -1773,6 +1790,12 @@
         reader.onload = function () {
           try {
             var parsed = JSON.parse(reader.result);
+            // sauvegarde de Parametres : ici, ses cartes seraient perdues
+            if (parsed && parsed.app === 'justdo' && parsed.cartes) {
+              msgState = { type: 'err', text: t('errCartes') };
+              renderDialog();
+              return;
+            }
             var snap = parsed && isObj(parsed.data) ? parsed.data : parsed;
             if (!isObj(snap)) throw new Error('bad');
             // La synchro du rechargement enverra ensuite le tout au Cloud

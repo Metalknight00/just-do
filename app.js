@@ -1078,6 +1078,12 @@ const L = (fr, en) => (lang === 'en' ? en : fr);
 const BK_SKIP = ['justdo-auth-session', 'justdo-sync-reload', 'justdo-sync-meta', 'justdo-device',
   'justdo-notif', 'justdo-plan-sent', 'justdo-plan-remind', 'justdo-plan-remind-log'];
 let bkPending = null;
+/* cartes du fichier : pour quel compte, et viennent-elles d'un autre ? */
+function bkCartes(p) {
+  if (!p.cartes) return;
+  p.pour = window.JustDoCartes.espace();
+  p.dou = window.JustDoCartes.provenance(p.cartes);
+}
 
 function backupCardHTML() {
   const p = bkPending;
@@ -1089,7 +1095,15 @@ function backupCardHTML() {
       ? L(`Remplacer ta progression actuelle par la sauvegarde du ${p.when} ? ` +
         'Cette action est définitive.',
         `Replace your current progress with the backup from ${p.when}? ` +
-        'This cannot be undone.') + (p.cartes
+        'This cannot be undone.') + (p.cartes && p.dou
+        ? L(` Cartes de révision : ${p.cartes.n} dans le fichier, mais elles viennent ` +
+          (p.dou === 'autre' ? 'd\'un autre compte.' : 'd\'un compte. Pour les y remettre, ' +
+          'connecte-toi puis recommence.') + ' Si tu ne coches pas la case, elles ne seront pas ajoutées.' +
+          (p.cartes.perdues ? ` ${p.cartes.perdues} illisible(s) laissée(s) de côté.` : ''),
+          ` Flashcards: ${p.cartes.n} in the file, but they come from ` +
+          (p.dou === 'autre' ? 'another account.' : 'an account. To put them back there, ' +
+          'log in and try again.') + ' Unless you tick the box, they will not be added.' +
+          (p.cartes.perdues ? ` ${p.cartes.perdues} unreadable ones skipped.` : '')) : p.cartes
         ? L(` Cartes de révision : ${p.cartes.n} dans le fichier, ajoutées à celles de l'appareil` +
           (p.cartes.perdues ? `, ${p.cartes.perdues} illisible(s) laissée(s) de côté.` : '.'),
           ` Flashcards: ${p.cartes.n} in the file, added to those on this device` +
@@ -1097,10 +1111,16 @@ function backupCardHTML() {
         ? L(' Les cartes de révision de ce fichier sont illisibles : seul le reste sera restauré.',
           ' The flashcards in this file are unreadable: only the rest will be restored.') : '')
       : L('Garde une copie de toute ta progression (suivis, Pomodoro, ' +
-        'planning, rangs) dans un fichier, ou restaure-la sur un autre ' +
-        'téléphone.', 'Keep a copy of all your progress (trackers, ' +
-        'Pomodoro, plan, ranks) in a file, or restore it on another ' +
-        'phone.'))}</p>` +
+        'planning, rangs) et de tes cartes de révision dans un fichier, ' +
+        'ou restaure-la sur un autre téléphone.', 'Keep a copy of all your ' +
+        'progress (trackers, Pomodoro, plan, ranks) and your flashcards in ' +
+        'a file, or restore it on another phone.'))}</p>` +
+    (p && p.cartes && p.dou
+      ? '<label class="fc-maj"><input type="checkbox" id="st-bk-cartes"><span>' +
+        escHTML(p.dou === 'autre'
+          ? L('Ajouter ces cartes à mon compte', 'Add these cards to my account')
+          : L('Les mettre sur cet appareil, sans compte', 'Put them on this device, without an account')) +
+        '</span></label>' : '') +
     '</div>' +
     '<div class="st-bk-btns">' +
     (p
@@ -1121,7 +1141,21 @@ function bindBackup(box) {
       /* cartes de revision : dans leur propre base (cartes-donnees.js) */
       let cartes = null;
       try {
-        if (window.JustDoCartes) cartes = await window.JustDoCartes.exporter();
+        if (window.JustDoCartes) {
+          cartes = await window.JustDoCartes.exporter();
+          /* des cartes sont rangees ailleurs : le dire avant, pas apres */
+          const a = await window.JustDoCartes.autres();
+          const sans = window.JustDoCartes.espace() === 'local' && a.ailleurs
+            ? L('Des cartes de révision sont rangées dans un compte. Elles ne seront pas ' +
+              'dans cette sauvegarde : connecte-toi d\'abord pour les avoir.',
+              'Some flashcards are stored in an account. They will not be in this ' +
+              'backup: log in first to include them.')
+            : a.local ? L('Des cartes de révision de cet appareil ne sont pas dans ton compte. ' +
+              'Elles ne seront pas dans cette sauvegarde : range-les d\'abord depuis l\'onglet Cartes.',
+              'Some flashcards on this device are not in your account. They will not be in ' +
+              'this backup: move them first from the Cards tab.') : '';
+          if (sans && !confirm(sans + L(' Enregistrer quand même ?', ' Save anyway?'))) return;
+        }
       } catch (e) {
         if (!confirm(L('Tes cartes de révision n\'ont pas pu être lues. Enregistrer ' +
           'une sauvegarde sans elles ?', 'Your flashcards could not be read. ' +
@@ -1175,6 +1209,7 @@ function bindBackup(box) {
             when: isNaN(d) ? '?' : d.toLocaleDateString(
               lang === 'en' ? 'en-GB' : 'fr-FR')
           };
+          bkCartes(bkPending);
         } catch (e) {
           bkPending = null;
           alert(L('Ce fichier n\'est pas une sauvegarde Just do.',
@@ -1191,10 +1226,18 @@ function bindBackup(box) {
       const p = bkPending;
       bkPending = null;
       if (!p) return;
+      /* compte change depuis le choix du fichier : on redemande */
+      if (p.cartes && p.pour !== window.JustDoCartes.espace()) {
+        bkPending = p;
+        bkCartes(p);
+        renderSettings();
+        return;
+      }
+      const coche = $('#st-bk-cartes', box);
       /* les cartes d'abord : si elles ne rentrent pas, rien n'a change */
-      if (p.cartes) {
+      if (p.cartes && (!p.dou || (coche && coche.checked))) {
         ok.disabled = no.disabled = true;
-        try { await window.JustDoCartes.restaurer(p.cartes); } catch (e) {
+        try { await window.JustDoCartes.restaurer(p.cartes, p.pour); } catch (e) {
           alert(L('Tes cartes de révision n\'ont pas pu être restaurées. ' +
             'Rien n\'a été modifié.', 'Your flashcards could not be restored. ' +
             'Nothing was changed.'));
