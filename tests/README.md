@@ -63,6 +63,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_tableaux.py` | tableaux perso : jusqu'à 5, idées toutes prêtes, en heures, oui / non ou en nombre, plusieurs scores par jour, courbe, anciennes notes gardées quand le type change, limites, suppression, menu, accueil, bilan, téléphone, anglais |
 | `t_nouveautes_1110.py` | nouveautés de la 1.11.0 : comptes à rebours, succès, « juste 5 minutes », focus passé, repris ou oublié en pause, ambiances sonores, mode moine, raccourcis (icône, clavier, pastille), « maths demain 17h », emploi du temps au doigt, « Te revoilà », saisie plus rapide, vœu « Plus tard », premier lancement ; aucun lien ni fichier vers un autre site ; fichiers et sons gardés hors ligne |
 | `t_cartes.py` | cartes de révision (Focus > Cartes) : calcul FSRS-6 comparé à 1 680 réponses de l'implémentation de référence (`fsrs_reference.py`), paquets, quatre notes, annuler, historique, réglages, import (20 000 lignes, doublons, lignes et fichiers abîmés), sauvegarde et restauration après effacement, plusieurs comptes sur le même appareil, deux fenêtres, 2 000 cartes, hors connexion, téléphone, anglais ; fichier d'un autre compte, cartes restées ailleurs, export et import de la fenêtre Compte, compte supprimé ; aucune carte envoyée au Cloud |
+| `t_cartes_etudes.py` | cartes de révision et tes études : règle de la série (5 minutes, ou tout ce qui était prévu en 2 minutes au moins ; 60 secondes au plus par carte ; rien pendant un Pomodoro ; aucun point ; une fois par jour), paquets reliés à un contrôle (des semaines de révision simulées : chaque carte vue dans les 3 derniers jours, nombre annoncé = nombre montré), fiche du contrôle, accueil, fête de la série, contrôle passé, supprimé ou déplacé, planning et points inchangés, plusieurs comptes, sauvegarde, données de la phase 1, deux fenêtres, 20 000 cartes, téléphone, anglais |
 | `t_nouveautes_180.py` | plusieurs sports le même jour, fête de la série, export en image, sonneries et musique de l'appareil |
 | `t_methodes.py` | méthodes de révision et ressources de chaque matière |
 | `t_nouveautes.py` | nouveautés de la 1.6.0 : premier lancement guidé, vœu (« Plus tard » retenu), 4 onglets, série unique et jokers, Progrès, bilan de la semaine, « Si… alors… », Focus, export vers l'agenda, page pub, confidentialité, aucune mesure d'audience |
@@ -82,7 +83,7 @@ portent pas sur le premier lancement ni sur la fête de la série les marquent
 comme déjà vus (`DEPART_FAIT` et `FETE_VUE`).
 Ce blocage ne couvre que l'onglet principal : un test qui ouvre une autre
 fenêtre coupe Internet dans tout le navigateur (`SANS_INTERNET` dans
-`t_cartes.py`).
+`outils_cartes.py`).
 Aucun vrai compte n'est créé et aucun e-mail n'est envoyé. Chaque test
 utilise un profil Chrome neuf, supprimé à la fin.
 
@@ -94,8 +95,8 @@ minutes d'un coup, pour les minuteurs.
 ## Écrire un nouveau test
 
 Copie un fichier `t_*.py` existant. Les outils communs sont dans
-`outils.py` (adresse du site, version, faux Supabase…) et le pilote de
-Chrome dans `cdp.py`. Un test se termine par `sys.exit(1)` s'il a vu une
+`outils.py` (adresse du site, version, faux Supabase…), ceux des cartes de
+révision dans `outils_cartes.py` et le pilote de Chrome dans `cdp.py`. Un test se termine par `sys.exit(1)` s'il a vu une
 erreur. Sur la première ligne, `# @reseau` marque un test qui utilise
 Internet, `# @version-1.3.0`, `1.7.0`, `1.9.0` ou `1.10.0` un test qui a
 besoin de cette ancienne version, et `# @seul` un test qui mesure des durées :

@@ -33,6 +33,7 @@ const ASSETS = [
   './cartes-memoire.js',
   './cartes-donnees.js',
   './cartes.js',
+  './cartes-etudes.js',
   './classement.js',
   './progres.js',
   './rangs.js',

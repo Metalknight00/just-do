@@ -459,6 +459,7 @@
   let lastLow = '';
   let lastTop = '';
   let lastEx = '';
+  let lastFc = '';
   let lastFact = null;
   function paintLive(force) {
     const lang = app.lang() === 'en' ? 'en' : 'fr';
@@ -482,6 +483,15 @@
         /* le jour de l'examen, rien ne passe avant */
         if (/is-day/.test(h)) sec.querySelector('#hm-top-slot').before(eb);
         else nb.after(eb);
+      }
+    }
+    /* cartes de revision a faire aujourd'hui (cartes-etudes.js) */
+    const cb = sec.querySelector('#hm-fc-slot');
+    if (cb && window.JustDoEtudes) {
+      const h = window.JustDoEtudes.homeHtml();
+      if (force || h !== lastFc) {
+        lastFc = h;
+        cb.innerHTML = h;
       }
     }
     const tb = sec.querySelector('#hm-top-slot');
@@ -631,6 +641,7 @@
       '<div id="hm-top-slot" class="hm-slot"></div>' +
       '<div id="hm-now-slot" class="hm-slot"></div>' +
       '<div id="hm-ex-slot" class="hm-slot"></div>' +
+      '<div id="hm-fc-slot" class="hm-slot"></div>' +
       featBlock +
       '<div id="hm-log-slot" class="hm-slot"></div>' +
       '<div id="hm-trk-slot" class="hm-slot"></div>' +
@@ -776,6 +787,7 @@
   document.addEventListener('justdo:action', onAct);
   document.addEventListener('justdo:entry', onAct);
   document.addEventListener('justdo:exam', onAct);
+  document.addEventListener('justdo:cartes', onAct);
 
   /* l'heure avance : la carte "En ce moment" suit */
   setInterval(() => {

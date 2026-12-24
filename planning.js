@@ -4189,7 +4189,8 @@
           (on ? '<p>' + esc(EX_HOW(isOral(e), steps[i].k)) + '</p><button type="button" class="ex-go" ' +
             'data-go="' + esc(x.id) + '">' + ICO.play + '<span>' + t('Commencer cette séance',
             'Start this session') + '</span></button>' : '') + '</div></li>';
-      }).join('') + '</ol><div class="dlg-actions"><button type="button" class="ghost danger" ' +
+      }).join('') + '</ol>' + (window.JustDoEtudes ? window.JustDoEtudes.fiche(id) : '') +
+        '<div class="dlg-actions"><button type="button" class="ghost danger" ' +
         'data-x="del">' + t('Supprimer', 'Delete') + '</button><span class="sp"></span>' +
         '<button type="button" class="ghost" data-x="edit">' + t('Modifier', 'Edit') + '</button>' +
         '<button type="button" class="primary" data-x="ok">' + t('Fermer', 'Close') + '</button></div>';
@@ -4333,6 +4334,12 @@
       const st = exState(e);
       return { id: e.id, name: exShort(e), date: e.date, done: st.done, total: st.rv.length };
     }),
+    /* a venir, pour les cartes de revision (cartes-etudes.js). n : jours
+       restants ; over : c'est aujourd'hui, et il a deja commence */
+    soon: () => examsUp().map((e) => ({ id: e.id, name: exShort(e), subj: e.subject, date: e.date,
+      n: daysTo(todayKey(), e.date),
+      over: e.date === todayKey() && nowMin() >= (e.start != null ? e.start : 1080) })),
+    same: sameSubject,
     homeHtml: homeHtml
   };
 

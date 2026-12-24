@@ -1,18 +1,20 @@
 /* ==========================================================================
    Just do - cartes-donnees.js : paquets, cartes et historique
-   Base IndexedDB « justdo-cartes », à part du reste de l'app : rien dans
-   localStorage, rien vers le compte Cloud (la synchro viendra plus tard).
+   Base IndexedDB « justdo-cartes », à part du reste de l'app : rien vers le
+   compte Cloud (la synchro viendra plus tard). Seuls les jours validés pour
+   la série sont dans localStorage : serie.js les lit dès l'ouverture.
 
    Chaque ligne porte son espace o : 'u:<compte>' ou 'local' (sans compte).
    Toute lecture ou écriture se fait dans l'espace en cours ; si le compte
    change entre-temps, l'écriture est refusée.
 
-   decks { o, id, name, subj, chap, cr, ts, del }
+   decks { o, id, name, subj, chap, ex (contrôle relié, planning.js), cr, ts, del }
    cards { o, id, k (paquet), q, a, n (ordre), cr, ts, del,
            st, step, s, d, due, last, reps, laps }   voir cartes-memoire.js
    logs  { o, id, c (carte), k (paquet), t, r (1 à 4), ms (temps de réponse),
            j (jours avant la suite), wt (ms si moins d'un jour), vus,
-           av (état avant), s, d (après), x (1 : annulée) }
+           av (état avant), s, d (après), x (1 : annulée),
+           p (1 : pendant un Pomodoro) }
    meta  { o, k: 'opts', neuves, ret, plus }
    del = date de suppression : la ligne reste, pour pouvoir annuler et, plus
    tard, prévenir les autres appareils.
@@ -29,6 +31,8 @@
   const DEF = { neuves: 20, ret: 0.9 };
   const ETAT = ['st', 'step', 's', 'd', 'due', 'last', 'reps', 'laps'];
   const RE_ID = /^[a-z]_[a-z0-9]{6,40}$/;
+  const RE_EX = /^ex_\w{1,40}$/;
+  const RE_JOUR = /^\d{4}-\d{2}-\d{2}$/;
 
   const err = (code) => { const e = new Error(code); e.code = code; return e; };
   const uid = (p) => {
@@ -111,7 +115,8 @@
     const name = texte(x.name).slice(0, NOM_MAX);
     if (!name) return null;
     return { id: x.id, name: name, subj: texte(x.subj).slice(0, 60),
-      chap: texte(x.chap).slice(0, 60), cr: date(x.cr), ts: date(x.ts), del: date(x.del) };
+      chap: texte(x.chap).slice(0, 60), ex: RE_EX.test(x.ex) ? x.ex : '',
+      cr: date(x.cr), ts: date(x.ts), del: date(x.del) };
   }
   const NEUF = { st: 0, step: 0, s: 0, d: 0, due: 0, last: 0, reps: 0, laps: 0 };
   /* etat FSRS lisible, sinon null */
@@ -138,7 +143,7 @@
     return { id: x.id, c: x.c, k: x.k, t: x.t, r: x.r, ms: Math.max(0, nombre(x.ms, 0)),
       j: Math.max(0, nombre(x.j, 0)), wt: Math.max(0, nombre(x.wt, 0)),
       vus: Math.max(0, nombre(x.vus, 0)), av: av, s: nombre(x.s, 0), d: nombre(x.d, 0),
-      x: x.x ? 1 : 0 };
+      x: x.x ? 1 : 0, p: x.p ? 1 : 0 };
   }
   function propreOpts(x) {
     const o = objet(x) ? x : {};
@@ -149,18 +154,27 @@
   }
 
   /* ---------- Lire un espace ----------
-     e = { o, decks: Map, cards: Map, opts, jour: { j, neuves, n, ok, ms } } */
+     e = { o, decks: Map, cards: Map, opts, serie (voir plus bas),
+           jour: { j, neuves, n, ok, ms, par: paquet -> { neuves, avance } } }
+     avance : cartes revues avant leur date, pour un contrôle */
   function bilanJour(logs, j) {
-    const b = { j: j, neuves: 0, n: 0, ok: 0, ms: 0 };
-    logs.forEach((l) => {
-      if (l.x) return;
-      b.n++;
-      if (l.r > 1) b.ok++;
-      if (!l.av.st) b.neuves++;
-      b.ms += Math.min(l.ms, 60000);
-    });
+    const b = { j: j, neuves: 0, n: 0, ok: 0, ms: 0, par: new Map() };
+    logs.forEach((l) => { if (!l.x) compter(b, l, 1); });
     return b;
   }
+  function compter(b, l, s) {
+    if (F.jour(l.t) !== b.j) return;
+    const p = b.par.get(l.k) || { neuves: 0, avance: 0 };
+    b.par.set(l.k, p);
+    b.n += s;
+    if (l.r > 1) b.ok += s;
+    b.ms += s * Math.min(l.ms, 60000);
+    if (!l.av.st) {
+      b.neuves += s;
+      p.neuves += s;
+    } else if (l.av.st === F.REVISION && F.jour(l.av.due) > b.j) p.avance += s;
+  }
+  const jourDe = (e, t) => (e.jour.j === F.jour(t) ? e.jour : bilanJour([], F.jour(t)));
   function debutJour(t) {
     const d = new Date(t - F.BASCULE);
     d.setHours(0, 0, 0, 0);
@@ -174,13 +188,13 @@
       a = tout(t, 'decks', o);
       b = tout(t, 'cards', o);
       c = t.objectStore('logs').index('ot').getAll(
-        IDBKeyRange.bound([o, debutJour(t0)], [o, []]));
+        IDBKeyRange.bound([o, Math.min(debutJour(t0), minuit(t0))], [o, []]));
       m = t.objectStore('meta').get([o, 'opts']);
     }).then(() => {
       if (espace() !== o) throw err('compte');
       return { o: o, decks: new Map(a.result.map((x) => [x.id, x])),
         cards: new Map(b.result.map((x) => [x.id, x])), opts: propreOpts(m.result),
-        jour: bilanJour(c.result, F.jour(t0)) };
+        jour: bilanJour(c.result, F.jour(t0)), serie: tempsDe(c.result, dk(t0)) };
     });
   }
   function garde(e) { if (e.o !== espace()) throw err('compte'); }
@@ -219,6 +233,15 @@
     if (!p) return Promise.reject(err('vide'));
     garderBase();
     return ecrire(e, 'decks', [range(e, p)]).then((L) => L[0]);
+  }
+  /* les paquets ids, et eux seuls, sont relies au contrôle ex */
+  function relier(e, ex, ids) {
+    const L = [];
+    e.decks.forEach((p) => {
+      const v = !p.del && ids.includes(p.id) ? ex : p.ex === ex ? '' : p.ex || '';
+      if (!p.del && v !== (p.ex || '')) L.push(range(e, Object.assign({}, p, { ex: v, ts: apres(p) })));
+    });
+    return L.length ? ecrire(e, 'decks', L) : Promise.resolve(L);
   }
   /* texte d'une carte, sans toucher a ce qu'elle a appris */
   function corriger(e, id, q, a) {
@@ -260,12 +283,38 @@
   /* ---------- Reviser ---------- */
   const visible = (e, c) => { const p = e.decks.get(c.k); return !c.del && !!p && !p.del; };
   function resteNeuves(e, t) {
-    const j = F.jour(t);
-    if (e.jour.j !== j) e.jour = bilanJour([], j);
-    return Math.max(0, e.opts.neuves + (e.opts.plus.j === j ? e.opts.plus.n : 0) - e.jour.neuves);
+    const d = jourDe(e, t);
+    return Math.max(0, e.opts.neuves + (e.opts.plus.j === d.j ? e.opts.plus.n : 0) - d.neuves);
   }
-  /* par paquet et en tout : { rev, neuves (possibles aujourd'hui), stock, n } */
-  function comptes(e, t) {
+  /* n nouvelles de plus aujourd'hui, meme si un contrôle a deja fait
+     depasser la limite du jour */
+  function encore(e, n, t) {
+    const d = jourDe(e, t);
+    return options(e, { plus: { j: d.j,
+      n: Math.max(0, d.neuves + resteNeuves(e, t) + n - e.opts.neuves) } });
+  }
+  /* Contrôles relies (cartes-etudes.js) : ce qu'il faut voir aujourd'hui pour
+     eux, le plus proche d'abord. [{ k: Set de paquets, proche (derniers jours),
+     neuves (a voir aujourd'hui), avance: [cartes a revoir avant leur date] }] */
+  let viser = () => [];
+  /* k : un paquet, une liste de paquets, ou rien pour tout */
+  const dans = (k) => (!k ? () => true : Array.isArray(k) ? (x) => k.includes(x) : (x) => x === k);
+  /* Nouvelles a montrer aujourd'hui dans les paquets ids. La limite du jour
+     vaut pour tout. Les contrôles passent d'abord et peuvent la depasser :
+     toutes leurs cartes doivent etre vues avant. */
+  function neuvesDe(e, t, ob, par, ids) {
+    let stock = 0, besoin = 0, tous = 0;
+    ids.forEach((id) => { stock += par.get(id).stock; });
+    ob.forEach((x) => {
+      let s = 0;
+      ids.forEach((id) => { if (x.k.has(id)) s += par.get(id).stock; });
+      besoin += Math.min(s, x.neuves);
+      tous += x.neuves;
+    });
+    return Math.max(besoin, Math.min(stock, Math.max(0, resteNeuves(e, t) - (tous - besoin))));
+  }
+  /* par paquet, et en tout pour k : { rev, neuves (possibles aujourd'hui), stock, n } */
+  function comptes(e, t, k) {
     const vide = () => ({ rev: 0, neuves: 0, stock: 0, n: 0 });
     const o = { tout: vide(), par: new Map() };
     e.decks.forEach((p) => { if (!p.del) o.par.set(p.id, vide()); });
@@ -277,40 +326,56 @@
       /* en cours d'apprentissage : comptee meme si elle attend encore 10 min */
       else if (F.due(c, t) || c.st !== F.REVISION) p.rev++;
     });
-    const r = resteNeuves(e, t);
-    o.par.forEach((p) => {
-      p.neuves = Math.min(p.stock, r);
-      ['rev', 'stock', 'n'].forEach((k) => { o.tout[k] += p[k]; });
-    });
-    o.tout.neuves = Math.min(o.tout.stock, r);
+    const ob = viser(e, t);
+    ob.forEach((x) => x.avance.forEach((id) => { o.par.get(e.cards.get(id).k).rev++; }));
+    const ids = Array.from(o.par.keys()).filter(dans(k));
+    o.par.forEach((p, id) => { p.neuves = neuvesDe(e, t, ob, o.par, [id]); });
+    ids.forEach((id) => ['rev', 'stock', 'n'].forEach((x) => { o.tout[x] += o.par.get(id)[x]; }));
+    o.tout.neuves = neuvesDe(e, t, ob, o.par, ids);
     return o;
   }
   /* La carte suivante, ou null. Dans l'ordre : celles en cours
-     d'apprentissage dont l'attente est finie, celles a revoir (la plus pres
-     d'etre oubliee d'abord), les nouvelles, puis celles en cours qui
-     attendent encore : on ne fait pas patienter devant un ecran vide. */
+     d'apprentissage dont l'attente est finie ; tout ce qu'il faut pour un
+     contrôle tout proche ; celles a revoir (la plus pres d'etre oubliee
+     d'abord) ; les nouvelles ; puis celles en cours qui attendent encore : on
+     ne fait pas patienter devant un ecran vide. */
   const AVANCE = 20 * 60000;
   function suivante(e, k, t) {
-    let cours = null, rev = null, rMin = 2, neuve = null, attend = null;
+    const la = dans(k), ob = viser(e, t), pres = new Set();
+    ob.forEach((x) => { if (x.proche) x.k.forEach((id) => pres.add(id)); });
+    const rev = [null, null], rMin = [2, 2], neuves = new Map();
+    const avant = (a, b) => !b || a.n < b.n || (a.n === b.n && a.id < b.id);
+    let cours = null, attend = null;
     e.cards.forEach((c) => {
-      if ((k && c.k !== k) || !visible(e, c)) return;
+      if (!la(c.k) || !visible(e, c)) return;
       if (!c.st) {
-        if (!neuve || c.n < neuve.n || (c.n === neuve.n && c.id < neuve.id)) neuve = c;
+        if (avant(c, neuves.get(c.k))) neuves.set(c.k, c);
       } else if (c.st === F.REVISION) {
         if (!F.due(c, t)) return;
-        const r = F.chances(c, t);
-        if (r < rMin) { rMin = r; rev = c; }
+        const r = F.chances(c, t), i = pres.has(c.k) ? 0 : 1;
+        if (r < rMin[i]) { rMin[i] = r; rev[i] = c; }
       } else if (c.due <= t) {
         if (!cours || c.due < cours.due) cours = c;
       } else if (c.due <= t + AVANCE && (!attend || c.due < attend.due)) attend = c;
     });
-    return cours || rev || (neuve && resteNeuves(e, t) > 0 ? neuve : null) || attend;
+    const premiere = (ok) => {
+      let b = null;
+      neuves.forEach((c, id) => { if (ok(id) && avant(c, b)) b = c; });
+      return b;
+    };
+    const neuvePour = (proche) => ob.reduce((c, x) => c || (x.proche === proche && x.neuves > 0
+      ? premiere((id) => x.k.has(id)) : null), null);
+    const avancee = () => ob.reduce((c, x) => c || x.avance.map((id) => e.cards.get(id))
+      .find((y) => la(y.k)) || null, null);
+    return cours || rev[0] || neuvePour(true) || avancee() || rev[1] || neuvePour(false) ||
+      (neuves.size && comptes(e, t, k).tout.neuves > 0 ? premiere(() => true) : null) || attend;
   }
   const reglage = (e) => ({ ret: e.opts.ret });
   const apercu = (e, c, t) => [1, 2, 3, 4].map((g) => F.noter(c, g, t, reglage(e)));
 
-  /* Une reponse : la carte et sa ligne d'historique, ensemble ou pas du tout */
-  function repondre(e, id, g, t, ms) {
+  /* Une reponse : la carte et sa ligne d'historique, ensemble ou pas du tout.
+     pomo : un Pomodoro tournait, ce temps est deja compte par lui */
+  function repondre(e, id, g, t, ms, pomo) {
     return attendre(() => {
       garde(e);
       const c = e.cards.get(id);
@@ -321,7 +386,7 @@
       const n = Object.assign({}, c, r.etat, { ts: apres(c) });
       const l = { o: e.o, id: uid('h'), c: id, k: c.k, t: t, r: g,
         ms: Math.max(0, Math.min(600000, Math.round(ms || 0))), j: r.j, wt: r.ms, vus: r.vus,
-        av: av, s: n.s, d: n.d, x: 0 };
+        av: av, s: n.s, d: n.d, x: 0, p: pomo ? 1 : 0 };
       return tx(['cards', 'logs'], 'readwrite', (tr, stop) => {
         const s = tr.objectStore('cards');
         s.get([e.o, id]).onsuccess = (ev) => {
@@ -333,19 +398,14 @@
         };
       }).then(() => {
         e.cards.set(id, n);
-        resteNeuves(e, t);
-        compter(e, l, 1);
+        e.jour = jourDe(e, t);
+        compter(e.jour, l, 1);
+        chronometrer(e, l, 1);
+        validerJour(e, t);
         prevenir(e.o);
         return l;
       });
     });
-  }
-  function compter(e, l, s) {
-    if (F.jour(l.t) !== e.jour.j) return;
-    e.jour.n += s;
-    if (l.r > 1) e.jour.ok += s;
-    if (!l.av.st) e.jour.neuves += s;
-    e.jour.ms += s * Math.min(l.ms, 60000);
   }
   /* Annuler une reponse : la carte redevient comme avant ; la ligne reste
      dans l'historique, marquee annulee */
@@ -365,7 +425,8 @@
         };
       }).then(() => {
         e.cards.set(c.id, n);
-        compter(e, l, -1);
+        compter(e.jour, l, -1);
+        chronometrer(e, l, -1);
         prevenir(e.o);
         return n;
       });
@@ -380,6 +441,79 @@
       });
     }).then(() => r.result.sort((a, b) => a.t - b.t));
   }
+
+  /* ---------- La série (serie.js) ----------
+     Un jour compte avec 5 minutes de révision, ou quand tout ce qui était
+     prévu est fait en 2 minutes au moins. 60 secondes au plus par carte et par
+     jour : la montrer dix fois ne rapporte rien. Le temps passé pendant un
+     Pomodoro n'est pas compté (il l'est déjà par lui), ni celui d'une réponse
+     annulée. Le jour change à minuit, comme pour le reste de la série.
+     Une fois validé, un jour le reste. Aucun point : rangs.js n'en sait rien. */
+  const K_JOURS = 'jd-cartes-jours';           /* { marque du compte: [jours] } */
+  const PAR_CARTE = 60000, SEANCE = 5 * 60000, TOUT_FAIT = 2 * 60000;
+  const p2 = (n) => String(n).padStart(2, '0');
+  function dk(t) {
+    const d = new Date(t);
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  }
+  function minuit(t) { return new Date(t).setHours(0, 0, 0, 0); }
+  /* e.serie = { d (jour), par: carte -> temps } */
+  function tempsDe(logs, d) {
+    const e = { serie: { d: d, par: new Map() } };
+    logs.forEach((l) => { if (dk(l.t) === d) chronometrer(e, l, 1); });
+    return e.serie;
+  }
+  function chronometrer(e, l, s) {
+    if (l.x || l.p) return;
+    const d = dk(l.t);
+    if (e.serie.d !== d) {
+      if (s < 0) return;
+      e.serie = { d: d, par: new Map() };
+    }
+    e.serie.par.set(l.c, (e.serie.par.get(l.c) || 0) + s * l.ms);
+  }
+  function tempsSerie(e, t) {
+    let n = 0;
+    if (e.serie.d === dk(t)) e.serie.par.forEach((ms) => { n += Math.min(ms, PAR_CARTE); });
+    return n;
+  }
+  function lireJours() {
+    try {
+      const x = JSON.parse(localStorage.getItem(K_JOURS));
+      return objet(x) ? x : {};
+    } catch (e) { return {}; }
+  }
+  const propresJours = (L) => Array.from(new Set((Array.isArray(L) ? L : [])
+    .filter((d) => RE_JOUR.test(d)))).sort();
+  const joursDe = (o) => propresJours(lireJours()[marque(o)]);
+  /* L ajoutes a l'espace o ; L = null : on les oublie */
+  function noterJours(o, L) {
+    const x = lireJours(), m = marque(o);
+    if (L ? !L.length : !x[m]) return;
+    if (L) x[m] = propresJours((x[m] || []).concat(L));
+    else delete x[m];
+    try { localStorage.setItem(K_JOURS, JSON.stringify(x)); } catch (e) { /* plein */ }
+  }
+  /* jours validés du compte en cours. Avant que compte.js soit chargé, on ne
+     sait pas encore qui c'est : rien. */
+  const jours = () => (window.JustDoAuth ? joursDe(espace()) : []);
+  let aAnnoncer = '';
+  function validerJour(e, t) {
+    const d = dk(t);
+    if (joursDe(e.o).includes(d)) return;
+    const ms = tempsSerie(e, t);
+    if (ms < TOUT_FAIT) return;
+    if (ms < SEANCE) {
+      const c = comptes(e, t).tout;
+      if (c.rev + c.neuves) return;
+    }
+    noterJours(e.o, [d]);
+    aAnnoncer = d;
+  }
+  /* le jour qui vient d'être validé, une seule fois : l'écran l'annonce */
+  function annoncer() { const d = aAnnoncer; aAnnoncer = ''; return d; }
+  /* où en est ce jour, pour l'écran de fin */
+  const serie = (e, t) => ({ ok: joursDe(e.o).includes(dk(t)), ms: tempsSerie(e, t), min: TOUT_FAIT });
 
   /* ---------- Importer une liste ---------- */
   const SEPS = ['\t', '::', ';', '|'];
@@ -519,7 +653,7 @@
       const sans = (x) => { const y = Object.assign({}, x); delete y.o; return y; };
       if (!r.decks.result.length) return null;
       return { v: 1, de: marque(o), decks: r.decks.result.map(sans), cards: r.cards.result.map(sans),
-        logs: r.logs.result.map(sans), opts: propreOpts(r.meta.result[0]) };
+        logs: r.logs.result.map(sans), opts: propreOpts(r.meta.result[0]), jours: joursDe(o) };
     });
   }
   /* Fichier -> contenu verifie, ou null s'il n'y a pas de cartes dedans.
@@ -532,7 +666,7 @@
     const d = filtre(x.decks, proprePaquet), c = filtre(x.cards, propreCarte), l = filtre(x.logs, propreLog);
     c.forEach((y, id) => { if (!d.has(y.k)) c.delete(id); });
     l.forEach((y, id) => { if (!c.has(y.c)) l.delete(id); });
-    return { decks: d, cards: c, logs: l, opts: propreOpts(x.opts),
+    return { decks: d, cards: c, logs: l, opts: propreOpts(x.opts), jours: propresJours(x.jours),
       de: typeof x.de === 'string' ? x.de : '',
       perdues: x.cards.length - c.size,
       n: Array.from(c.values()).filter((y) => !y.del && !d.get(y.k).del).length };
@@ -576,7 +710,7 @@
     return attendre(() => {
       if (o !== espace()) throw err('compte');
       return tx(STORES, 'readwrite', (t) => reunir(t, o, v))
-        .then(() => { garderBase(); prevenir(o); return v.n; });
+        .then(() => { noterJours(o, v.jours); garderBase(); prevenir(o); return v.n; });
     });
   }
   /* D'ou viennent les cartes d'un fichier : '' (ce compte, ou sans compte),
@@ -601,8 +735,10 @@
     });
   }
   /* Tout change d'espace en une seule fois ; ce qui est deja la-bas en plus
-     recent reste */
+     recent reste. Les jours de la serie suivent : copies avant, oublies apres,
+     pour n'en perdre aucun si l'app se ferme entre les deux. */
   function deplacer(d, o) {
+    noterJours(o, joursDe(d));
     return tx(STORES, 'readwrite', (t) => {
       const L = {};
       STORES.forEach((s, i) => {
@@ -614,7 +750,7 @@
           STORES.forEach((x) => t.objectStore(x).delete(de(d)));
         };
       });
-    }).then(() => { prevenir(o); prevenir(d); });
+    }).then(() => { noterJours(d, null); prevenir(o); prevenir(d); });
   }
   /* Les ranger dans le compte connecte, a la demande de la personne */
   function adopter() {
@@ -636,9 +772,11 @@
   try { rendre(localStorage.getItem(RENDRE)).catch(() => {}); } catch (e) { /* bloque */ }
 
   window.JustDoCartes = {
-    espace: espace, lire: lire, paquet: paquet, corriger: corriger, supprimer: supprimer,
-    ajouter: ajouter, options: options, comptes: comptes, suivante: suivante, apercu: apercu,
-    repondre: repondre, annuler: annuler, historique: historique, analyser: analyser,
+    espace: espace, lire: lire, paquet: paquet, relier: relier, corriger: corriger,
+    supprimer: supprimer, ajouter: ajouter, options: options, encore: encore, comptes: comptes,
+    suivante: suivante, viser: (f) => { viser = f; }, jourDe: jourDe, apercu: apercu,
+    repondre: repondre, annuler: annuler, historique: historique, jours: jours, serie: serie,
+    annoncer: annoncer, analyser: analyser,
     trier: trier, cle: cle, exporter: exporter, verifier: verifier, restaurer: restaurer,
     autres: autres, adopter: adopter, rendre: rendre, provenance: provenance,
     change: (f) => ecoute.push(f),

@@ -2,7 +2,8 @@
    Just do - cartes.js : les écrans des cartes de révision
    Onglet Focus > Cartes : paquets, liste d'un paquet, ajout, import d'une
    liste, révision. Les données sont dans cartes-donnees.js, le calcul des
-   dates dans cartes-memoire.js.
+   dates dans cartes-memoire.js, le lien avec les contrôles et l'accueil dans
+   cartes-etudes.js.
    Paquet et révision s'ouvrent en fenêtre (plein écran sur téléphone) : le
    retour Android et Échap les ferment, comme partout dans l'app.
    ========================================================================== */
@@ -118,7 +119,7 @@
     document.querySelectorAll('dialog.fc-dlg[open]').forEach((d) => d.close());
     const v = vue();
     if (v) v.innerHTML = '';
-    if (ouverte()) relire();
+    relire();
   }
 
   /* ---------- Accueil des cartes ---------- */
@@ -137,6 +138,7 @@
     const c = D.comptes(E, Date.now());
     const L = lesPaquets();
     const n = aFaire(c.tout);
+    const ctl = window.JustDoEtudes.paquets(E);
     let h = '<div class="fc">';
     if (extra.local) {
       h += '<div class="fc-info"><p>' + esc(t(cartes(extra.local) + ' sur cet appareil, sans compte. ' +
@@ -177,8 +179,8 @@
     h += L.map((p) => {
       const x = c.par.get(p.id);
       return '<li><button type="button" class="fc-deck" data-deck="' + esc(p.id) + '" style="--c:' + coul(p) +
-        '"><i></i><span><b>' + esc(p.name) + '</b><small>' + esc([p.subj, p.chap, cartes(x.n)]
-        .filter(Boolean).join(' · ')) + '</small></span><em>' + (aFaire(x) ? nf(aFaire(x)) : '') + '</em>' +
+        '"><i></i><span><b>' + esc(p.name) + '</b><small>' + esc([ctl.has(p.id) && ctl.get(p.id).jj, p.subj,
+        p.chap, cartes(x.n)].filter(Boolean).join(' · ')) + '</small></span><em>' + (aFaire(x) ? nf(aFaire(x)) : '') + '</em>' +
         I.fleche + '</button></li>';
     }).join('');
     h += '</ul><button type="button" class="fc-regl" data-a="regl">' + I.regl +
@@ -186,7 +188,8 @@
     v.innerHTML = h;
   }
   const minutes = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? t('moins d\'1 min', 'under 1 min') : m + ' min'; };
-  /* quand revient la prochaine carte */
+  /* quand il y aura de nouveau quelque chose : demain (nouvelles cartes), le
+     dernier tour avant un contrôle, ou la prochaine carte a revoir */
   function prochaine() {
     const now = Date.now();
     let d = Infinity;
@@ -194,10 +197,13 @@
       const p = E.decks.get(c.k);
       if (!c.del && p && !p.del && c.st && c.due < d) d = c.due;
     });
-    if (d === Infinity) return t('Ajoute des cartes pour commencer', 'Add cards to start');
-    const j = F.jour(d) - F.jour(now);
-    return j <= 1 ? t('La suite demain', 'More tomorrow')
-      : t('La suite dans ' + j + ' jours', 'More in ' + j + ' days');
+    let j = d - now < Infinity ? Math.max(1, F.jour(d) - F.jour(now)) : Infinity;
+    [1].concat(window.JustDoEtudes.derniersTours(E)).forEach((n) => {
+      if (n < j && aFaire(D.comptes(E, F.plusJours(now, n)).tout)) j = n;
+    });
+    return j === Infinity ? t('Ajoute des cartes pour commencer', 'Add cards to start')
+      : j === 1 ? t('La suite demain', 'More tomorrow')
+        : t('La suite dans ' + j + ' jours', 'More in ' + j + ' days');
   }
 
   /* ---------- Un paquet ---------- */
@@ -209,7 +215,7 @@
       dl.innerHTML = '<div class="fc-in"><header class="fc-bar"><button type="button" class="fc-ic" data-close ' +
         'aria-label="' + t('Fermer', 'Close') + '">' + I.x + '</button><h3></h3><button type="button" class="fc-ic" ' +
         'data-a="edit" aria-label="' + t('Modifier le paquet', 'Edit deck') + '">' + I.crayon + '</button></header>' +
-        '<p class="fc-sous"></p><div class="fc-acts"><button type="button" class="primary" data-a="rev"></button>' +
+        '<p class="fc-sous"></p><p class="fc-ctl"></p><div class="fc-acts"><button type="button" class="primary" data-a="rev"></button>' +
         '<button type="button" class="ghost" data-a="carte">' + I.plus + t('Carte', 'Card') + '</button>' +
         '<button type="button" class="ghost" data-a="import">' + I.liste + t('Liste', 'List') + '</button></div>' +
         '<input type="search" class="cfg-in fc-q" autocomplete="off" placeholder="' + t('Chercher une carte', 'Search cards') +
@@ -224,6 +230,10 @@
       d.style.setProperty('--c', coul(p));
       d.querySelector('h3').textContent = p.name;
       d.querySelector('.fc-sous').textContent = [p.subj, p.chap, cartes(c.n), phrase(c)].filter(Boolean).join(' · ');
+      const ctl = window.JustDoEtudes.paquets(E).get(id);
+      const lien = d.querySelector('.fc-ctl');
+      lien.hidden = !ctl;
+      lien.textContent = ctl ? ctl.texte : '';
       const b = d.querySelector('[data-a="rev"]');
       b.disabled = !aFaire(c);
       b.textContent = aFaire(c) ? t('Réviser (' + nf(aFaire(c)) + ')', 'Review (' + nf(aFaire(c)) + ')')
@@ -239,7 +249,8 @@
       d.querySelector('.fc-q').hidden = !c.n;
       d.querySelector('.fc-cards').innerHTML = L.length ? L.slice(0, max).map((x) =>
         '<li><button type="button" data-card="' + esc(x.id) + '"><span><b>' + esc(x.q) + '</b><small>' + esc(x.a) +
-        '</small></span><em' + (F.due(x, now) ? ' class="on"' : '') + '>' + esc(quand(x, now)) + '</em></button></li>').join('')
+        '</small></span><em' + (F.due(x, now) || (ctl && ctl.avance.includes(x.id)) ? ' class="on">' + t('à revoir', 'due')
+        : '>' + esc(quand(x, now))) + '</em></button></li>').join('')
         : '<li class="fc-vide">' + (mot ? t('Aucune carte ne contient ce mot.', 'No card contains this word.')
           : t('Ce paquet est vide. Ajoute une carte, ou colle une liste.', 'This deck is empty. Add a card or paste a list.')) + '</li>';
       const pb = d.querySelector('.fc-plus');
@@ -275,8 +286,9 @@
     t('Supprimer', 'Delete') + '</button>' : '') + '<span class="sp"></span><button type="button" class="ghost" data-close>' +
     t('Annuler', 'Cancel') + '</button><button class="primary">' + t('Enregistrer', 'Save') + '</button></div>';
 
-  function formPaquet(id, apres) {
-    const p = id ? E.decks.get(id) : { name: '', subj: '', chap: '' };
+  /* debut : ce qui est deja rempli pour un nouveau paquet */
+  function formPaquet(id, apres, debut) {
+    const p = id ? E.decks.get(id) : Object.assign({ name: '', subj: '', chap: '', ex: '' }, debut);
     const subj = Array.from(new Set(lesPaquets().map((x) => x.subj).filter(Boolean)));
     const champ = (k, lab, ph, max, plus) => '<label class="fc-f"><span>' + lab + '</span><input class="cfg-in" name="' + k +
       '" maxlength="' + max + '" value="' + esc(p[k]) + '" placeholder="' + ph + '" autocomplete="off"' + (plus || '') + '></label>';
@@ -286,6 +298,7 @@
       champ('subj', t('Matière (facultatif)', 'Subject (optional)'), t('Ex : Maths', 'E.g. Maths'), 60, ' list="fc-subj"') +
       champ('chap', t('Chapitre (facultatif)', 'Chapter (optional)'), t('Ex : Chapitre 4', 'E.g. Chapter 4'), 60) +
       '<datalist id="fc-subj">' + subj.map((s) => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
+      window.JustDoEtudes.champ(p.ex) +
       pied(!!id) + '</form>', (d) => {
       const f = d.querySelector('form');
       f.onsubmit = (e) => {
@@ -293,6 +306,8 @@
         const x = { name: f.elements.name.value, subj: f.elements.subj.value, chap: f.elements.chap.value };
         if (!x.name.trim()) { f.elements.name.focus(); return; }
         if (id) x.id = id;
+        /* sans contrôle a venir, le choix n'est pas montre : rien ne change */
+        if (f.elements.ex) x.ex = f.elements.ex.value;
         D.paquet(E, x).then((r) => { d.close(); majTout(); if (apres) apres(r.id); }, rate);
       };
       d.addEventListener('click', (e) => {
@@ -478,8 +493,14 @@
   }
 
   /* ---------- Reviser ---------- */
+  /* pendant un Pomodoro, c'est lui qui compte le temps (serie) */
+  const pomo = () => {
+    const p = window.JustDoPomo && window.JustDoPomo.get();
+    return !!p && p.run && p.mode === 'focus';
+  };
+  /* k : un paquet, une liste de paquets, ou null pour tout */
   function reviser(k) {
-    let c = null, retourne = false, vu = 0, pret = 0, occupe = false;
+    let c = null, retourne = false, vu = 0, pret = 0, occupe = false, pris = false;
     const faites = [];
     const d = fenetre('fc-page fc-rev', '<div class="fc-in" data-noswipe><header class="fc-bar"><button type="button" class="fc-ic" ' +
       'data-close aria-label="' + t('Arrêter', 'Stop') + '">' + I.x + '</button><div class="fc-prog"><i></i></div><span class="fc-reste"></span>' +
@@ -487,10 +508,7 @@
       '</button><button type="button" class="fc-ic" data-a="edit" aria-label="' + t('Modifier la carte', 'Edit card') + '">' + I.crayon +
       '</button></header><div class="fc-face" tabindex="-1"></div><footer class="fc-notes"></footer></div>');
     const $ = (s) => d.querySelector(s);
-    const reste = () => {
-      const x = D.comptes(E, Date.now());
-      return aFaire(k ? x.par.get(k) || { rev: 0, neuves: 0 } : x.tout);
-    };
+    const reste = () => aFaire(D.comptes(E, Date.now(), k).tout);
     const barre = () => {
       const r = reste();
       const n = faites.length;
@@ -513,6 +531,7 @@
       $('.fc-notes').innerHTML = '<button type="button" class="primary fc-voir" data-a="voir">' +
         t('Voir la réponse', 'Show answer') + '</button>';
       vu = Date.now();
+      pris = pomo();
       pret = vu + 200;
       barre();
       $('.fc-voir').focus({ preventScroll: true });
@@ -533,7 +552,7 @@
       const now = Date.now();
       if (!c || !retourne || occupe || now < pret) return;
       occupe = true;
-      D.repondre(E, c.id, g, now, now - vu).then((l) => {
+      D.repondre(E, c.id, g, now, now - vu, pris || pomo()).then((l) => {
         occupe = false;
         faites.push(l);
         suite();
@@ -553,12 +572,15 @@
       const n = faites.length;
       const ok = faites.filter((l) => l.r > 1).length;
       const ms = faites.reduce((a, l) => a + Math.min(l.ms, 60000), 0);
-      const x = D.comptes(E, Date.now());
-      const stock = (k ? x.par.get(k) || { stock: 0 } : x.tout).stock;
-      $('.fc-face').innerHTML = '<div class="fc-fin"><h3>' + t('C\'est fait pour aujourd\'hui', 'Done for today') + '</h3>' + (n
+      const stock = D.comptes(E, Date.now(), k).tout.stock;
+      /* une partie des paquets seulement : ce qu'il reste dans les autres */
+      const autres = k ? aFaire(D.comptes(E, Date.now()).tout) : 0;
+      $('.fc-face').innerHTML = '<div class="fc-fin"><h3>' + (autres ? t('C\'est fait', 'Done')
+        : t('C\'est fait pour aujourd\'hui', 'Done for today')) + '</h3>' + (n
         ? '<p><b>' + nf(n) + '</b> ' + (n > 1 ? t('réponses', 'answers') : t('réponse', 'answer')) + '</p><p><b>' + Math.round(ok / n * 100) +
           (en() ? '%' : ' %') + '</b> ' + t('réussies', 'correct') + '</p><p><b>' + minutes(ms) + '</b></p>' : '') +
-        '<small>' + esc(prochaine()) + '</small></div>';
+        '<small>' + esc(autres ? t('Il reste ' + cartes(autres) + ' dans tes autres paquets',
+          cartes(autres) + ' left in your other decks') : prochaine()) + '</small>' + ligneSerie() + '</div>';
       $('.fc-notes').innerHTML = (stock ? '<button type="button" class="ghost" data-a="encore">' +
         t('Encore 10 nouvelles', '10 more new cards') + '</button>' : '') +
         '<button type="button" class="primary" data-close>' + t('Terminer', 'Finish') + '</button>';
@@ -582,10 +604,7 @@
             if (retourne) $('.fc-aa').textContent = n.a;
           } else suite();
         });
-      } else if (a === 'encore') {
-        const j = F.jour(Date.now());
-        D.options(E, { plus: { j: j, n: (E.opts.plus.j === j ? E.opts.plus.n : 0) + 10 } }).then(() => suite(), rate);
-      }
+      } else if (a === 'encore') D.encore(E, 10, Date.now()).then(() => suite(), rate);
     });
     d.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || !c) return;
@@ -598,8 +617,26 @@
       } else if (retourne && e.key >= '1' && e.key <= '4') { e.preventDefault(); noter(Number(e.key)); }
       else if (e.key.toLowerCase() === 'z') { e.preventDefault(); defaire(); }
     });
-    d.addEventListener('close', () => { c = null; majTout(); });
+    d.addEventListener('close', () => {
+      c = null;
+      majTout();
+      /* la fete de la serie passerait derriere la fenetre : on attend sa fermeture */
+      const j = D.annoncer();
+      if (j) document.dispatchEvent(new CustomEvent('justdo:action', { detail: { kind: 'cartes', date: j } }));
+    });
     suite();
+  }
+  /* ecran de fin : la serie, s'il y a quelque chose a en dire */
+  function ligneSerie() {
+    const s = D.serie(E, Date.now());
+    const r = window.JustDoSerie && window.JustDoSerie.get();
+    const sec = Math.floor(s.ms / 1000);
+    const txt = s.ok ? t('Ta série est validée pour aujourd\'hui.', 'Your streak is safe for today.')
+      : !r || r.todayOn || !sec || s.ms >= s.min ? ''
+        : t('Pour ta série, il faut au moins 2 minutes de révision. Tu en es à ',
+          'Your streak needs at least 2 minutes of review. You are at ') +
+          (sec < 60 ? sec + ' s' : '1 min ' + (sec % 60 ? sec % 60 + ' s' : '')).trim() + '.';
+    return txt ? '<small>' + esc(txt) + '</small>' : '';
   }
 
   /* ---------- Reglages ---------- */
@@ -616,6 +653,11 @@
       choix([80, 85, 90, 95], Math.round(o.ret * 100), (x) => x + (en() ? '%' : ' %')) + '</select></label><p class="fc-aide">' +
       t('À 90 %, tu te souviens de 9 cartes sur 10 quand elles reviennent. Plus haut : plus de révisions.',
         'At 90%, you remember 9 cards out of 10 when they come back. Higher means more reviews.') + '</p>' +
+      '<div class="fc-f"><span>' + t('Et la série ?', 'What about the streak?') + '</span></div><p class="fc-aide">' +
+      t('Un jour compte après 5 minutes de révision, ou quand tout est fait, avec 2 minutes au moins. Une carte ' +
+        'compte pour 60 secondes au plus. Pendant un Pomodoro, c\'est lui qui compte. Les cartes ne donnent pas de points.',
+      'A day counts after 5 minutes of review, or once everything is done, with at least 2 minutes. One card counts ' +
+        'for 60 seconds at most. During a Pomodoro, the Pomodoro counts instead. Cards give no points.') + '</p>' +
       pied(false) + '</form>', (d) => {
       const f = d.querySelector('form');
       f.onsubmit = (e) => {
@@ -654,6 +696,15 @@
     if (E && ouverte() && !document.querySelector('dialog[open]')) accueil();
   });
   D.change(() => { if (E && !document.querySelector('dialog.fc-rev[open]')) relire(); });
+
+  /* pour cartes-etudes.js */
+  window.JustDoCartesUI = {
+    /* les cartes du compte en cours, ou null (pas encore lues) */
+    lues: () => (E && E.o === D.espace() ? E : null),
+    lire: relire, paquets: lesPaquets, paquet: paquet, formPaquet: formPaquet, reviser: reviser,
+    fenetre: fenetre, rate: rate, maj: majTout, aFaire: aFaire, phrase: phrase, cartes: cartes,
+    t: t, nf: nf, esc: esc, svg: svg
+  };
 
   window.EXTRA_VIEWS = window.EXTRA_VIEWS || {};
   window.EXTRA_VIEWS.cartes = {

@@ -3,8 +3,9 @@
 /* ==========================================================================
    Just do - La serie (unique) et les jokers
    Un jour compte s'il y a au moins UNE action : une habitude notee
-   (n'importe quel tableau), 5 minutes de focus, ou une tache cochee dans
-   Planifier. Aujourd'hui ne casse jamais la serie : on a jusqu'a minuit.
+   (n'importe quel tableau), 5 minutes de focus, une tache cochee dans
+   Planifier, ou une vraie revision de cartes (regle : cartes-donnees.js).
+   Aujourd'hui ne casse jamais la serie : on a jusqu'a minuit.
    Jokers : +1 tous les 7 jours actifs d'affilee (2 au plus). Un jour
    manque est couvert automatiquement par un joker : la serie ne monte pas
    ce jour-la, mais elle ne tombe pas.
@@ -32,6 +33,8 @@
   const lg = () => (localStorage.getItem('justdo-lang') === 'en' ? 'en' : 'fr');
 
   /* ---------- Jours actifs ---------- */
+  /* jours valides par les cartes de revision, pour le compte en cours */
+  const cartes = () => (window.JustDoCartes && window.JustDoCartes.jours ? window.JustDoCartes.jours() : []);
   function filled(e) {
     if (e == null || e === '' || e === false) return false;
     if (typeof e === 'number') return true;
@@ -68,6 +71,7 @@
         }
       });
     }
+    cartes().forEach((d) => set.add(d));
     return set;
   }
 
@@ -131,7 +135,7 @@
   let cache = null, cacheSig = '';
   function sig() {
     return [localStorage.getItem('justdo-data'), localStorage.getItem('justdo-pomo-stats'),
-      localStorage.getItem('justdo-discipline-plan'), localStorage.getItem(K), key(day0())]
+      localStorage.getItem('justdo-discipline-plan'), localStorage.getItem(K), key(day0()), cartes().join()]
       .map((x) => (x ? x.length + ':' + x.slice(-40) : '-')).join('|');
   }
 
@@ -186,7 +190,7 @@
       jokers: 'Jokers', jokerNext: 'Prochain joker dans {n} {d}', act1: 'jour actif', actN: 'jours actifs',
       jokerFull: 'Tu as le maximum de jokers.',
       how: 'Comment ça marche',
-      how1: 'Un jour compte dès que tu fais une action : noter une habitude, faire 5 minutes de focus ou cocher une tâche dans Planifier.',
+      how1: 'Un jour compte dès que tu fais une action : noter une habitude, faire 5 minutes de focus, cocher une tâche dans Planifier ou réviser tes cartes (5 minutes, ou toutes celles du jour en 2 minutes au moins).',
       how2: 'Tu as jusqu\'à minuit : aujourd\'hui ne casse jamais ta série.',
       how3: 'Tous les 7 jours actifs d\'affilée, tu gagnes un joker (2 au maximum). Si tu rates un jour, un joker le couvre tout seul : ta série ne tombe pas.',
       how4: 'C\'est la même série partout : ici, dans les rangs et dans le classement.',
@@ -198,7 +202,7 @@
       jokers: 'Jokers', jokerNext: 'Next joker in {n} {d}', act1: 'active day', actN: 'active days',
       jokerFull: 'You have the maximum number of jokers.',
       how: 'How it works',
-      how1: 'A day counts as soon as you take one action: log a habit, do 5 minutes of focus or tick a task in Plan.',
+      how1: 'A day counts as soon as you take one action: log a habit, do 5 minutes of focus, tick a task in Plan or review your cards (5 minutes, or all of today\'s in at least 2 minutes).',
       how2: 'You have until midnight: today never breaks your streak.',
       how3: 'Every 7 active days in a row, you earn a joker (2 max). Miss a day and a joker covers it automatically: your streak does not fall.',
       how4: 'It is the same streak everywhere: here, in ranks and on the leaderboard.',
