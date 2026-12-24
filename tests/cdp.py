@@ -1,6 +1,7 @@
 # Pilote Chrome minimal (bibliotheque standard Python uniquement) pour
 # tester Just do dans un Chrome sans fenetre, avec un profil jetable.
 # Utilise par les scenarios de ce dossier (voir README.md).
+import atexit
 import base64, json, os, shutil, socket, struct, subprocess, tempfile, time
 import urllib.request
 
@@ -142,6 +143,9 @@ class Browser:
         self.port = port
         self.ws = WS(pages[0]['webSocketDebuggerUrl'])
         self.mid = 0
+        # un test qui s'arrete sur une erreur ferme aussi son navigateur
+        self.ferme = False
+        atexit.register(self.close)
         self.errors = []
         self.sw_regs = []   # service workers (apres ServiceWorker.enable)
         for m in ('Runtime.enable', 'Log.enable', 'Page.enable'):
@@ -271,6 +275,9 @@ class Browser:
                 'windowsVirtualKeyCode': vk})
 
     def close(self):
+        if self.ferme:
+            return
+        self.ferme = True
         try:
             self.call('Browser.close')
         except Exception:

@@ -1,9 +1,9 @@
 /* ====================================================================
-   Just do - Service Worker (v1.10.0)
+   Just do - Service Worker (v1.11.0)
    Réseau d'abord : on demande toujours le fichier au serveur,
    la copie du cache ne sert que hors ligne.
    ==================================================================== */
-const CACHE_NAME = 'justdo-cache-v1.10.0-r1';
+const CACHE_NAME = 'justdo-cache-v1.11.0-r1';
 const ASSETS = [
   './',
   './index.html',
@@ -27,6 +27,7 @@ const ASSETS = [
   './export.js',
   './courbe.js',
   './pomodoro.js',
+  './focus.js',
   './methodes.js',
   './classement.js',
   './progres.js',
@@ -36,9 +37,14 @@ const ASSETS = [
   './bilan.js',
   './accueil.js',
   './maj.js',
+  './rebours.js',
+  './succes.js',
   './notif.js',
   './depart.js',
   './voeu.js',
+  './raccourcis.js',
+  './grille.js',
+  './grille.css',
   './mobile.js',
   './fx.js',
   './edt.js',
@@ -57,10 +63,14 @@ self.addEventListener('install', e => {
   );
 });
 
+/* sons d'ambiance (focus.js) : gardes a part, jamais retelecharges a
+   chaque version. Changer un son = changer ce nom. */
+const CACHE_SONS = 'justdo-sons-1';
+
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys => Promise.all(
-      keys.map(k => (k !== CACHE_NAME ? caches.delete(k) : null))
+      keys.map(k => (k !== CACHE_NAME && k !== CACHE_SONS ? caches.delete(k) : null))
     )).then(() => self.clients.claim())
   );
 });
@@ -72,6 +82,14 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin) return;
   /* les videos (pub) ne passent pas par le cache : trop lourdes */
   if (/\.mp4$/i.test(url.pathname)) return;
+  if (/\/sons\/[a-z]+\.mp3$/.test(url.pathname)) {
+    e.respondWith(caches.open(CACHE_SONS).then(c => c.match(req).then(hit => hit ||
+      fetch(req).then(res => {
+        if (res.status === 200) c.put(req, res.clone());
+        return res;
+      }))));
+    return;
+  }
   e.respondWith(
     fetch(req, { cache: 'no-cache' })
       .then(res => {
@@ -184,6 +202,11 @@ async function showPush(d) {
     }
   }
   await self.registration.showNotification(title, o);
+  /* pastille sur l'icone : la journee n'est pas encore gagnee (l'appli
+     l'efface a la premiere action du jour, raccourcis.js) */
+  if ((d.kind === 'voeu' || d.kind === 'serie') && self.navigator && self.navigator.setAppBadge) {
+    try { await self.navigator.setAppBadge(1); } catch (x) { /* non supporte */ }
+  }
   if (seen) {                                      /* on ne double pas : on l'efface tout de suite */
     await new Promise(r => setTimeout(r, 2500));
     const ns = await self.registration.getNotifications({ tag: o.tag });

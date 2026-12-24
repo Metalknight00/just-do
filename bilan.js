@@ -30,8 +30,8 @@
       toNext: 'avant',
       share: 'Partager l\'image', save: 'Enregistrer', close: 'Fermer',
       dl: 'Télécharger', voeuK: 'Ton vœu',
-      votesSub: 'votes cette semaine pour la personne que tu veux devenir',
-      vote1Sub: 'vote cette semaine pour la personne que tu veux devenir',
+      votesSub: 'choses faites pour ça cette semaine',
+      vote1Sub: 'chose faite pour ça cette semaine',
       empty: 'Rien de noté cette semaine.',
       emptySub: 'Note ton sommeil, ton travail et ton sport chaque jour : ' +
         'ton bilan t\'attendra dimanche soir.',
@@ -62,8 +62,8 @@
       toNext: 'to',
       share: 'Share image', save: 'Save', close: 'Close',
       dl: 'Download', voeuK: 'Your vow',
-      votesSub: 'votes this week for the person you want to become',
-      vote1Sub: 'vote this week for the person you want to become',
+      votesSub: 'things done for it this week',
+      vote1Sub: 'thing done for it this week',
       empty: 'Nothing logged this week.',
       emptySub: 'Log your sleep, work and workouts every day: ' +
         'your recap will be waiting on Sunday evening.',
@@ -315,7 +315,7 @@
       });
     }
 
-    /* le voeu : chaque action de la semaine a ete un vote pour lui */
+    /* le voeu : ce qui a ete fait pour lui cette semaine */
     const V = window.JustDoVoeu;
     const vo = V && V.get ? V.get() : null;
     if (vo) {
@@ -323,9 +323,9 @@
       out.push({
         c: '#9aa4ff',
         h: '<p class="bl-kick">' + esc(L.voeuK) + '</p>' +
+          '<blockquote class="bl-voeu">«\u00A0' + esc(vo.text) + '\u00A0»</blockquote>' +
           '<div class="bl-hero">' + num(n, String(n)) + '</div>' +
-          '<p class="bl-sub">' + esc(n === 1 ? L.vote1Sub : L.votesSub) + '</p>' +
-          '<blockquote class="bl-voeu">« ' + esc(vo.text) + ' »</blockquote>'
+          '<p class="bl-sub">' + esc(n === 1 ? L.vote1Sub : L.votesSub) + '</p>'
       });
     }
 

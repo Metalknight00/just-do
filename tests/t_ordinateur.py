@@ -49,7 +49,9 @@ def ptext():
 try:
     block_supabase(b)
     b.goto(URL)
+    # quelqu'un qui se servait de la 1.3.0 : pas de premier lancement guide
     b.ev("localStorage.setItem('justdo-lang','fr');"
+         "localStorage.setItem('justdo-visits','{\"count\":5,\"last\":\"\"}');"
          "localStorage.setItem('justdo-seen-version','1.3.0');true")
     b.reload()
     b.wait(1.5)
@@ -116,9 +118,9 @@ try:
          "{bubbles:true}));return true;})(%s)" % J(ICS))
     r.check('emploi du temps lu -> verification',
             b.until("!!document.querySelector('#plan-view .pl-sc-review')", 10))
-    ncls = b.ev("document.querySelectorAll('#plan-view [data-act=\"editClass\"]')"
-                ".length")
-    r.check('3 cours trouves', ncls == 3, ncls)
+    r.check('3 cours trouves, dans la grille', b.until(
+        "document.querySelectorAll('#plan-view .gr-b').length===3", 8),
+        b.ev("document.querySelectorAll('#plan-view .gr-b').length"))
     b.shot('ordi-03-verification')
     click(b, '#plan-view [data-act="saveReview"]')
     b.wait(0.6)
@@ -170,7 +172,7 @@ try:
     b.key('Escape', 'Escape', 27)
     b.wait(0.5)
     r.check('Echap ferme la fenetre', not has(b, 'dialog[open]'))
-    click(b, '#plan-view [data-act="addTask"]')
+    click(b, '#plan-view [data-act="quickMore"]')
     b.wait(0.5)
     r.check('fenetre nouvelle tache', has(b, 'dialog[open] input[name="title"]'))
     b.ev("(function(){var d=document.querySelector('dialog[open]');"
@@ -214,8 +216,8 @@ try:
     click(b, '#pomo-view .pomo-go')
     click(b, '#p-cfg-btn')
     b.wait(0.4)
-    r.check('reglages : notifications et bruit',
-            has(b, '#ps-nt') and has(b, '#ps-sn'))
+    r.check('reglages : notifications, bruit et ambiance',
+            has(b, '#ps-nt') and has(b, '#ps-sn') and has(b, '#ps-amb'))
     b.ev("(function(){var d=document.querySelector('dialog[open]');"
          "if(d) d.close(); return true;})()")
     click(b, '#rk-chip')

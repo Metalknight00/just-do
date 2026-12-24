@@ -78,7 +78,7 @@ try:
         "!!document.querySelector('#plan-view [data-act=\"remind\"]') && "
         "!!document.querySelector('#plan-view .pl-rem-ban [data-act=\"remOn\"]')"))
     r.check('PC : bloc « Contrôles et examens »', b.ev(
-        "!!document.querySelector('#plan-view .pl-exs [data-act=\"exAdd\"]')"))
+        "!!document.querySelector('#plan-view .pl-exbar [data-act=\"exAdd\"]')"))
     b.wait(0.6)
     b.shot('en-ligne-1-pc-planning')
     # un tableau perso « En nombre », cree avec une idee, puis deux scores
@@ -110,6 +110,25 @@ try:
     b.wait(0.5)
     r.check('PC : Pomodoro affiche', b.ev(
         "document.querySelectorAll('#pomo-view .pomo-ring-glow').length") == 2)
+    # 1.11.0 : comptes a rebours, succes, ambiances, raccourcis de l'icone
+    b.ev("setView('home');true")
+    b.wait(0.6)
+    r.check('PC : accueil : « J\'ai un contrôle » et « + Compte à rebours »', b.ev(
+        "document.querySelectorAll('#hm-cd-slot button').length") == 2)
+    b.ev("goTab('prog');true")
+    b.wait(0.6)
+    r.check('PC : Progres : les 21 succes', '/21' in b.ev(
+        "(document.querySelector('#pg-succes .sc-n')||{}).textContent||''"))
+    sons = b.ev("""(async function(){var o=[];
+      for (const k of ['pluie','vagues','riviere','foret','feu','cafe']){
+        var x=await fetch('sons/'+k+'.mp3',{method:'HEAD',cache:'no-store'});
+        o.push(x.status+' '+x.headers.get('content-type'));}
+      return o;})()""")
+    r.check('PC : les 6 sons d\'ambiance sont en ligne', len(sons) == 6 and all(
+        x.startswith('200 audio/') for x in sons), sons)
+    r.check('PC : les 4 raccourcis de l\'icone', b.ev(
+        "(async function(){var m=await (await fetch('manifest.json',"
+        "{cache:'no-store'})).json();return (m.shortcuts||[]).length;})()") == 4)
     b.ev("setView('settings');true")
     b.wait(0.4)
     r.check('PC : Parametres sans Discord, avec Sauvegarde', b.ev(

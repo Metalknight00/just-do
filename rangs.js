@@ -119,8 +119,8 @@
         "multipliés par ton bonus de série de ce jour-là (+5 % par " +
         "jour d'affilée, jusqu'à x2). Quand la série s'arrête, les " +
         "points déjà gagnés restent acquis.",
-      quote: "« Chaque action est un vote pour la personne que tu veux devenir. » " +
-        "Chaque point que tu gagnes en est un. — James Clear",
+      quote: "« Chaque action est un vote pour la personne que tu veux " +
+        "devenir. » — James Clear",
       noDrop: "Un rang débloqué est acquis à vie : " +
         "tu ne redescends jamais.",
       warnTitle: "Hmm…",
@@ -153,8 +153,8 @@
       how5: "Consistency streak: each day's points are multiplied " +
         "by that day's streak bonus (+5% per day in a row, up to x2). " +
         "When a streak ends, the points you already earned stay yours.",
-      quote: "\"Every action is a vote for the person you want to become.\" " +
-        "Every point you earn is one. — James Clear",
+      quote: "\"Every action is a vote for the person you want to " +
+        "become.\" — James Clear",
       noDrop: "Once unlocked, a rank is yours forever: " +
         "you never drop down.",
       warnTitle: "Hmm…",
@@ -1083,10 +1083,11 @@
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) updateTopChip();
     });
-    // Rafraichissement de secours, seulement quand l'appli est visible
+    /* apres chaque action ; le minuteur n'est qu'un filet (minuit) */
+    document.addEventListener("justdo:action", function () { setTimeout(updateTopChip, 60); });
     setInterval(function () {
       if (!document.hidden) updateTopChip();
-    }, 4000);
+    }, 60000);
     updateTopChip();
   }
 
@@ -1239,11 +1240,13 @@
       var c = core(s);
       return isV2(s) ? floor(c, s) : c;
     }
-    function add(s, day, min, sub) {
+    /* n = pomodoros entiers ; 0 : seulement des minutes (focus arrete en
+       route, « juste 5 minutes »), sans point de rang */
+    function add(s, day, min, sub, n) {
       var c = open(s);
       var id = devId();
       var d = c.dev[id] || (c.dev[id] = { h: {}, m: {}, s: {} });
-      d.h[day] = (d.h[day] || 0) + 1;
+      if (n) d.h[day] = (d.h[day] || 0) + n;
       d.m[day] = (d.m[day] || 0) + min;
       if (sub) {
         var x = d.s[day] || (d.s[day] = {});
@@ -1287,11 +1290,14 @@
   window.JustDoPomoStats = PS;
 
   /* Appele par le Pomodoro (pomodoro.js) a la fin de chaque session de
-     concentration : seul endroit qui ecrit les statistiques. */
-  window.rangsLogPomo = function (minutes, subj) {
+     concentration, ou quand elle est arretee en route : seul endroit qui
+     ecrit les statistiques. n : pomodoros entiers (0 ou 1, 1 par defaut) ;
+     day : le jour ou la session s'est vraiment finie. */
+  window.rangsLogPomo = function (minutes, subj, n, day) {
     var min = Math.max(1, parseInt(minutes, 10) || 0);
-    var rec = PS.add(safeParse(K_POMO, null), fmtDate(new Date()), min,
-      subj ? String(subj).slice(0, 80) : "");
+    var rec = PS.add(safeParse(K_POMO, null),
+      /^\d{4}-\d\d-\d\d$/.test(day || "") ? day : fmtDate(new Date()), min,
+      subj ? String(subj).slice(0, 80) : "", n === undefined ? 1 : n ? 1 : 0);
     if (typeof store === "object" && store && store.set) {
       store.set(K_POMO, rec); // passe par la synchro Cloud
     } else {
@@ -1313,7 +1319,7 @@
     var l = getLang();
     var nx = RANKS[st.rankId + 1] || null;
     return {
-      points: st.points, streak: st.streak, mult: st.mult,
+      points: st.points, streak: st.streak, mult: st.mult, min: st.rank.min,
       name: l === "en" ? st.rank.en : st.rank.fr, color: st.rank.color,
       quote: l === "en" ? st.rank.dEn : st.rank.dFr,
       next: nx ? { name: l === "en" ? nx.en : nx.fr, min: nx.min } : null,

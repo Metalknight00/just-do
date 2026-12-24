@@ -1017,7 +1017,7 @@
           `<li>${escHTML(b)}</li>`).join('') + '</ul>'
       : `<p>${escHTML(body)}</p>`;
     return '<div class="mi">' +
-      '<button class="mi-head" data-mi>' +
+      '<button type="button" class="mi-head" data-mi aria-expanded="false">' +
       `<span>${escHTML(title)}</span><i class="chev"></i>` +
       '</button><div class="mi-body"><div class="mi-in">' +
       `${inner}</div></div></div>`;
@@ -1031,7 +1031,8 @@
       '<span class="rl-t">' +
       `<span class="rl-n">${escHTML(name)}</span>${d}` +
       `<span class="rl-h">${escHTML(host(url))}</span>` +
-      '</span><i class="rl-a"></i></a>';
+      '</span><i class="rl-a"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M8 16L16 8M9 8h7v7"/></svg></i></a>';
   }
 
   function render() {
@@ -1069,11 +1070,34 @@
         : `<p class="m-note">${escHTML(l.none)}</p>`;
     }
 
-    v.innerHTML =
-      '<div class="meth-wrap">' +
-      `<div class="seg-group m-tabs">${tabs}</div>` +
-      `<div class="chips m-chips">${chips}</div>` +
-      `<div class="m-body">${body}</div></div>`;
+    /* seule la partie qui change est refaite : les onglets et les
+       matieres ne rejouent plus leur entree a chaque toucher */
+    const w = v.querySelector('.meth-wrap');
+    if (!w || w.dataset.k !== g) {
+      v.innerHTML =
+        `<div class="meth-wrap" data-k="${g}">` +
+        `<div class="seg-group m-tabs">${tabs}</div>` +
+        `<div class="chips m-chips">${chips}</div>` +
+        `<div class="m-body">${body}</div></div>`;
+      v.firstChild.dataset.tab0 = ms.tab;
+      seeChip(v);
+      return;
+    }
+    w.querySelectorAll('[data-tab]').forEach(b =>
+      b.classList.toggle('on', b.dataset.tab === ms.tab));
+    if (w.dataset.tab0 !== ms.tab) {
+      w.dataset.tab0 = ms.tab;
+      w.querySelector('.m-chips').innerHTML = chips;
+    } else {
+      w.querySelectorAll('[data-sub]').forEach(b =>
+        b.classList.toggle('on', b.dataset.sub === sub.id));
+    }
+    w.querySelector('.m-body').innerHTML = body;
+    seeChip(v);
+  }
+
+  /* telephone : la matiere choisie reste visible dans la rangee */
+  function seeChip(v) {
     const row = v.querySelector('.m-chips');
     const on = row && row.querySelector('.chip.on');
     if (on && row.scrollWidth > row.clientWidth) {
@@ -1081,6 +1105,68 @@
         row.getBoundingClientRect().left -
         (row.clientWidth - on.offsetWidth) / 2;
     }
+  }
+
+  /* ===== Tiroirs =====
+     La page est calculee une seule fois ; ensuite les cartes du dessous
+     glissent (transform) et la carte se decouvre. Avant, la hauteur etait
+     recalculee a chaque image. */
+  const calm = () =>
+    document.documentElement.classList.contains('perf-mode') ||
+    !!(window.matchMedia &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let run = null;
+
+  function drawer(card) {
+    if (run) run();
+    const open = !card.classList.contains('open');
+    const head = card.querySelector('.mi-head');
+    head.setAttribute('aria-expanded', open);
+    if (calm() || !card.animate) {
+      card.classList.toggle('open', open);
+      return;
+    }
+    const h0 = card.offsetHeight;
+    if (open) card.classList.add('open');
+    else card.classList.add('closing');
+    const inner = card.querySelector('.mi-body');
+    const d = open ? card.offsetHeight - h0 : inner.offsetHeight;
+    const wrap = card.closest('.meth-wrap');
+    const view = window.innerHeight + d;
+    const below = [];
+    const add = e => {
+      for (; e; e = e.nextElementSibling) {
+        if (e.getBoundingClientRect().top < view) below.push(e);
+      }
+    };
+    add(card.nextElementSibling);
+    add(card.parentElement.nextElementSibling);
+    /* en bas de page, fermer remonte aussi la page : prevu ici, sinon elle
+       sautait a la derniere image */
+    const doc = document.documentElement;
+    const lift = open ? 0 : Math.max(0,
+      window.scrollY - Math.max(0, doc.scrollHeight - d - window.innerHeight));
+
+    const o = { duration: open ? 300 : 240,
+      easing: 'cubic-bezier(.22,.9,.24,1)', fill: 'both' };
+    const cut = n => `inset(0 0 ${n}px 0 round 18px)`;
+    const y = n => `translate3d(0,${n}px,0)`;
+    const go = (e, a, b) => e.animate(
+      open ? [a, b] : [b, a], o);
+    const list = below.map(e =>
+      go(e, { transform: y(-d) }, { transform: y(0) }));
+    list.push(go(card, { clipPath: cut(d) }, { clipPath: cut(0) }));
+    list.push(go(inner, { opacity: 0 }, { opacity: 1 }));
+    if (lift) {
+      list.push(wrap.animate([{ transform: y(0) }, { transform: y(lift) }], o));
+    }
+    run = () => {
+      run = null;
+      if (!open) card.classList.remove('open', 'closing');
+      list.forEach(a => a.cancel());
+    };
+    const mine = run;
+    list[list.length - 1].onfinish = () => { if (run === mine) mine(); };
   }
 
   /* ===== Événements ===== */
@@ -1103,7 +1189,9 @@
   const view = ensureView();
   view.addEventListener('click', e => {
     const tab = e.target.closest('[data-tab]');
+    if (e.target.closest('[data-tab],[data-sub]') && run) run();
     if (tab) {
+      if (ms.tab === tab.dataset.tab) return;
       ms.tab = tab.dataset.tab;
       saveState();
       render();
@@ -1111,13 +1199,14 @@
     }
     const sb = e.target.closest('[data-sub]');
     if (sb) {
+      if (ms[ms.tab] === sb.dataset.sub) return;
       ms[ms.tab] = sb.dataset.sub;
       saveState();
       render();
       return;
     }
     const h = e.target.closest('[data-mi]');
-    if (h) h.parentElement.classList.toggle('open');
+    if (h) drawer(h.parentElement);
   });
 
   /* ===== Enregistrement auprès d'app.js ===== */

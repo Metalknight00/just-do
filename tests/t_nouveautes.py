@@ -228,7 +228,8 @@ try:
     r.check('« Si… alors… » affiche sur le creneau',
             'je relis le cours' in text(b, '#plan-view .pl-ev-if'),
             text(b, '#plan-view .pl-ev-if'))
-    r.check('bouton « Ajouter à mon agenda »',
+    b.ev("document.querySelector('#plan-view .pl-set').open=true;true")
+    r.check('« Réglages du planning » : « Ajouter à mon agenda »',
             'Ajouter à mon agenda' in text(b, '#plan-view [data-act="ics"]'),
             text(b, '#plan-view [data-act="ics"]'))
     click(b, '#plan-view [data-act="ics"]')

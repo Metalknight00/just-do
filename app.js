@@ -28,6 +28,7 @@ const today0 = () => {
 const addDays = (d, n) =>
   new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const diffDays = (a, b) => Math.round((a - b) / 86400000);
+const monday = d => addDays(d, -((d.getDay() + 6) % 7));
 const ESC = {
   '&': '&amp;', '<': '&lt;', '>': '&gt;',
   '"': '&quot;', "'": '&#39;'
@@ -40,6 +41,40 @@ function fmtH(v) {
   if (h === 0) return m ? `${m} min` : '0 h';
   return m ? `${h} h ${pad(m)}` : `${h} h`;
 }
+
+/* ===== Petit message en bas de l'écran =====
+   Le même partout (Focus, Planifier, accueil), avec un bouton au besoin
+   (« Annuler », « Reprendre »...). Un seul à la fois : le nouveau remplace
+   l'ancien, donc rien ne se superpose. */
+let toastEl = null, toastT = 0;
+window.jdToast = (msg, label, fn, ms) => {
+  clearTimeout(toastT);
+  if (toastEl) toastEl.remove();
+  const el = document.createElement('div');
+  el.className = 'jd-toast';
+  el.setAttribute('role', 'status');
+  const sp = document.createElement('span');
+  sp.textContent = msg;
+  el.appendChild(sp);
+  const drop = () => {
+    clearTimeout(toastT);
+    if (toastEl === el) toastEl = null;
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 240);
+  };
+  if (label && fn) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.onclick = () => { drop(); fn(); };
+    el.appendChild(b);
+  } else {
+    el.onclick = drop;
+  }
+  document.body.appendChild(el);
+  toastEl = el;
+  toastT = setTimeout(drop, ms || (label ? 6500 : 4200));
+};
 
 /* ===== Lien du serveur Discord =====
    Vide pour l'instant : pas de tuile Discord dans l'Accueil, pas de
@@ -65,11 +100,15 @@ let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   deferredPrompt = e;
-  const btn = $('#st-install-android');
-  if (btn) btn.classList.remove('hidden');
+  /* le bouton remplace le guide, meme si Parametres est deja ouvert */
+  if (curView === 'settings') renderSettings();
 });
 
+/* L'icone de l'iPhone doit etre opaque : fabriquee ici, seulement la ou elle
+   sert (iPhone, app pas encore installee). Avant : a chaque ouverture, sur
+   tous les appareils (80 ms de blocage sur un telephone lent). */
 function initSolidAppIcon() {
+  if (!isIOS || isInstalled()) return;
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
@@ -212,8 +251,10 @@ const icoOf = v => {
 };
 const navBtnHTML = (v, label) => {
   const p = icoOf(v);
-  return `<svg class="nav-ico" viewBox="0 0 24 24" ` +
-    `aria-hidden="true">${p}</svg>` +
+  const ico = c => `<svg class="nav-ico${c}" viewBox="0 0 24 24" ` +
+    `aria-hidden="true">${p}</svg>`;
+  /* Progres : fleche rouge et verte superposees (orga.css, .pg) */
+  return (v === 'prog' ? `<i class="pg">${ico('') + ico(' pg2')}</i>` : ico('')) +
     `<span class="nav-tx">${escHTML(label)}</span>`;
 };
 
@@ -243,6 +284,7 @@ const I18N = {
       'sommeil). À ton âge, viser 8 à 10 h par nuit est ' +
       "recommandé. Ce n'est pas un avis médical.",
     tabHome: 'Aujourd\'hui',
+    wkNone: 'rien encore', perNight: '/ nuit',
     tabHabit: 'Suivi', tabPomo: 'Focus', tabProg: 'Progrès',
     tabMeth: 'Méthodes', tabMenu: 'Menu',
     trkNew: '+ Nouveau tableau', trkFull: '5 tableaux au maximum',
@@ -278,12 +320,17 @@ const I18N = {
       'Une activité supprimée laisse ses anciennes cases en gris.',
     sessNone: 'Crée une activité pour pouvoir la choisir.',
     sessMulti: 'Tu peux en choisir plusieurs.',
+    weeksRow: 'Semaines d\'affilée', bestWeek: 'Meilleure semaine',
+    sess1: 'séance', sessN: 'séances',
+    fabEdit: 'Modifier aujourd\'hui',
+    sessAdd: '+ Ajouter', sessAddPh: 'Foot, danse, vélo…',
+    dayY: 'Hier', dayT: 'Aujourd\'hui', bedAt: 'Couché', upAt: 'Levé',
+    focusOf: 'Focus : ', entDel: 'Supprimé.', undo: 'Annuler',
     oldSession: 'Ancienne activité',
     perfTitle: 'Mode performance',
     perfDesc:
-      'Coupe les effets de flou (backdrop-filter), les ombres ' +
-      'lourdes et les animations secondaires pour une fluidité ' +
-      'maximale sur mobile et ordinateur.',
+      'À activer si l\'app rame ou fait chauffer ton téléphone : ' +
+      'moins d\'effets, la même app.',
     perfOn: 'Activé',
     perfOff: 'Désactivé',
     langTitle: 'Langue',
@@ -344,6 +391,7 @@ const I18N = {
       '8 to 10 hours a night is recommended. ' +
       'This is not medical advice.',
     tabHome: 'Today',
+    wkNone: 'nothing yet', perNight: '/ night',
     tabHabit: 'Track', tabPomo: 'Focus', tabProg: 'Progress',
     tabMeth: 'Methods', tabMenu: 'Menu',
     trkNew: '+ New tracker', trkFull: '5 trackers at most',
@@ -379,12 +427,17 @@ const I18N = {
       'A deleted activity leaves its old squares in grey.',
     sessNone: 'Create an activity to be able to pick it.',
     sessMulti: 'You can pick several.',
+    weeksRow: 'Weeks in a row', bestWeek: 'Best week',
+    sess1: 'workout', sessN: 'workouts',
+    fabEdit: 'Edit today',
+    sessAdd: '+ Add', sessAddPh: 'Football, dance, cycling…',
+    dayY: 'Yesterday', dayT: 'Today', bedAt: 'In bed', upAt: 'Up',
+    focusOf: 'Focus: ', entDel: 'Deleted.', undo: 'Undo',
     oldSession: 'Old activity',
     perfTitle: 'Performance mode',
     perfDesc:
-      'Disables heavy blur effects (backdrop-filter), complex ' +
-      'shadows and secondary animations for maximum smoothness ' +
-      'across the entire app.',
+      'Turn it on if the app lags or heats up your phone: ' +
+      'fewer effects, same app.',
     perfOn: 'Enabled',
     perfOff: 'Disabled',
     langTitle: 'Language',
@@ -421,6 +474,13 @@ const I18N = {
       'full screen from your home screen.'
   }
 };
+/* Typographie : les signes doubles restent colles a leur mot, jamais seuls
+   en debut ou en fin de ligne sur un petit ecran */
+Object.keys(I18N.fr).forEach(k => {
+  const v = I18N.fr[k];
+  if (typeof v !== 'string') return;
+  I18N.fr[k] = v.replace(/ ([?!:;»])/g, '\u00A0$1').replace(/« /g, '«\u00A0');
+});
 const t = k => I18N[lang][k];
 const DAYS = {
   fr: ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
@@ -454,7 +514,7 @@ const TRACKERS = {
       ['r', { fr: '< 6 h ou > 11 h',
         en: '< 6 h or > 11 h' }]
     ],
-    empty: { fr: 'Sommeil destructeur', en: 'Destructive sleep' }
+    empty: { fr: 'Pas noté', en: 'Not logged' }
   },
   gym: {
     name: { fr: 'Sport', en: 'Workout' },
@@ -868,6 +928,17 @@ function markDeleted(tk, days) {
   store.set(KDEL, m);
 }
 
+/* « Annuler » une suppression : la saisie revient, plus recente que la trace
+   (deja partie, peut-etre, vers l'autre appareil) */
+function undelete(tk, day, rec) {
+  const m = store.get(KDEL, {}) || {}, id = `${tk}|${day}`;
+  const at = Number(m[id]) || 0;
+  delete m[id];
+  store.set(KDEL, m);
+  data[tk][day] = Object.assign({}, rec, { ts: Math.max(Date.now(), at + 1) });
+  saveData();
+}
+
 const small = () =>
   !!(window.matchMedia && matchMedia('(max-width: 700px)').matches);
 
@@ -878,54 +949,47 @@ let editDate = null, entryVal = 0, entryCat = null, entryCats = [];
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 let lastStats = [];   /* chiffres affichés, pour « Exporter mes résultats » */
 
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
 /* ===== Vue Paramètres (Performance, Discord, Tutos) ===== */
+/* Installer l'app : seulement ce qui sert a CE telephone. Deja installee :
+   rien. Sur ordinateur : les deux guides, replies. */
+const UA = navigator.userAgent;
+const isIOS = /iphone|ipad|ipod/i.test(UA) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /android/i.test(UA);
+const isInstalled = () => navigator.standalone === true ||
+  (!!window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+function installHTML() {
+  if (isInstalled()) return '';
+  const guide = (p, btn) => '<div class="st-card">' +
+    `<span class="st-tag">${escHTML(t(p + 'Tag'))}</span>` +
+    `<div class="st-title">${escHTML(t(p + 'Title'))}</div>` +
+    (btn && deferredPrompt ? '' : '<ol class="st-steps">' + [1, 2, 3, 4].map(n =>
+      `<li class="st-step"><span class="st-num">${n}</span>` +
+      `<span>${escHTML(t(p + 'S' + n))}</span></li>`).join('') + '</ol>') +
+    (btn && deferredPrompt ? '<button type="button" id="st-install-android" ' +
+      `class="primary st-install-btn">${escHTML(t('andBtn'))}</button>` : '') + '</div>';
+  const head = `<h3 class="st-h">${escHTML(L('Installer l\'app', 'Install the app'))}</h3>`;
+  if (isIOS) return head + guide('ios');
+  if (isAndroid) return head + guide('and', true);
+  return `<details class="st-more"><summary>${escHTML(L(
+    'Installer sur ton téléphone', 'Install on your phone'))}</summary>` +
+    `<div class="st-grid">${guide('and', true)}${guide('ios')}</div></details>`;
+}
+
 function renderSettings() {
   const box = $('#settings-view');
   if (!box) return;
   const on = perfMode;
-  const hideBtn = deferredPrompt ? '' : ' hidden';
   const NT = window.JustDoNotif;
   box.innerHTML =
     '<div class="st-stack">' +
-    `<h3 class="st-h">${escHTML(L('Rappels et installation', 'Reminders and install'))}</h3>` +
+    `<h3 class="st-h">${escHTML(L('Rappels', 'Reminders'))}</h3>` +
     (NT ? NT.cardHTML() : '') +
-    '<div class="st-grid">' +
-    '<div class="st-card">' +
-    `<span class="st-tag">${escHTML(t('andTag'))}</span>` +
-    `<div class="st-title">${escHTML(t('andTitle'))}</div>` +
-    '<ol class="st-steps">' +
-    '<li class="st-step"><span class="st-num">1</span>' +
-    `<span>${escHTML(t('andS1'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">2</span>' +
-    `<span>${escHTML(t('andS2'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">3</span>' +
-    `<span>${escHTML(t('andS3'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">4</span>' +
-    `<span>${escHTML(t('andS4'))}</span></li>` +
-    '</ol>' +
-    '<button type="button" id="st-install-android" ' +
-    `class="primary st-install-btn${hideBtn}">` +
-    `${escHTML(t('andBtn'))}</button>` +
-    '</div>' +
-    '<div class="st-card">' +
-    `<span class="st-tag">${escHTML(t('iosTag'))}</span>` +
-    `<div class="st-title">${escHTML(t('iosTitle'))}</div>` +
-    '<ol class="st-steps">' +
-    '<li class="st-step"><span class="st-num">1</span>' +
-    `<span>${escHTML(t('iosS1'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">2</span>' +
-    `<span>${escHTML(t('iosS2'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">3</span>' +
-    `<span>${escHTML(t('iosS3'))}</span></li>` +
-    '<li class="st-step"><span class="st-num">4</span>' +
-    `<span>${escHTML(t('iosS4'))}</span></li>` +
-    '</ol>' +
-    '</div>' +
-    '</div>' +
+    installHTML() +
     `<h3 class="st-h">${escHTML(L('Tes données', 'Your data'))}</h3>` +
     backupCardHTML() +
     `<h3 class="st-h">${escHTML(L('Affichage', 'Display'))}</h3>` +
@@ -959,6 +1023,7 @@ function renderSettings() {
     '</div>' +
     '</div>' +
     '<p class="st-links">' +
+    `<a href="#" id="st-keys">${escHTML(L('Raccourcis', 'Shortcuts'))}</a>` +
     `<a href="tuto.html?lang=${lang}">${escHTML(L('Tuto Planifier', 'Plan tutorial'))}</a>` +
     `<a href="trailer.html?lang=${lang}">${escHTML(L('Bande-annonce', 'Trailer'))}</a>` +
     `<a href="pub.html?lang=${lang}">${escHTML(L('Pub « Break the cycle »', 'Ad "Break the cycle"'))}</a>` +
@@ -969,6 +1034,13 @@ function renderSettings() {
 
   bindBackup(box);
   if (NT) NT.bind(box, renderSettings);
+  const kBtn = $('#st-keys', box);
+  if (kBtn) {
+    kBtn.onclick = (e) => {
+      e.preventDefault();
+      if (window.JustDoRaccourcis) window.JustDoRaccourcis.help();
+    };
+  }
   const pBtn = $('#st-perf-btn', box);
   if (pBtn) {
     pBtn.onclick = () => {
@@ -980,6 +1052,7 @@ function renderSettings() {
     b.onclick = () => {
       if (b.dataset.setlang === lang) return;
       localStorage.setItem('justdo-lang', b.dataset.setlang);
+      location.hash = 'settings';   /* tous les ecrans changent : retour ici */
       location.reload();
     };
   });
@@ -1045,7 +1118,7 @@ function bindBackup(box) {
         }
       }
       const file = JSON.stringify({
-        app: 'justdo', version: '1.2.0', date: new Date().toISOString(),
+        app: 'justdo', version: APP_VERSION, date: new Date().toISOString(),
         data: out
       }, null, 1);
       const url = URL.createObjectURL(
@@ -1137,9 +1210,9 @@ const todayIdx = () => diffDays(today0(), start);
 const defaultPage = () =>
   Math.max(0, Math.floor(todayIdx() / (periodW * 7)));
 
-/* Premier jour du suivi. La grille commence au plus tard a la premiere
-   saisie (donnees importees ou venues du Cloud plus anciennes que cet
-   appareil). */
+/* Premier jour du suivi. La grille commence un lundi, et au plus tard a la
+   premiere saisie (« Hier » note le premier jour, donnees importees ou venues
+   du Cloud plus anciennes que cet appareil). */
 function loadStart() {
   let s = (localStorage.getItem('justdo-start') || '')
     .replace(/"/g, '');
@@ -1157,7 +1230,7 @@ function loadStart() {
     s = first;
     localStorage.setItem('justdo-start', s);
   }
-  start = parseISO(s);
+  start = monday(parseISO(s));
 }
 
 /* ===== Démarrage ===== */
@@ -1235,7 +1308,12 @@ function paintStreak() {
   const txt = lang === 'en'
     ? `${n}-day streak`
     : `${n} ${n > 1 ? 'jours' : 'jour'} de série`;
+  /* sur telephone, la barre tient sur une ligne : le nombre et la flamme
+     remplacent la phrase (ui.css) */
   const html = '<span class="db-t">' + txt + '</span>' +
+    '<span class="db-n" aria-hidden="true">' + n + '<svg viewBox="0 0 24 24">' +
+    '<path d="M12 2.5c.6 3.6 4.9 5.6 4.9 10.6A4.9 4.9 0 0 1 12 18a4.9 4.9 0 0 1-4.9-4.9' +
+    'c0-2.5 1.4-3.9 2.5-5 .2 1.7 1 2.8 2.1 3.3C11.4 8.7 11.2 5.3 12 2.5z"/></svg></span>' +
     (j ? '<span class="db-j" aria-label="jokers">' + '<i></i>'.repeat(j) + '</span>' : '');
   if (html !== lastBadge) { lastBadge = html; b.innerHTML = html; }
   b.classList.toggle('db-off', !on && n > 0);
@@ -1276,8 +1354,7 @@ function applyStatic() {
     const v = b.dataset.view;
     b.innerHTML = navBtnHTML(v, navLabel(v));
   });
-  const tabProgSvg = $('#tabbar [data-go="prog"] svg');
-  if (tabProgSvg) tabProgSvg.innerHTML = NAV_ICO.prog;
+  $$('#tabbar .pg svg').forEach(s => { s.innerHTML = NAV_ICO.prog; });
   $$('#focus-sw [data-fs]').forEach(b => {
     b.textContent = b.dataset.fs === 'meth' ? t('tabMeth') : 'Pomodoro';
   });
@@ -1497,6 +1574,11 @@ document.addEventListener('justdo:planmode', () => {
 });
 
 function setView(v) {
+  /* les rangs s'ouvrent par leur bouton ; un ecran inconnu ne casse rien */
+  if (!isView(v)) {
+    if (v === 'rank') { const c = $('#rk-chip'); if (c) c.click(); return; }
+    v = 'home';
+  }
   paintStreak();
   const wasOpen = $('#drawer').classList.contains('open');
   const prevView = curView;
@@ -1533,9 +1615,12 @@ function setView(v) {
   }
   Object.keys(all).forEach(k => {
     const el = $(all[k].el);
-    if (el) el.classList.toggle('hidden', k !== v);
+    if (!el) return;
+    if (k !== v) el.style.animation = '';
+    el.classList.toggle('hidden', k !== v);
   });
   $('#habit-view').classList.toggle('hidden', !!ex);
+  if (ex) $('#habit-view').style.animation = '';
   $('#fab').classList.toggle('hidden', !!ex);
 
   const runView = () => {
@@ -1577,6 +1662,12 @@ function renderTracker() {
   renderHeat();
   renderLegend();
   renderExportBtn();
+  /* déjà noté aujourd'hui : le bouton se fait discret (sauf pour des scores :
+     on peut en noter plusieurs par jour) */
+  const tr = TRACKERS[cur];
+  const did = !!data[cur][iso(today0())] && !(tr.kind === 'number' && tr.max);
+  $('#fab').textContent = t(did ? 'fabEdit' : 'fab');
+  $('#fab').classList.toggle('quiet', did);
   if (pulseKey) {
     const c = $(`.cell[data-k="${pulseKey}"]`);
     if (c) c.classList.add('pulse');
@@ -1591,7 +1682,8 @@ function renderExportBtn() {
   b.hidden = !window.JustDoExport;
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5' +
     'M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span>' +
-    escHTML(lang === 'en' ? 'Export my results' : 'Exporter mes résultats') + '</span>';
+    escHTML(lang === 'en' ? 'Share' : 'Partager') + '</span>';
+  b.setAttribute('aria-label', lang === 'en' ? 'Share my progress as an image' : 'Partager ma progression en image');
 }
 $('#export-btn').onclick = () => {
   if (!window.JustDoExport) return;
@@ -1616,10 +1708,12 @@ function renderToolbar() {
   }).join('');
   const first = addDays(start, page * periodW * 7);
   const last = addDays(first, periodW * 7 - 1);
-  const f = d => d.toLocaleDateString(locale(), {
-    day: 'numeric', month: 'short', year: 'numeric'
-  });
-  $('#range').textContent = `${f(first)} – ${f(last)}`;
+  /* dates courtes : le bouton Partager tient sur la meme ligne */
+  const an = periodW === 52;
+  const f = (d, y) => d.toLocaleDateString(locale(), an
+    ? { month: 'short', year: 'numeric' }
+    : y ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+  $('#range').textContent = `${f(first)} – ${f(last, true)}`;
   $('#prev').disabled = page <= 0;
   $('#next').disabled = (page + 1) * periodW * 7 > todayIdx();
 }
@@ -1708,15 +1802,34 @@ function renderStats() {
     return `${n} ${t(one ? 'dayOne' : 'days')}`;
   };
   const int = v => String(Math.round(v));
-  const cards = [
+  /* sport : chaque activite du jour compte comme une seance (sauf
+     quand on filtre sur une seule activite) */
+  const n = k => (cur === 'gym' && filter === 'all' ? sessCount(rec[k]) : 1);
+  let cards = [
     { v: streak, f: days, l: t('streak') },
     { v: best, f: days, l: t('best') }
   ];
+  if (cur === 'gym') {
+    /* le sport se compte en semaines : les jours de repos en font partie */
+    const wk = {};
+    keys.forEach(k => {
+      const m = iso(monday(parseISO(k)));
+      wk[m] = (wk[m] || 0) + n(k);
+    });
+    let w = monday(today0()), row = 0;
+    if (!wk[iso(w)]) w = addDays(w, -7);
+    while (wk[iso(w)]) { row++; w = addDays(w, -7); }
+    const of = (a, b) => v => {
+      const x = Math.round(v);
+      return `${x} ${t(x === 1 || (lang === 'fr' && x === 0) ? a : b)}`;
+    };
+    cards = [
+      { v: row, f: int, l: t('weeksRow') },
+      { v: Math.max(0, ...Object.values(wk)), f: of('sess1', 'sessN'), l: t('bestWeek') }
+    ];
+  }
   if (tr.kind === 'binary') {
     const from = iso(addDays(today0(), -6));
-    /* sport : chaque activite du jour compte comme une seance (sauf
-       quand on filtre sur une seule activite) */
-    const n = k => (cur === 'gym' && filter === 'all' ? sessCount(rec[k]) : 1);
     const sum = ks => ks.reduce((a, k) => a + n(k), 0);
     cards.push({
       v: sum(keys), f: int, l: t(tr.cnt || 'sessions')
@@ -1779,7 +1892,7 @@ function cellOf(tr, rc) {
     return ['c-s dot', `--cc:${safeColor(tr.color)};`];
   }
   if (tr.kind !== 'binary') return ['c-' + tr.rate(rc.value), ''];
-  if (cur === 'gym') {
+  if (tr === TRACKERS.gym) {
     const cols = catsOf(rc).map(sessionColor).filter(Boolean);
     if (!cols.length) return ['c-x dot', ''];
     if (cols.length === 1) return ['c-s dot', `--cc:${cols[0]};`];
@@ -1796,7 +1909,7 @@ function cellOf(tr, rc) {
 
 function renderHeat() {
   const W = periodW, base = page * W * 7;
-  const ti = todayIdx(), sd = start.getDay();
+  const ti = todayIdx();
   const tr = TRACKERS[cur], rec = data[cur];
   const en = animHeat ? ' enter' : '';
   animHeat = false;
@@ -1817,7 +1930,7 @@ function renderHeat() {
     }
   }
   for (let r = 0; r < 7; r++) {
-    const name = DAYS[lang][(sd + r) % 7];
+    const name = DAYS[lang][(1 + r) % 7];
     h += `<span class="hm-day" style="grid-column:1;` +
       `grid-row:${r + 2}">${name}</span>`;
   }
@@ -2070,16 +2183,142 @@ $('#e-vals').onclick = e => {
   if (b) pickScore(+b.dataset.i);
 };
 
-function paintVal() {
+function paintVal(from) {
   const tr = TRACKERS[cur], el = $('#e-val');
-  el.textContent = fmtH(entryVal);
+  const txt = fmtH(entryVal), moved = el.textContent !== txt;
+  el.textContent = txt;
   el.className = 'tx-' + tr.rate(entryVal);
   $$('#e-presets .e-pre').forEach(b => {
     b.classList.toggle('on',
       Math.abs(+b.dataset.v - entryVal) < 0.01);
   });
+  /* sommeil : changer la duree deplace l'heure du coucher */
+  if (cur === 'sleep' && from !== 'hours') paintBed();
+  if (from && moved && !perfMode && !calmMotion() && el.animate) {
+    el.animate([{ transform: 'scale(1.09)' }, { transform: 'none' }],
+      { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
 }
-function openEntry(key) {
+
+/* --- Sommeil : « couché à / levé à » donnent la durée, et l'inverse --- */
+const KUP = 'justdo-lever';   /* derniere heure de lever, sur cet appareil */
+const toMin = s => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(s || '');
+  return m ? (+m[1] * 60 + +m[2]) % 1440 : null;
+};
+const toHM = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+function upTime() {
+  const u = toMin(store.get(KUP, ''));
+  if (u !== null) return u;
+  const p = store.get('justdo-discipline-plan', null);
+  const w = p && p.config ? toMin(p.config.wake) : null;
+  return w === null ? 420 : w;
+}
+function paintBed() {
+  const up = $('#e-up'), bed = $('#e-bed');
+  if (!up || !bed) return;
+  const u = toMin(up.value);
+  if (u === null) return;
+  bed.value = toHM((u - Math.round(entryVal * 60) % 1440 + 1440) % 1440);
+}
+function drawHours() {
+  const box = $('#e-hours');
+  if (cur !== 'sleep') { box.innerHTML = ''; return; }
+  box.innerHTML =
+    `<label><span>${escHTML(t('bedAt'))}</span>` +
+    '<input type="time" id="e-bed"></label><i aria-hidden="true"></i>' +
+    `<label><span>${escHTML(t('upAt'))}</span>` +
+    `<input type="time" id="e-up" value="${toHM(upTime())}"></label>`;
+  paintBed();
+}
+$('#e-hours').addEventListener('input', () => {
+  const b = toMin($('#e-bed').value), u = toMin($('#e-up').value);
+  if (b === null || u === null) return;
+  const m = (u - b + 1440) % 1440;
+  if (!m || m > TRACKERS.sleep.max * 60) return;
+  entryVal = Math.round(m / 60 * 100) / 100;
+  store.set(KUP, toHM(u));
+  paintVal('hours');
+});
+
+/* --- Valeur proposée quand le jour n'est pas encore noté ---
+   sommeil : sa nuit habituelle (milieu des 5 dernières) ; sport : comme le
+   même jour la semaine passée, sinon la dernière fois ; productivité : le
+   focus du jour. */
+function lastEntry(v, key) {
+  const k = Object.keys(data[v] || {}).filter(x => x < key).sort().pop();
+  return k ? data[v][k] : null;
+}
+const focusH = key => {
+  const by = (store.get('justdo-pomo-stats', {}) || {}).minByDay || {};
+  return Math.round((parseInt(by[key], 10) || 0) / 60 * 100) / 100;
+};
+function guess(tr, key) {
+  if (cur === 'prod') return Math.min(tr.max, focusH(key)) || tr.def;
+  if (cur === 'sleep') {
+    const v = Object.keys(data.sleep).filter(x => x < key).sort().slice(-5)
+      .map(x => Number(data.sleep[x].value)).filter(x => x > 0).sort((a, b) => a - b);
+    return v.length ? v[Math.floor(v.length / 2)] : tr.def;
+  }
+  return tr.def;
+}
+function guessCats(tr, key) {
+  const ids = tr.cats.map(c => c[0]);
+  const wk = data.gym[iso(addDays(parseISO(key), -7))];
+  const l = catsOf(wk || lastEntry('gym', key)).filter(id => ids.includes(id));
+  return l.length ? l : ids.slice(0, 1);
+}
+
+/* « Nuit du 21 au 22 décembre » : on sait de quelle nuit on parle */
+function entryDate(key) {
+  const d = parseISO(key), y = d.getFullYear() !== today0().getFullYear();
+  if (cur === 'sleep') {
+    const p = addDays(d, -1), same = p.getMonth() === d.getMonth();
+    const m = x => x.toLocaleDateString(locale(), { month: 'long' });
+    const a = p.getDate() + (same ? '' : ' ' + m(p));
+    const b = d.getDate() + ' ' + m(d) + (y ? ' ' + d.getFullYear() : '');
+    return lang === 'fr' ? `Nuit du ${a} au ${b}` : `Night of ${a} to ${b}`;
+  }
+  return d.toLocaleDateString(locale(), {
+    weekday: 'long', day: 'numeric', month: 'long',
+    ...(y ? { year: 'numeric' } : {})
+  });
+}
+
+function drawCats() {
+  const tr = TRACKERS[cur];
+  const has = tr.cats && tr.cats.length;
+  if (!has && cur !== 'gym') { $('#e-cats').innerHTML = ''; return; }
+  $('#e-cats').innerHTML = (has ? tr.cats.map(([id, l]) =>
+    chipHTML('data-c', id, l[lang],
+      cur === 'gym' ? entryCats.indexOf(id) >= 0 : id === entryCat,
+      cur === 'gym' ? sessionColor(id) : null)
+  ).join('') : '') + (cur === 'gym'
+    ? `<button type="button" class="chip e-add">${escHTML(t('sessAdd'))}</button>` +
+      `<span class="cfg-hint e-multi">${escHTML(t(has ? 'sessMulti' : 'sessNone'))}</span>`
+    : '');
+}
+/* un sport qui manque : on l'ajoute ici, sans passer par « Mes activités » */
+function addSport(name) {
+  name = name.trim().replace(/\s+/g, ' ').slice(0, 24);
+  if (!name) { drawCats(); return; }
+  let s = cfg.sessions.find(x => x.name.toLowerCase() === name.toLowerCase());
+  if (!s) {
+    const used = cfg.sessions.map(x => x.color);
+    s = {
+      id: 's' + Date.now().toString(36),
+      name: name,
+      color: PAL.find(c => !used.includes(c)) || PAL[cfg.sessions.length % PAL.length]
+    };
+    cfg.sessions.push(s);
+    touchCfg();
+    syncTrackers();
+  }
+  if (entryCats.indexOf(s.id) < 0) entryCats.push(s.id);
+  drawCats();
+}
+
+function fillEntry(key) {
   ensurePresets();
   const tr = TRACKERS[cur], ex = data[cur][key];
   const has = tr.cats && tr.cats.length;
@@ -2089,14 +2328,21 @@ function openEntry(key) {
   entryOld = mine ? '' : L(`Déjà noté ce jour-là : ${valueText(tr, ex)}. ` +
     'Enregistrer remplace cette note.', `Already logged that day: ${valueText(tr, ex)}. ` +
     'Saving replaces it.');
-  entryVal = ex && mine ? ex.value : tr.def;
+  entryVal = ex && mine ? ex.value : guess(tr, key);
   entryCat = ex ? ex.cat : (has ? tr.cats[0][0] : null);
   /* sport : plusieurs activites le meme jour */
   entryCats = cur === 'gym'
-    ? (ex ? catsOf(ex).slice() : (has ? [tr.cats[0][0]] : []))
+    ? (ex ? catsOf(ex).slice() : (has ? guessCats(tr, key) : []))
     : [];
   $('#e-title').textContent = tr.name[lang];
-  $('#e-date').textContent = longDate(parseISO(key));
+  $('#e-date').textContent = entryDate(key);
+  /* hier oublié : un toucher suffit (point = pas encore noté) */
+  const days = [['dayY', iso(addDays(today0(), -1))], ['dayT', iso(today0())]];
+  $('#e-day').innerHTML = days.some(d => d[1] === key)
+    ? days.map(d => `<button type="button" data-day="${d[1]}" class="` +
+      `${d[1] === key ? 'on' : ''}${data[cur][d[1]] ? '' : ' todo'}">` +
+      `${escHTML(t(d[0]))}</button>`).join('')
+    : '';
   $('#e-val-wrap').classList.toggle('hidden',
     tr.kind === 'binary');
   const isNum = tr.kind === 'number';
@@ -2107,28 +2353,15 @@ function openEntry(key) {
   $('#e-save').textContent = t('save');
   $('#e-del').textContent = t('del');
   entryNote(entryOld);
-  const pr = $('#e-presets');
-  if (pr && tr.presets) {
-    pr.innerHTML = tr.presets.map(v =>
+  const pr = $('#e-presets'), fh = cur === 'prod' ? focusH(key) : 0;
+  pr.innerHTML = (fh ? `<button type="button" class="e-pre foc" data-v="${fh}">` +
+    `${escHTML(t('focusOf') + fmtH(fh))}</button>` : '') +
+    (tr.presets || []).filter(v => Math.abs(v - fh) > 0.01).map(v =>
       `<button type="button" class="e-pre" data-v="${v}">` +
       `${escHTML(isNum ? fmtN(v) : fmtH(v))}</button>`
     ).join('');
-  } else if (pr) {
-    pr.innerHTML = '';
-  }
-  if (has) {
-    $('#e-cats').innerHTML = tr.cats.map(([id, l]) =>
-      chipHTML('data-c', id, l[lang],
-        cur === 'gym' ? entryCats.indexOf(id) >= 0 : id === entryCat,
-        cur === 'gym' ? sessionColor(id) : null)
-    ).join('') + (cur === 'gym' && tr.cats.length > 1
-      ? `<span class="cfg-hint e-multi">${escHTML(t('sessMulti'))}</span>` : '');
-  } else if (cur === 'gym') {
-    $('#e-cats').innerHTML =
-      `<span class="cfg-hint">${escHTML(t('sessNone'))}</span>`;
-  } else {
-    $('#e-cats').innerHTML = '';
-  }
+  drawCats();
+  drawHours();
   $('#e-del').classList.toggle('hidden', !ex);
   if (isNum) {
     entryVals = ex && mine ? valuesOf(ex).slice() : [];
@@ -2138,8 +2371,11 @@ function openEntry(key) {
     pickScore(tr.max && (key === iso(today0()) || !entryVals.length)
       ? Math.min(entryVals.length, VS_MAX - 1) : Math.max(0, entryVals.length - 1));
   } else if (tr.kind !== 'binary') paintVal();
+}
+function openEntry(key) {
+  fillEntry(key);
   $('#entry-dlg').showModal();
-  if (isNum) focusField($('#e-num'));
+  if (TRACKERS[cur].kind === 'number') focusField($('#e-num'));
 }
 /* Ordinateur : on peut taper tout de suite dans le champ ; au doigt, le
    clavier ne s'ouvre pas tout seul par-dessus la fenetre */
@@ -2149,6 +2385,10 @@ function focusField(el) {
   if (el && mouseUser()) el.focus();
   else if (!mouseUser() && a && a.tagName === 'INPUT') a.blur();
 }
+$('#e-day').onclick = e => {
+  const b = e.target.closest('[data-day]');
+  if (b && b.dataset.day !== editDate) fillEntry(b.dataset.day);
+};
 $('#fab').onclick = () => {
   page = defaultPage();
   renderTracker();
@@ -2164,7 +2404,7 @@ $('#e-val-wrap').onclick = e => {
   }
   if (p) {
     entryVal = +p.dataset.v;
-    paintVal();
+    paintVal('tap');
     return;
   }
   const b = e.target.closest('[data-d]');
@@ -2172,10 +2412,25 @@ $('#e-val-wrap').onclick = e => {
   if (num) { stepNum(Number(b.dataset.d)); return; }
   const tr = TRACKERS[cur];
   const v = entryVal + Number(b.dataset.d) * tr.step;
-  entryVal = Math.min(tr.max, Math.max(0, v));
-  paintVal();
+  entryVal = Math.min(tr.max, Math.max(0, Math.round(v * 100) / 100));
+  paintVal('tap');
 };
 $('#e-cats').onclick = e => {
+  const add = e.target.closest('.e-add');
+  if (add) {
+    const inp = document.createElement('input');
+    inp.className = 'e-new';
+    inp.maxLength = 24;
+    inp.placeholder = t('sessAddPh');
+    inp.enterKeyHint = 'done';
+    let done = false;
+    const ok = () => { if (!done) { done = true; addSport(inp.value); } };
+    inp.onkeydown = k => { if (k.key === 'Enter') { k.preventDefault(); ok(); } };
+    inp.onblur = ok;
+    add.replaceWith(inp);
+    inp.focus();
+    return;
+  }
   const b = e.target.closest('[data-c]');
   if (!b) return;
   const id = b.dataset.c;
@@ -2226,6 +2481,7 @@ $('#e-save').onclick = () => {
     };
   }
   saveData();
+  if (parseISO(editDate) < start) { loadStart(); page = defaultPage(); }
   document.dispatchEvent(new CustomEvent('justdo:entry',
     { detail: { tracker: cur, date: editDate } }));
   pulseKey = editDate;
@@ -2242,22 +2498,32 @@ function numEntry(tr, vals) {
   return r;
 }
 $('#e-del').onclick = () => {
-  const tr = TRACKERS[cur];
+  const v = cur, k = editDate, tr = TRACKERS[v], old = data[v][k];
   if (tr.kind === 'number' && !entryOld && entryVals.length > 1) {
     /* un score parmi plusieurs : les autres restent */
     entryVals.splice(entryI, 1);
-    data[cur][editDate] = numEntry(tr, entryVals);
+    data[v][k] = numEntry(tr, entryVals);
     saveData();
-    pulseKey = editDate;
+    pulseKey = k;
     $('#entry-dlg').close();
     renderTracker();
     return;
   }
-  delete data[cur][editDate];
-  markDeleted(cur, [editDate]);
+  /* la serie, les rangs et l'accueil suivent aussi une suppression */
+  const told = () => document.dispatchEvent(new CustomEvent('justdo:action',
+    { detail: { kind: 'entry', date: k } }));
+  delete data[v][k];
+  markDeleted(v, [k]);
   saveData();
   $('#entry-dlg').close();
   renderTracker();
+  told();
+  window.jdToast(t('entDel'), t('undo'), () => {
+    if (!TRACKERS[v] || !data[v] || data[v][k]) return;
+    undelete(v, k, old);
+    if (cur === v) renderTracker();
+    told();
+  });
 };
 $('#e-cancel').onclick = () => $('#entry-dlg').close();
 $('#entry-dlg').addEventListener('click', e => {
@@ -2778,7 +3044,7 @@ window.justdoApp = {
   customs: () => (cfg ? cfg.trackers : []).map(u => {
     const g = u.type === 'hours' ? fmtH(u.goal) : fmtQ(u.goal, u.max, u.unit);
     return {
-      id: u.id, name: u.name, color: u.color,
+      id: u.id, name: u.name, color: u.color, type: u.type,
       sub: u.type === 'binary' ? L('Oui ou non, chaque jour', 'Yes or no, every day')
         : u.max ? L(`Objectif : ${g}`, `Goal: ${g}`)
           : L(`Objectif : ${g} par jour`, `Goal: ${g} a day`)
@@ -2847,6 +3113,33 @@ window.justdoApp = {
       const ex = extras()[v];
       if (ex) ex.show();
     }
+  },
+  /* Les 7 derniers jours d'un tableau, dans les couleurs de ses cases,
+     et le chiffre qui les resume (icones de l'accueil) */
+  week: v => {
+    const tr = TRACKERS[v], rec = data[v] || {};
+    if (!tr) return null;
+    const days = [];
+    let n = 0, vals = [];
+    for (let i = 6; i >= 0; i--) {
+      const r = rec[iso(addDays(today0(), -i))];
+      const c = r ? cellOf(tr, r) : ['c-n', ''];
+      if (r) {
+        n += v === 'gym' ? sessCount(r) : 1;
+        if (isNow(tr, r)) vals = vals.concat(valuesOf(r));
+      }
+      days.push({ c: c[0].replace(' dot', ''), s: c[1], today: !i });
+    }
+    const one = n === 1, sum = vals.reduce((a, x) => a + (Number(x) || 0), 0);
+    const count = `${n} ${t(one ? 'dayOne' : 'days')}`;
+    const text = !n ? t('wkNone')
+      : v === 'gym' ? `${n} ${t(one ? 'sess1' : 'sessN')}`
+        : v === 'sleep' ? `${fmtH(Math.round(sum / n * 12) / 12)} ${t('perNight')}`
+          : !vals.length || tr.kind === 'binary' ? count
+            : tr.kind === 'hours' ? fmtH(sum)
+              : tr.max ? L('moy. ', 'avg ') + fmtQ(Math.round(sum / vals.length * 10) / 10, tr.max)
+                : fmtQ(r2(sum), 0, tr.unit);
+    return { days: days, text: text, name: tr.name[lang] };
   }
 };
 
@@ -2871,7 +3164,7 @@ window.resetAll = function () {
 window.demo = function (n = 120) {
   const tr = TRACKERS[cur], s = addDays(today0(), -n), rec = {};
   localStorage.setItem('justdo-start', iso(s));
-  start = s;
+  start = monday(s);
   const top = tr.goal ? tr.goal * 1.4 : 4;
   for (let i = 0; i <= n; i++) {
     if (Math.random() < 0.2) continue;

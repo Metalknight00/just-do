@@ -37,7 +37,10 @@
     'justdo-rank-max',
     'justdo-discipline-plan',
     'justdo-serie',
-    'justdo-lang'
+    'justdo-lang',
+    'justdo-countdown',
+    'justdo-focus-parfait',
+    'justdo-succes'
   ];
   // Cles dont un changement local doit partir vers le Cloud (l'etat du
   // minuteur change toutes les secondes : inutile de l'envoyer a chaque fois)
@@ -353,6 +356,55 @@
     });
   }
 
+  /* { cle: nombre } : le plus grand de chaque cote */
+  function maxMap(a, b) {
+    var out = {};
+    [a, b].forEach(function (m) {
+      if (!isObj(m)) return;
+      Object.keys(m).forEach(function (k) {
+        var v = Number(m[k]) || 0;
+        if (v > (out[k] || 0)) out[k] = v;
+      });
+    });
+    return out;
+  }
+
+  /* meme date de modification mais pas le meme contenu : les deux appareils
+     doivent garder LE MEME, sinon points et serie different */
+  function sameTs(a, b) {
+    var va = Number(a.value) || 0, vb = Number(b.value) || 0;
+    if (va !== vb) return va > vb ? a : b;
+    return stableStr(a) >= stableStr(b) ? a : b;
+  }
+  function newest(a, b) {
+    if (!a || !b) return a || b;
+    return tsOf(a) === tsOf(b) ? sameTs(a, b) : tsOf(b) > tsOf(a) ? b : a;
+  }
+  // Tache du planning trouvee deux fois : > 0 si x (au jour k) remplace o.
+  // Meme date de modification : la plus avancee (reportee, puis jour et heure)
+  function moved(x, k, o) {
+    var d = tsOf(x) - tsOf(o.x) ||
+      (Number(x.late) || 0) - (Number(o.x.late) || 0);
+    if (d || k === 'someday' || o.k === 'someday') return d;
+    if (k !== o.k) return k > o.k ? 1 : -1;
+    return (Number(x.start) || 0) - (Number(o.x.start) || 0);
+  }
+  // Controle : le plus recent. Change avec une version d'avant la v1.11.0
+  // (sans « form »), il garde ce qu'elle ne connait pas : oral ou partiel,
+  // resultat, et chapitres s'ils sont restes les memes.
+  function newerExam(a, b) {
+    var n = newest(a, b);
+    var o = n === a ? b : a;
+    if (!o || n.form !== undefined) return n;
+    var out = Object.assign({}, n);
+    if (o.form && n.kind === 'exam') out.form = o.form;
+    if (o.res) out.res = o.res;
+    if (Array.isArray(o.chap) && (o.topic || '') === (n.topic || '')) {
+      out.chap = o.chap;
+    }
+    return out;
+  }
+
   var RE_DAY = /^\d{4}-\d{2}-\d{2}$/;
   var DEL_KEEP_MS = 400 * 86400000;
 
@@ -390,7 +442,7 @@
       var out = {};
       union(c, l).forEach(function (d) {
         var a = l[d], b = c[d];
-        var pick = a && b ? (tsOf(b) > tsOf(a) ? b : a) : (a || b);
+        var pick = newest(a, b);
         if (!pick) return;
         var key = tk + '|' + d;
         var del = dels[key] || 0;
@@ -570,17 +622,6 @@
         var base = (cP.updated || 0) > (lP.updated || 0) ? cP : lP;
         var other = base === cP ? lP : cP;
         var plan = JSON.parse(JSON.stringify(base));
-        var maxMap = function (a, b) {
-          var out = {};
-          [a, b].forEach(function (m) {
-            if (!isObj(m)) return;
-            Object.keys(m).forEach(function (k) {
-              var v = Number(m[k]) || 0;
-              if (v > (out[k] || 0)) out[k] = v;
-            });
-          });
-          return out;
-        };
         // Taches : pour chaque tache, la version modifiee le plus
         // recemment gagne (cochee, barree, titre, jour) ; une tache
         // supprimee apres sa derniere modification ne revient pas. Les
@@ -611,13 +652,11 @@
           });
         };
         // meme date de modification : la tache deja reportee au lendemain
-        // (late) gagne, sinon elle ferait des allers-retours
+        // (late) ou la seance de revision deja replacee plus tard gagne,
+        // sinon elle ferait des allers-retours
         eachTask(function (x, k) {
           var o = best[x.id];
-          if (!o || tsOf(x) > tsOf(o.x) || (tsOf(x) === tsOf(o.x) &&
-              (Number(x.late) || 0) > (Number(o.x.late) || 0))) {
-            best[x.id] = { x: x, k: k };
-          }
+          if (!o || moved(x, k, o) > 0) best[x.id] = { x: x, k: k };
         });
         var ag = {};
         var sd = [];
@@ -638,8 +677,7 @@
         var exs = {};
         [plan, other].forEach(function (p) {
           (Array.isArray(p.exams) ? p.exams : []).forEach(function (x) {
-            if (!x || !x.id) return;
-            if (!exs[x.id] || tsOf(x) > tsOf(exs[x.id])) exs[x.id] = x;
+            if (x && x.id) exs[x.id] = newerExam(exs[x.id], x);
           });
         });
         plan.exams = Object.keys(exs).map(function (id) { return exs[id]; })
@@ -690,6 +728,47 @@
       writeJSON('justdo-voeu', cW);
     }
 
+    /* Comptes a rebours (rebours.js) : { list, del, at } ; date par date, la
+       version la plus recente gagne, et une date supprimee ne revient pas */
+    var lC = localSnap['justdo-countdown'];
+    var cC = cloudSnap['justdo-countdown'];
+    var okC = function (x) { return isObj(x) && Array.isArray(x.list); };
+    if (okC(lC) || okC(cC)) {
+      var cdDel = maxMap(okC(lC) ? lC.del : null, okC(cC) ? cC.del : null);
+      var cd = {};
+      [lC, cC].forEach(function (x) {
+        (okC(x) ? x.list : []).forEach(function (y) {
+          if (isObj(y) && y.id) cd[y.id] = newest(cd[y.id], y);
+        });
+      });
+      writeJSON('justdo-countdown', {
+        list: Object.keys(cd).filter(function (id) {
+          return !(cdDel[id] && cdDel[id] >= tsOf(cd[id]));
+        }).map(function (id) { return cd[id]; }).sort(function (a, b) {
+          var x = a.date + '|' + a.id, y = b.date + '|' + b.id;
+          return x < y ? -1 : x > y ? 1 : 0;
+        }),
+        del: cdDel,
+        at: Math.max((okC(lC) && Number(lC.at)) || 0, (okC(cC) && Number(cC.at)) || 0)
+      });
+    }
+
+    /* Focus parfaits (focus.js) : un compteur, on garde le plus grand */
+    var lF = Number(localSnap['justdo-focus-parfait']) || 0;
+    var cF = Number(cloudSnap['justdo-focus-parfait']) || 0;
+    if (cF > lF) writeJSON('justdo-focus-parfait', cF);
+
+    /* Succes (succes.js) : { id: date } ; reunis, avec la premiere date */
+    var cS = cloudSnap['justdo-succes'];
+    if (isObj(cS)) {
+      var mS = Object.assign({}, isObj(localSnap['justdo-succes'])
+        ? localSnap['justdo-succes'] : {});
+      Object.keys(cS).forEach(function (k) {
+        if (typeof cS[k] === 'string' && (!mS[k] || cS[k] < mS[k])) mS[k] = cS[k];
+      });
+      writeJSON('justdo-succes', mS);
+    }
+
     return stableStr(collectSnapshot()) !== before;
   }
 
@@ -699,6 +778,8 @@
     if (typeof window.pomoReload === 'function') window.pomoReload();
     if (typeof window.rangsRefresh === 'function') window.rangsRefresh();
     if (window.justdoApp && window.justdoApp.reload) window.justdoApp.reload();
+    if (window.JustDoRebours) window.JustDoRebours.paint();
+    if (window.JustDoSucces) window.JustDoSucces.paint();
     paintChip();
   }
 
@@ -1108,12 +1189,11 @@
   function runSync(pseudoOverride) {
     if (busy) return;
     busy = true;
-    syncWithCloud(pseudoOverride).then(function (changed) {
+    syncWithCloud(pseudoOverride).then(function () {
       busy = false;
       msgState = { type: 'ok', text: t('okSync') };
       paintChip();
       renderDialog();
-      if (changed) setTimeout(reloadOnce, 900);
     }).catch(function (e) {
       busy = false;
       lostNotice = false;

@@ -1,9 +1,8 @@
 'use strict';
 
 /* ==========================================================================
-   Just do - Accueil : ecran d'applications (v1.2.0)
-   Tuile Discord seulement si un lien est defini dans app.js, tuile
-   Rangs ajoutee des que le bouton des rangs existe.
+   Just do - Accueil : ecran d'applications (v1.11.0)
+   Tuile Discord seulement si un lien est defini dans app.js.
    ========================================================================== */
 (function () {
   const app = window.justdoApp;
@@ -20,13 +19,9 @@
 
   const TXT = {
     fr: {
-      s1: 'Suivi', s2: 'Travail', s3: 'Plus',
-      sleep: 'Tes nuits, jour après jour',
-      gym: 'Tes séances',
-      prod: 'Tes heures de travail',
+      s1: 'Suivi', s1s: '7 derniers jours', s3: 'Plus',
       add: 'Crée le tien',
       addLab: 'Nouveau tableau',
-      pomo: 'Reste concentré',
       meth: 'Apprends mieux',
       planHook: 'Prends ton emploi du temps en photo\u00a0: ta journée ' +
         'se construit autour, du réveil au coucher.',
@@ -37,9 +32,7 @@
       listEmpty: 'Ta liste du jour est vide : ajoute ce que tu dois faire.',
       listAll: 'Tout est fait pour aujourd\'hui',
       listDone: 'faites',
-      rank: 'Ta progression',
-      rankLab: 'Rangs',
-      settings: 'Performance et installation',
+      settings: 'Sauvegarde, rappels, langue',
       discord: 'Rejoins la communauté',
       discordLab: 'Discord',
       nowLab: 'En ce moment', nextLab: 'Ensuite', startLab: 'Ta journée commence',
@@ -48,28 +41,39 @@
       until: "jusqu'à ", left: 'encore ', inLab: 'dans ', at: ' à ',
       focus: 'Lancer le focus', openPlan: 'Voir ma journée',
       done: 'validés',
-      today: 'À noter', logged: 'noté', log: 'Noter',
-      bilan: 'Bilan', bilanSub: 'Ta semaine en un coup d\'œil',
+      today: 'À noter', log: 'Noter',
+      val: { sleep: '{v} de sommeil', gym: '{v}', prod: '{v} de travail', custom: '{n} {v}' },
       board: 'Qui est le plus discipliné ?',
-      prog: 'Série, vœu, rang',
       bilanReady: 'Ton bilan de la semaine est prêt',
       bilanGo: 'Le voir',
       twiceT: 'Hier, t\'as lâché. Pas deux fois.',
       twiceJ: 'Hier, un joker a sauvé ta série. Pas deux fois.',
       twiceS: 'Une seule action aujourd\'hui suffit à repartir.',
       dangerT: 'Ta série de {n} jours t\'attend',
+      dangerT1: 'Hier, tu as commencé. Fais-en deux de suite.',
       dangerS: 'Encore {h} avant minuit. Une action suffit.',
-      actLog: 'Noter {x}', actFocus: 'Lancer un focus', ifThen: 'Si… alors… :', ifAdd: 'Ajoute ton « Si… alors… » pour ce créneau',
+      backT: 'Te revoilà.',
+      backS: 'Pas besoin de rattraper les jours manqués. Une seule chose aujourd\'hui, et ta série repart.',
+      backR: ' Record à battre : {n} jours.',
+      facts: {
+        first: 'Premier jour fait. Demain, ça fait 2.',
+        near1: 'Demain, tu es à {m} jours d\'affilée.',
+        near: 'Encore {n} jours et tu es à {m} d\'affilée.',
+        count: '{n} jours d\'affilée. Prochain palier : {m}.',
+        best: 'Ton record est à {b} jours. Plus que {n}.',
+        week: '{a} de travail cette semaine, {d} de plus que la semaine dernière à ce stade.',
+        nights: '{n} nuits d\'affilée entre 7 h et 9 h.',
+        focus: 'Ton record de focus en une journée : {a}.',
+        exam: '{x} : 30 min par jour d\'ici là, ça fait {a}.',
+        rank: 'Encore {n} points avant le rang {x}.'
+      },
+      actLog: 'Noter {x}', actMini: '5 min de focus', ifThen: 'Ton plan :', ifAdd: 'Un plan contre la flemme',
       what: { sleep: 'mon sommeil', gym: 'ma séance', prod: 'mon travail' }
     },
     en: {
-      s1: 'Tracking', s2: 'Work', s3: 'More',
-      sleep: 'Your nights, day by day',
-      gym: 'Your workouts',
-      prod: 'Your work hours',
+      s1: 'Tracking', s1s: 'last 7 days', s3: 'More',
       add: 'Create your own',
       addLab: 'New tracker',
-      pomo: 'Stay focused',
       meth: 'Learn better',
       planHook: 'Snap your timetable: your day is built around it, ' +
         'from waking up to bedtime.',
@@ -80,9 +84,7 @@
       listEmpty: 'Today\'s list is empty: add what you need to do.',
       listAll: 'All done for today',
       listDone: 'done',
-      rank: 'Your progress',
-      rankLab: 'Ranks',
-      settings: 'Performance and install',
+      settings: 'Backup, reminders, language',
       discord: 'Join the community',
       discordLab: 'Discord',
       nowLab: 'Right now', nextLab: 'Next', startLab: 'Your day starts',
@@ -91,18 +93,33 @@
       until: 'until ', left: '', inLab: 'in ', at: ' at ',
       focus: 'Start focus', openPlan: 'See my day',
       done: 'done',
-      today: 'To log', logged: 'logged', log: 'Log',
-      bilan: 'Recap', bilanSub: 'Your week at a glance',
+      today: 'To log', log: 'Log',
+      val: { sleep: '{v} of sleep', gym: '{v}', prod: '{v} of work', custom: '{n} {v}' },
       board: 'Who is the most disciplined?',
-      prog: 'Streak, vow, rank',
       bilanReady: 'Your weekly recap is ready',
       bilanGo: 'See it',
       twiceT: 'Yesterday you let go. Never twice.',
       twiceJ: 'Yesterday a joker saved your streak. Never twice.',
       twiceS: 'One single action today is enough to bounce back.',
       dangerT: 'Your {n}-day streak is waiting',
+      dangerT1: 'You started yesterday. Make it two in a row.',
       dangerS: '{h} left before midnight. One action is enough.',
-      actLog: 'Log {x}', actFocus: 'Start a focus', ifThen: 'If… then…:', ifAdd: 'Add your "If… then…" for this slot',
+      backT: 'You\'re back.',
+      backS: 'No need to catch up on missed days. One thing today and your streak starts again.',
+      backR: ' Record to beat: {n} days.',
+      facts: {
+        first: 'Day one done. Tomorrow makes 2.',
+        near1: 'Tomorrow you hit {m} days in a row.',
+        near: '{n} more days and you hit {m} in a row.',
+        count: '{n} days in a row. Next stop: {m}.',
+        best: 'Your record is {b} days. {n} to go.',
+        week: '{a} of work this week, {d} more than last week at this point.',
+        nights: '{n} nights in a row between 7 h and 9 h.',
+        focus: 'Your best focus day so far: {a}.',
+        exam: '{x}: 30 min a day until then adds up to {a}.',
+        rank: '{n} points to go before {x}.'
+      },
+      actLog: 'Log {x}', actMini: '5 min of focus', ifThen: 'Your plan:', ifAdd: 'A plan for lazy moments',
       what: { sleep: 'my sleep', gym: 'my workout', prod: 'my work' }
     }
   };
@@ -112,6 +129,7 @@
   const ICO_ARR = '<path d="M5 12h14M13 6l6 6-6 6"/>';
   const ICO_PLAY = '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>';
   const ICO_BILAN = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
+  const ICO_OK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
   const ESC = {
     '&': '&amp;', '<': '&lt;', '>': '&gt;',
     '"': '&quot;', "'": '&#39;'
@@ -162,7 +180,7 @@
       '<button type="button" class="home-app home-feat" ' +
       'data-home="' + o.go + '" ' +
       'style="--tc:' + okColor(o.color) + ';--i:' + i + '">' +
-      '<span class="home-ico">' + svg(o.ico) + '</span>' +
+      '<span class="ico-w"><span class="home-ico">' + svg(o.ico) + '</span></span>' +
       '<span class="home-tx">' +
       '<span class="home-lab">' + esc(o.label) + '</span>' +
       '<span class="home-sub">' + esc(o.sub) + '</span>' +
@@ -244,7 +262,7 @@
         '<span>' + esc(L.openPlan) + '</span>' + svg(ICO_ARR) + '</button>';
     const ift = !s || n.kind === 'after' ? ''
       : s.ifThen ? '<div class="hm-now-if"><b>' + esc(L.ifThen) + '</b> ' + esc(s.ifThen) + '</div>'
-        : (s.type === 'prod' || s.type === 'task' || s.type === 'school') && s.id
+        : (s.type === 'prod' || s.type === 'task') && s.id && !s.task
           ? '<button type="button" class="hm-now-ifadd" data-ifedit="' + esc(s.id) + '">+ ' +
             esc(L.ifAdd) + '</button>' : '';
     const after = n.after
@@ -266,14 +284,14 @@
   /* ---------- Aujourd'hui : saisie rapide ---------- */
   function logHTML(L) {
     const ks = ['sleep', 'gym', 'prod'];
-    const col = {};
-    app.customs().forEach(u => { ks.push(u.id); col[u.id] = u.color; });
-    /* ce qui est deja note aujourd'hui disparait ; tout note = rien */
+    app.customs().forEach(u => ks.push(u.id));
+    /* ce qui est deja note aujourd'hui quitte les pastilles et passe dans
+       une ligne discrete : on voit ce qui est fait */
     const todo = ks.filter(k => !(app.today && app.today(k)));
-    if (!todo.length) return '';
-    const n = ks.length - todo.length;
+    const did = doneHTML(L, ks.filter(k => todo.indexOf(k) < 0));
+    if (!todo.length) return did;
     const chips = todo.map((k, i) => {
-      const c = col[k] || COL[k];
+      const c = COL[k] || (app.customs().find(u => u.id === k) || {}).color;
       return '<button type="button" class="hm-log-c" data-log="' + k +
         '" style="--tc:' + okColor(c) + ';--i:' + i + '">' +
         '<span class="hm-log-i">' + svg(app.icon(k)) + '</span>' +
@@ -281,64 +299,147 @@
         esc(L.log) + '</b></span></button>';
     }).join('');
     return '<div class="hm-log"><div class="home-sec-t">' + esc(L.today) +
-      '<span class="hm-log-n">' + n + '/' + ks.length + ' ' + esc(L.logged) +
-      '</span></div><div class="hm-log-g" data-n="' + todo.length + '">' + chips + '</div></div>';
+      '</div><div class="hm-log-g" data-n="' + todo.length + '">' + chips + '</div>' + did + '</div>';
+  }
+  /* « 7 h 30 de sommeil · Push · 2 h de travail » */
+  function doneHTML(L, ks) {
+    if (!ks.length) return '';
+    const cs = app.customs();
+    const txt = ks.map(k => {
+      const c = cs.find(u => u.id === k);
+      const v = app.today(k).text;
+      return c ? (c.type === 'binary' ? c.name : L.val.custom.replace('{v}', v).replace('{n}', c.name))
+        : L.val[k].replace('{v}', v);
+    }).join(' · ');
+    return '<button type="button" class="hm-done" data-home="habit">' + svg(ICO_OK) +
+      '<span>' + esc(txt) + '</span></button>';
   }
 
-  /* ---------- Cartes du moment (3 au plus, par priorite) ----------
-     1. « Jamais deux fois » : hier rate (ou sauve par un joker), rien
-        aujourd'hui. 2. Serie en danger : le soir, rien aujourd'hui.
-     3. Prochain controle (3 semaines avant). 4. Bilan pret. Elles
-     n'apparaissent que si elles servent. */
-  function actButtons(L) {
-    const ks = ['sleep', 'prod', 'gym'];
-    const k = ks.find(x => !(app.today && app.today(x))) || 'prod';
-    return '<div class="hm-cd-acts"><button type="button" class="hm-cd-b" data-log="' + k + '">' +
-      esc(L.actLog.replace('{x}', L.what[k])) + '</button>' +
-      (typeof window.pomoFocus === 'function'
-        ? '<button type="button" class="hm-cd-b alt" data-focus="Focus" data-c="#9aa4ff" data-m="25">' +
-          svg(ICO_PLAY) + '<span>' + esc(L.actFocus) + '</span></button>' : '') + '</div>';
-  }
-  function cardsHTML(L) {
-    const out = [];
+  /* ---------- Un fait vrai, une ligne sous la date ----------
+     Seulement ses propres chiffres, jamais une phrase toute faite. Un
+     palier de serie tout proche passe d'abord ; sinon, un fait par jour.
+     Rien a dire = rien d'affiche. */
+  const STEPS = [3, 7, 14, 21, 30, 50, 100, 200, 365, 500, 1000];
+  const rd = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
+  const p2 = n => String(n).padStart(2, '0');
+  const dayKey = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const back = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; };
+  const num = e => { const v = e && typeof e === 'object' ? e.value : e; return parseFloat(v) || 0; };
+  function fact(L) {
+    const F = L.facts;
+    const put = (s, o) => s.replace(/\{(\w)\}/g, (m, k) => (o[k] == null ? m : o[k]));
     let r = null;
     try { r = window.JustDoSerie && window.JustDoSerie.get(); } catch (e) { r = null; }
-    const FL = window.JustDoSerie ? window.JustDoSerie.FLAME : '';
-    if (r && !r.todayOn && (r.yesterday === 'j' || r.yesterday === 'x')) {
-      out.push('<div class="hm-cd twice"><div class="hm-cd-h"><span class="hm-cd-i">' + FL + '</span><b>' +
-        esc(r.yesterday === 'j' ? L.twiceJ : L.twiceT) + '</b></div><p>' + esc(L.twiceS) + '</p>' +
-        actButtons(L) + '</div>');
-    } else if (r && !r.todayOn && r.count > 0 && new Date().getHours() >= 18) {
-      const n = new Date();
-      const left = 24 * 60 - (n.getHours() * 60 + n.getMinutes());
-      const h = left >= 60 ? Math.floor(left / 60) + ' h' + (left % 60 ? ' ' + String(left % 60).padStart(2, '0') : '')
-        : left + ' min';
-      out.push('<div class="hm-cd danger"><div class="hm-cd-h"><span class="hm-cd-i">' + FL + '</span><b>' +
-        esc(L.dangerT.replace('{n}', r.count)) + '</b></div><p>' + esc(L.dangerS.replace('{h}', h)) + '</p>' +
-        actButtons(L) + '</div>');
+    if (!r || !r.count) return '';
+    const next = STEPS.find(n => n > r.count);
+    const to = next ? next - r.count : 0;
+    if (r.count === 1) return r.todayOn ? F.first : '';
+    if (to === 1) return put(F.near1, { m: next });
+    if (to && to <= 3) return put(F.near, { n: to, m: next });
+
+    const list = [];
+    if (next) list.push(put(F.count, { n: r.count, m: next }));
+    if (r.best > r.count && r.best - r.count <= 7) {
+      list.push(put(F.best, { b: r.best, n: r.best - r.count }));
     }
-    const x = examCard();
-    if (x) out.push(x);
-    const b = bilanBanner(L);
-    if (b) out.push(b);
-    /* la moins prioritaire : activer les rappels */
-    const nt = window.JustDoNotif && window.JustDoNotif.homeCardHTML();
-    if (nt) out.push(nt);
-    return out.slice(0, 3).join('');
+    const data = rd('justdo-data');
+    /* travail : lundi -> dernier jour note, contre les memes jours d'avant */
+    const prod = data.prod || {};
+    const wd = (new Date().getDay() + 6) % 7;
+    const from = prod[dayKey(new Date())] ? 0 : 1;
+    let a = 0, b = 0;
+    for (let i = from; i <= wd; i++) {
+      a += num(prod[dayKey(back(i))]);
+      b += num(prod[dayKey(back(i + 7))]);
+    }
+    if (b > 0 && a - b >= 0.5) {
+      list.push(put(F.week, { a: dur(Math.round(a * 60)), d: dur(Math.round((a - b) * 60)) }));
+    }
+    const sleep = data.sleep || {};
+    let n = 0;
+    for (let i = sleep[dayKey(new Date())] ? 0 : 1; i < 60; i++) {
+      const v = num(sleep[dayKey(back(i))]);
+      if (v >= 7 && v <= 9) n++; else break;
+    }
+    if (n >= 3) list.push(put(F.nights, { n: n }));
+    const by = rd('justdo-pomo-stats').minByDay || {};
+    const top = Object.keys(by).reduce((m, k) => Math.max(m, parseInt(by[k], 10) || 0), 0);
+    if (top >= 50) list.push(put(F.focus, { a: dur(top) }));
+    const cd = window.JustDoRebours ? window.JustDoRebours.list()[0] : null;
+    if (cd && !/vacances|holiday/i.test(cd.name)) {
+      const d = Math.round((new Date(cd.date + 'T12:00:00') - back(0)) / 864e5);
+      if (d >= 7 && d <= 200) list.push(put(F.exam, { x: cd.name, a: dur(d * 30) }));
+    }
+    const rk = window.rangsInfo ? window.rangsInfo() : null;
+    const need = rk && rk.next ? rk.next.min - rk.points : 0;
+    if (need > 0 && need <= 400) list.push(put(F.rank, { n: need, x: rk.next.name }));
+    return list.length ? list[Math.floor(back(0) / 864e5) % list.length] : '';
   }
 
-  /* « J-5 · Contrôle de Maths · révisions 1/3 » : ouvre le planning */
-  function examCard() {
-    let e = null;
-    try {
-      e = window.JustDoPlan && window.JustDoPlan.exam ? window.JustDoPlan.exam() : null;
-    } catch (err) { e = null; }
-    if (!e) return '';
-    return '<button type="button" class="hm-exam' + (e.days <= 3 ? ' soon' : '') +
-      '" data-home="plan" style="--tc:' + okColor(e.color) + '"><span class="hm-exam-j">' +
-      esc(e.tag) + '</span><span class="hm-exam-t"><b>' + esc(e.name) + '</b><small>' +
-      esc(e.when) + '</small>' + (e.text ? '<small>' + esc(e.text) + '</small>' : '') +
-      '</span>' + svg(ICO_ARR) + '</button>';
+  /* ---------- Cartes du moment ----------
+     En haut de page, une seule a la fois : « jamais deux fois » (hier
+     rate, ou sauve par un joker), serie en danger le soir, ou le retour
+     apres plusieurs jours. Sous la saisie : bilan pret, puis rappels.
+     Elles n'apparaissent que si elles servent. */
+  function actButtons(L, miniFirst) {
+    const ks = ['sleep', 'prod', 'gym'];
+    const k = ks.find(x => !(app.today && app.today(x))) || 'prod';
+    const alt = c => (c ? ' alt' : '');
+    const log = '<button type="button" class="hm-cd-b' + alt(miniFirst) + '" data-log="' + k + '">' +
+      esc(L.actLog.replace('{x}', L.what[k])) + '</button>';
+    /* 5 minutes : assez court pour tenir avant minuit, et pour s'y mettre */
+    const mini = window.JustDoPomo
+      ? '<button type="button" class="hm-cd-b' + alt(!miniFirst) + '" data-mini>' +
+        svg(ICO_PLAY) + '<span>' + esc(L.actMini) + '</span></button>' : '';
+    return '<div class="hm-cd-acts">' + (miniFirst ? mini + log : log + mini) + '</div>';
+  }
+  function topHTML(L) {
+    let r = null;
+    try { r = window.JustDoSerie && window.JustDoSerie.get(); } catch (e) { r = null; }
+    if (!r || r.todayOn) return '';
+    const card = (cls, title, text, mini) => '<div class="hm-cd ' + cls + '"><div class="hm-cd-h">' +
+      '<span class="hm-cd-i">' + window.JustDoSerie.FLAME + '</span><b>' + esc(title) + '</b></div><p>' +
+      esc(text) + '</p>' + actButtons(L, mini) + '</div>';
+    if (r.yesterday === 'j' || r.yesterday === 'x') {
+      return card('twice', r.yesterday === 'j' ? L.twiceJ : L.twiceT, L.twiceS);
+    }
+    if (r.count > 0) {
+      const n = new Date();
+      if (n.getHours() < 18) return '';
+      const left = 24 * 60 - (n.getHours() * 60 + n.getMinutes());
+      return card('danger', r.count === 1 ? L.dangerT1 : L.dangerT.replace('{n}', r.count),
+        L.dangerS.replace('{h}', dur(left)));
+    }
+    /* deja venu, puis plus rien : on reprend petit, sans reproche */
+    if (!r.act.size) return '';
+    return card('back', L.backT, L.backS + (r.best >= 3 ? L.backR.replace('{n}', r.best) : ''), true);
+  }
+  /* ---------- Suivi : une icone par tableau ----------
+     L'icone ouvre le tableau (progression complete, export en image) ;
+     dessous, le chiffre et les cases des 7 derniers jours. */
+  function trackHTML(L) {
+    let i = 0;
+    const tile = (k, color) => {
+      const w = app.week(k);
+      return '<button type="button" class="home-app trk" data-home="' + k + '" style="--tc:' +
+        okColor(color) + ';--i:' + (i++) + '" aria-label="' + esc(w.name + ', ' + L.s1s + ' : ' + w.text) + '">' +
+        '<span class="home-ico">' + svg(app.icon(k)) + '</span>' +
+        '<span class="home-tx"><span class="home-lab">' + esc(w.name) + '</span>' +
+        '<span class="hm-wk-t">' + esc(w.text) + '</span>' +
+        '<span class="hm-wk">' + w.days.map(d => '<i class="' + d.c + (d.today ? ' now' : '') +
+          (d.s ? '" style="' + esc(d.s) : '') + '"></i>').join('') + '</span></span></button>';
+    };
+    const add = { go: 'add', label: L.addLab, sub: L.add, color: COL.add, ico: ICO_PLUS, add: true };
+    const list = ['sleep', 'gym', 'prod'].map(k => tile(k, COL[k])).join('') +
+      app.customs().map(u => tile(u.id, u.color)).join('') +
+      (app.canAdd() ? tileHTML(add, i++) : '');
+    return '<div class="home-sec"><div class="home-sec-t">' + esc(L.s1) + '<small>' + esc(L.s1s) +
+      '</small></div><div class="home-grid g4">' + list + '</div></div>';
+  }
+
+  function lowHTML(L) {
+    const nt = window.JustDoNotif && window.JustDoNotif.homeCardHTML();
+    return bilanBanner(L) + (nt || '');
   }
 
   function bilanBanner(L) {
@@ -354,6 +455,11 @@
      l'entree de la page */
   let lastNow = '';
   let lastLog = '';
+  let lastTrk = '';
+  let lastLow = '';
+  let lastTop = '';
+  let lastEx = '';
+  let lastFact = null;
   function paintLive(force) {
     const lang = app.lang() === 'en' ? 'en' : 'fr';
     const L = TXT[lang];
@@ -366,13 +472,103 @@
         nb.innerHTML = h;
       }
     }
+    const eb = sec.querySelector('#hm-ex-slot');
+    if (eb && window.JustDoExam) {
+      const n = nowData();
+      const h = window.JustDoExam.homeHtml(n && n.kind === 'slot' && n.slot ? n.slot.id : '');
+      if (force || h !== lastEx) {
+        lastEx = h;
+        eb.innerHTML = h;
+        /* le jour de l'examen, rien ne passe avant */
+        if (/is-day/.test(h)) sec.querySelector('#hm-top-slot').before(eb);
+        else nb.after(eb);
+      }
+    }
+    const tb = sec.querySelector('#hm-top-slot');
+    if (tb) {
+      const h = topHTML(L);
+      if (force || h !== lastTop) {
+        lastTop = h;
+        tb.innerHTML = h;
+      }
+    }
+    const fb = sec.querySelector('#hm-fact');
+    if (fb) {
+      let h = '';
+      try { h = fact(L); } catch (e) { h = ''; }
+      if (force || h !== lastFact) {
+        lastFact = h;
+        fb.textContent = h;
+      }
+    }
     const lb = sec.querySelector('#hm-log-slot');
     if (lb) {
-      const h = cardsHTML(L) + logHTML(L);
+      const h = logHTML(L);
       if (force || h !== lastLog) {
         lastLog = h;
+        const was = force ? null : rects(lb);
+        lb.classList.toggle('still', !force);
         lb.innerHTML = h;
+        if (was) slide(lb, was);
       }
+    }
+    const tk = sec.querySelector('#hm-trk-slot');
+    if (tk) {
+      const h = trackHTML(L);
+      if (force || h !== lastTrk) {
+        lastTrk = h;
+        const old = force ? null : [...tk.querySelectorAll('.hm-wk .now')].map(e => e.className + e.style.cssText);
+        tk.classList.toggle('still', !force);
+        tk.innerHTML = h;
+        /* la case du jour qui vient d'etre remplie s'allume */
+        if (old && !calm()) {
+          tk.querySelectorAll('.hm-wk .now').forEach((e, j) => {
+            if (old[j] === e.className + e.style.cssText || typeof e.animate !== 'function') return;
+            e.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.9)', opacity: 1, offset: .55 },
+              { transform: 'none', opacity: 1 }], { duration: 620, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+          });
+        }
+      }
+    }
+    const lo = sec.querySelector('#hm-low-slot');
+    if (lo) {
+      const h = lowHTML(L);
+      if (force || h !== lastLow) {
+        lastLow = h;
+        lo.classList.toggle('still', !force);
+        lo.innerHTML = h;
+      }
+    }
+  }
+  /* Les pastilles restantes glissent a leur nouvelle place au lieu de
+     clignoter ; la ligne « note » arrive en douceur */
+  function rects(box) {
+    const m = {};
+    box.querySelectorAll('[data-log]').forEach(e => { m[e.dataset.log] = e.getBoundingClientRect(); });
+    m.done = !!box.querySelector('.hm-done');
+    return m;
+  }
+  function slide(box, was) {
+    if (calm() || typeof box.animate !== 'function') return;
+    const ease = 'cubic-bezier(.22, 1, .36, 1)';
+    box.querySelectorAll('[data-log]').forEach(e => {
+      const o = was[e.dataset.log];
+      if (!o) return;
+      const n = e.getBoundingClientRect();
+      const dx = o.left - n.left, dy = o.top - n.top;
+      if (!dx && !dy && Math.abs(o.width - n.width) < 1) return;
+      e.animate([
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scaleX(' + (o.width / n.width).toFixed(3) + ')',
+          transformOrigin: '0 0' },
+        { transform: 'none', transformOrigin: '0 0' }
+      ], { duration: 380, easing: ease });
+    });
+    const d = box.querySelector('.hm-done');
+    if (d) {
+      d.animate([
+        { opacity: was.done ? 0.4 : 0, transform: 'translateY(' + (was.done ? 0 : 8) + 'px)' },
+        { opacity: 1, transform: 'none' }
+      ], { duration: 420, easing: ease });
     }
   }
 
@@ -384,13 +580,10 @@
     const lang = app.lang() === 'en' ? 'en' : 'fr';
     const L = TXT[lang];
     const cs = app.customs();
-    const hasRank = !!document.getElementById('rk-chip');
-    const hasDiscord = !!app.discordUrl();
     const hasNow = !!nowData();
     const pSub = hasNow ? '' : planSub(L);
     const key = [lang, greeting(lang), new Date().toDateString(),
-      JSON.stringify(cs.map(u => [u, app.icon(u.id)])), hasRank, pSub, hasNow,
-      app.label('plan')].join('|');
+      JSON.stringify(cs.map(u => [u, app.icon(u.id)])), pSub, hasNow, app.label('plan')].join('|');
     if (key === lastKey && sec.firstChild) { paintLive(false); return; }
     lastKey = key;
 
@@ -404,39 +597,22 @@
       color: COL.plan, ico: app.icon('plan')
     };
 
-    const track = [std('sleep'), std('gym'), std('prod'), std('prog')];
-    track.push({
-      go: 'board', label: app.label('board'), sub: L.board,
-      color: COL.board, ico: app.icon('board')
-    });
-    cs.forEach(u => track.push({
-      go: u.id, label: u.name, sub: u.sub, color: u.color, ico: app.icon(u.id)
-    }));
-    if (app.canAdd()) {
-      track.push({
-        go: 'add', label: L.addLab, sub: L.add,
-        color: COL.add, ico: ICO_PLUS, add: true
-      });
-    }
-
-    const work = [std('pomo'), std('meth')];
-
-
-    const more = [];
-    more.push(std('settings'));
-    if (hasDiscord) {
+    /* Pomodoro et Progres sont dans la barre du bas ; les tableaux ont
+       leur propre section (trackHTML) */
+    const more = [std('board'), std('meth'), std('settings')];
+    if (app.discordUrl()) {
       more.push({
         go: 'discord', label: L.discordLab, sub: L.discord,
         color: COL.discord, ico: app.icon('discord'), ext: true
       });
     }
 
-    let i = 0;
-    const featBlock = hasNow ? '' : featHTML(feat, i++);
+    let i = 4;
+    const featBlock = hasNow ? '' : featHTML(feat, 0);
     const block = (title, list) =>
       '<div class="home-sec">' +
       '<div class="home-sec-t">' + esc(title) + '</div>' +
-      '<div class="home-grid">' +
+      '<div class="home-grid g4">' +
       list.map(o => tileHTML(o, i++)).join('') +
       '</div></div>';
 
@@ -449,19 +625,27 @@
       '<div class="home-hero">' +
       '<div class="home-hello">' + esc(greeting(lang)) + '</div>' +
       '<div class="home-date">' + esc(date) + '</div>' +
+      '<div id="hm-fact" class="home-fact"></div>' +
+      '<div id="hm-cd-slot" class="cd-row"></div>' +
       '</div>' +
+      '<div id="hm-top-slot" class="hm-slot"></div>' +
       '<div id="hm-now-slot" class="hm-slot"></div>' +
+      '<div id="hm-ex-slot" class="hm-slot"></div>' +
       featBlock +
       '<div id="hm-log-slot" class="hm-slot"></div>' +
-      block(L.s1, track) +
-      block(L.s2, work) +
+      '<div id="hm-trk-slot" class="hm-slot"></div>' +
+      '<div id="hm-low-slot" class="hm-slot"></div>' +
       block(L.s3, more);
+    if (window.JustDoRebours) window.JustDoRebours.paint();
     paintLive(true);
   }
 
-  /* Transition de page : la tuile touchee s'agrandit jusqu'a devenir la
-     page (View Transitions). Sans support, ou en mode calme, on change
-     de page normalement. */
+  /* Transition de page : une fenetre part de l'icone et grandit jusqu'a
+     l'ecran (View Transitions), comme une app sur un telephone. Zoom
+     egal en largeur et en hauteur : rien n'est etire, donc le mouvement
+     est le meme pour toutes les icones, page courte ou longue. Seulement
+     transform et opacity (carte graphique). Sans support, ou en mode
+     calme, on change de page normalement. */
   const calm = () => document.documentElement.classList.contains('perf-mode') ||
     !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function morph(from, run) {
@@ -470,21 +654,46 @@
       return;
     }
     const root = document.documentElement;
-    from.style.viewTransitionName = 'jd-page';
+    const ico = from.querySelector('.home-ico');
+    const a = (ico || from).getBoundingClientRect();
+    const tint = getComputedStyle(from).getPropertyValue(from.classList.contains('hm-now') ? '--c' : '--tc').trim();
+    if (ico) ico.style.viewTransitionName = 'jd-ico';
+    /* un point invisible devient le panneau de couleur de la fenetre */
+    const dot = document.createElement('i');
+    dot.className = 'vt-dot';
+    document.body.appendChild(dot);
     root.classList.add('vt-prep');
     let to = null;
     const vt = document.startViewTransition(() => {
-      from.style.viewTransitionName = '';
+      if (ico) ico.style.viewTransitionName = '';
+      dot.remove();
       root.classList.add('vt-run');
       run();
       to = main.querySelector(':scope > section:not(.hidden)');
-      if (to) to.style.viewTransitionName = 'jd-page';
+      if (!to) return;
+      /* pas d'entree « normale » en plus, ni pendant ni apres : elle se
+         rejouait a la fin. setView l'efface quand on quitte la page. */
+      to.style.animation = 'none';
+      to.style.viewTransitionName = 'jd-page';
+      const b = to.getBoundingClientRect();
+      const st = root.style;
+      /* la fenetre = la partie visible de la page, posee sur l'icone */
+      const h = Math.min(b.bottom, window.innerHeight) - b.top;
+      const k = Math.max(.12, a.width / b.width);
+      st.setProperty('--vt-a', 'translate(' + Math.round(a.left + a.width / 2 - b.left - b.width / 2) + 'px,' +
+        Math.round(a.top + a.height / 2 - b.top - h / 2) + 'px) scale(' + k.toFixed(3) + ')');
+      st.setProperty('--vt-o', '50% ' + Math.round(h / 2) + 'px');
+      st.setProperty('--vt-b', 'inset(0px 0px ' + Math.max(0, Math.round(b.height - h)) + 'px 0px round 26px)');
+      st.setProperty('--vt-c', tint || '#9aa4ff');
     });
-    vt.finished.finally(() => {
+    const end = () => {
       root.classList.remove('vt-run', 'vt-prep');
+      ['--vt-a', '--vt-b', '--vt-c', '--vt-o'].forEach(k => root.style.removeProperty(k));
       if (to) to.style.viewTransitionName = '';
-      from.style.viewTransitionName = '';
-    });
+      if (ico) ico.style.viewTransitionName = '';
+      dot.remove();
+    };
+    vt.finished.then(end, end);
   }
 
   function go(k, from) {
@@ -498,11 +707,7 @@
       return;
     }
     if (k === 'add') { app.newTracker(); return; }
-    if (k === 'rank') {
-      const chip = document.getElementById('rk-chip');
-      if (chip) chip.click();
-      return;
-    }
+    if (k === 'habit') { if (typeof window.goTab === 'function') window.goTab('habit'); return; }
     if (window.setView) morph(from, () => window.setView(k));
   }
 
@@ -510,6 +715,11 @@
     const ie = e.target.closest('[data-ifedit]');
     if (ie) {
       if (window.JustDoPlan && window.JustDoPlan.editIf) window.JustDoPlan.editIf(ie.dataset.ifedit);
+      return;
+    }
+    if (e.target.closest('[data-mini]')) {
+      if (window.setView) window.setView('pomo');
+      if (window.JustDoPomo) window.JustDoPomo.mini();
       return;
     }
     const f = e.target.closest('[data-focus]');
@@ -565,6 +775,7 @@
   }, 80);
   document.addEventListener('justdo:action', onAct);
   document.addEventListener('justdo:entry', onAct);
+  document.addEventListener('justdo:exam', onAct);
 
   /* l'heure avance : la carte "En ce moment" suit */
   setInterval(() => {

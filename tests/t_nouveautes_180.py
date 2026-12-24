@@ -95,7 +95,8 @@ try:
     print('[Exporter mes resultats]')
     b.ev("setView('gym');true")
     b.wait(0.4)
-    r.check('bouton', 'Exporter mes résultats' in text(b, '#export-btn'))
+    r.check('bouton « Partager »', text(b, '#export-btn') == 'Partager',
+            text(b, '#export-btn'))
     click(b, '#export-btn')
     im = image('v180-3-export-suivi')
     r.check('image PNG 1080 x 1440', im and im[0].endswith('.png') and

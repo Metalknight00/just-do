@@ -45,9 +45,12 @@ def ecart(a, z):
 
 def jour_de(d):
     """Affiche le jour d de la semaine en cours (0 = lundi)."""
-    b.ev("(function(){var c=(new Date().getDay()+6)%%7,n=%d-c;var a=n<0?'prev':'next';"
+    # version 1.11.0 : la semaine en 7 touches ; avant : fleches
+    b.ev("(function(){var s=document.querySelectorAll('#plan-view .pl-sd')[%d];"
+         "if(s){s.click();return true;}"
+         "var c=(new Date().getDay()+6)%%7,n=%d-c;var a=n<0?'prev':'next';"
          "for(var i=0;i<Math.abs(n);i++) document.querySelector("
-         "'#plan-view [data-act=\"'+a+'\"]').click();return true;})()" % d)
+         "'#plan-view [data-act=\"'+a+'\"]').click();return true;})()" % (d, d))
     b.wait(0.5)
 
 

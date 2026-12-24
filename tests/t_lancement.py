@@ -240,7 +240,8 @@ try:
         b.ev("document.getElementById('acc-sync').click();true")
         b.wait(4.0)
         ev = events()
-        r.check('rechargement sans serpent', ev == ['unload', 'load', 'none'], ev)
+        r.check('la page se met a jour sans se recharger', ev == [] and
+                b.ev("document.querySelector('#acc-sync').isConnected"), ev)
         r.check('donnees fusionnees', sessions() == 8, sessions())
 
         print('[Copie envoyee par un appareil encore en v1.7.0]')

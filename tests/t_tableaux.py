@@ -529,15 +529,17 @@ if partie(3):
                     '<b id' in x for x in t) == 5 and
                 not any('Nouveau tableau' in x for x in t) and
                 not has(b, '#xx'), t)
-        r.check('avec leur objectif', any('Objectif : 20 pages par jour' in nb(x)
-                                          for x in t), t)
+        r.check('... avec les 7 derniers jours', 'Lecture\n30 min' in [nb(x) for x in t]
+                and 'Pages lues\nrien encore' in t and b.ev(
+                    "document.querySelectorAll('#home-view [data-home=\"%s\"] .hm-wk i')"
+                    ".length" % L) == 7, t)
 
         print('[Noter depuis l\'accueil]')
         P2 = pg.trk()[1]['id']
         r.check('ce qui est deja note n\'est plus propose',
                 not has(b, '.hm-log-c[data-log="%s"]' % L) and
                 has(b, '.hm-log-c[data-log="%s"]' % P2) and
-                '2/8' in text(b, '.hm-log-n'), text(b, '.hm-log-n'))
+                'Lecture 30 min' in nb(text(b, '.hm-done')), text(b, '.hm-done'))
         pg.clic('.hm-log-c[data-log="%s"]' % P2, 0.6)
         r.check('un toucher ouvre la saisie du bon tableau',
                 has(b, '#entry-dlg[open]') and text(b, '#e-title') == 'Pages lues')

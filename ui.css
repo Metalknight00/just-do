@@ -172,6 +172,34 @@ html.perf-mode .st-card {
   color: var(--txt);
 }
 
+.st-lang {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line2);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .03);
+}
+.st-lang button {
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 10px;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 600;
+}
+.st-lang button.on { background: var(--acc-d); color: #fff; }
+.st-more summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 4px;
+  color: #c6cbf5;
+  font-weight: 650;
+  cursor: pointer;
+}
+.st-more[open] summary { margin-bottom: 10px; }
 .st-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -310,6 +338,33 @@ html.perf-mode .st-card {
     gap: 5px;
   }
 
+  /* v1.8 : une seule ligne. Titre en entier ; série = nombre + flamme ;
+     rang et compte = pastilles rondes (le détail s'ouvre au toucher) */
+  .topbar { flex-wrap: nowrap; gap: 6px; }
+  #page-title { flex: 1 1 auto; min-width: 0; max-width: none; }
+  #day-badge { flex: none; gap: 5px; padding: 5px 10px 5px 8px; }
+  #day-badge .db-t { display: none; }
+  #day-badge .db-n { display: inline-flex; }
+  #rk-chip, #acc-chip {
+    position: relative;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  #rk-chip .rk-chip-n, #rk-chip .rk-chip-p,
+  #acc-chip .acc-chip-txt, #acc-chip .acc-chip-pro { display: none; }
+  #rk-chip .rk-dot { width: 11px; height: 11px; }
+  #acc-chip .acc-chip-ico { width: 16px; height: 16px; }
+  #acc-chip .acc-chip-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+  }
+
   .st-perf-row {
     flex-direction: column;
     align-items: stretch;
@@ -343,3 +398,72 @@ html.perf-mode .st-card {
 }
 
 /* fin de ui.css */
+
+
+/* Badge de la série : version courte (nombre + flamme), affichée sur
+   téléphone. La flamme s'allume quand la journée est déjà gagnée. */
+.db-n { display: none; }
+#day-badge .db-n {
+  align-items: center;
+  gap: 3px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#day-badge .db-n svg {
+  width: 14px;
+  height: 14px;
+  fill: #ff8c42;
+  filter: drop-shadow(0 0 5px rgba(255, 140, 66, .65));
+}
+#day-badge.db-off .db-n svg { fill: #5d5d6e; filter: none; }
+
+
+/* ---------- 20. Petit message du bas (jdToast, app.js) ---------- */
+.jd-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(92vw, 440px);
+  padding: 12px 16px;
+  border: 1px solid var(--line2);
+  border-top-color: var(--spec);
+  border-radius: 16px;
+  background: rgba(14, 14, 22, .98);
+  box-shadow: 0 18px 40px -12px #000;
+  color: var(--txt);
+  font-size: 14px;
+  line-height: 1.4;
+  transform: translate3d(-50%, 0, 0);
+  animation: jdToastIn .42s cubic-bezier(.22, 1.25, .36, 1) both;
+}
+.jd-toast button {
+  flex: none;
+  min-height: 36px;
+  margin: -4px -8px -4px 0;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: rgba(154, 164, 255, .16);
+  color: #cfd4ff;
+  font-weight: 750;
+  transition: transform .2s var(--spring, ease), background .2s;
+}
+.jd-toast button:active { transform: scale(.94); background: rgba(154, 164, 255, .28); }
+.jd-toast.out { animation: jdToastOut .22s ease both; pointer-events: none; }
+@keyframes jdToastIn {
+  from { opacity: 0; transform: translate3d(-50%, 18px, 0) scale(.95); }
+}
+@keyframes jdToastOut {
+  to { opacity: 0; transform: translate3d(-50%, 10px, 0) scale(.97); }
+}
+@media (min-width: 900px) { .jd-toast { bottom: 28px; } }
+html.perf-mode .jd-toast { animation: none; box-shadow: none; }
+html.perf-mode .jd-toast.out { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .jd-toast { animation: none; }
+  .jd-toast.out { opacity: 0; }
+}

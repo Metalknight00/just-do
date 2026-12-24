@@ -95,9 +95,10 @@ try:
     sur('Ranger le bureau', 'lTop')
     b.wait(0.3)
     r.check('la 4e est refusee, avec un message', len(partie('pl-ltop')) == 3 and
-            '3 au maximum' in text(b, '.pl-toast'), text(b, '.pl-toast'))
+            '3 au maximum' in text(b, '.jd-toast'), text(b, '.jd-toast'))
     sur('Exercices de maths', 'lTick')
-    b.wait(0.3)
+    # la coche d'abord, puis la ligne glisse a sa nouvelle place
+    b.until("(document.querySelector('#plan-view .pl-ring')||{}).innerText==='25%'", 3)
     r.check('cochee : 25 %, 1/4', text(b, P + '.pl-ring') == '25%' and
             '1/4' in text(b, P + '.pl-ltoday'), text(b, P + '.pl-ring'))
     b.wait(0.4)
@@ -116,7 +117,7 @@ try:
     click(b, 'dialog[open] [data-x="del"]')
     b.wait(0.3)
     r.check('supprimee', tache('Regarder les facs')[0] is None)
-    click(b, '.pl-toast button')
+    click(b, '.jd-toast button')
     b.wait(0.3)
     r.check('Annuler : elle revient', tache('Regarder les facs')[0] == 'someday')
 

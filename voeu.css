@@ -35,6 +35,12 @@
   font: inherit; font-size: 16px; line-height: 1.45;
 }
 .voeu-in:focus { outline: none; border-color: var(--acc, #9aa4ff); }
+.voeu-ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.voeu-ideas button {
+  min-height: 38px; padding: 6px 13px; border-radius: 99px; text-align: left;
+  border: 1px dashed rgba(154, 164, 255, .4); color: #c6cbf5; font-size: 13px; font-weight: 600;
+}
+.voeu-ideas button:active { background: rgba(154, 164, 255, .16); }
 .voeu-acts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
 .voeu-acts button { min-height: 44px; padding: 0 18px; }
 .voeu-acts button[disabled] { opacity: .45; }
@@ -53,8 +59,8 @@
   transform: scale(.96); transition: transform .6s cubic-bezier(.2, .85, .24, 1);
 }
 .voeu-ov.show .voeu-text { transform: none; }
-.voeu-text::before { content: "« "; color: var(--acc, #9aa4ff); }
-.voeu-text::after { content: " »"; color: var(--acc, #9aa4ff); }
+.voeu-text::before { content: "«\00a0"; color: var(--acc, #9aa4ff); }
+.voeu-text::after { content: "\00a0»"; color: var(--acc, #9aa4ff); }
 html[lang="en"] .voeu-text::before { content: "“"; }
 html[lang="en"] .voeu-text::after { content: "”"; }
 .voeu-tap { margin-top: 28px; color: var(--mut, #868696); font-size: 13px; }

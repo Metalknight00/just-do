@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Just do - Pomodoro (v1.10.0)
+   Just do - Pomodoro (v1.11.0)
    ========================================================================== */
 (function () {
   var KS = 'justdo-pomo-settings';
@@ -56,10 +56,8 @@
       nBreak: 'Pause terminée',
       nStarted: 'C\'est parti : {m}',
       nNext: 'À suivre : {m}',
-      noise: 'Bruit de fond pendant le focus',
-      noiseHint: 'Le bruit brun est plus grave et plus doux que le blanc.',
-      nz_off: 'Aucun', nz_white: 'Blanc', nz_brown: 'Brun',
-      noiseVol: 'Volume du bruit',
+      amb: 'Ambiance pendant le focus',
+      ambHint: 'Pluie, vagues, forêt, café, bruit blanc ou brun…',
       stTitle: 'Statistiques',
       stToday: 'Aujourd\'hui',
       stWeek: 'Cette semaine',
@@ -78,7 +76,22 @@
       mineNote: 'Ta musique reste sur cet appareil. Les 15 premières secondes jouent.',
       done: 'Fermer', chk: 'Cocher', close: 'Fermer',
       fromPlan: 'Planifier',
-      fromList: 'De ta liste :'
+      fromList: 'De ta liste :',
+      resume: 'Reprendre', goOn: 'Continuer',
+      mini: 'Pas envie ? Fais juste 5 minutes',
+      miniRun: 'Juste 5 minutes',
+      miniQ: '5 minutes de faites. Tu continues ?',
+      miniS: 'Encore {n} min et c\'est un pomodoro complet.',
+      miniNo: 'J\'arrête là',
+      kept: '{n} min gardées pour aujourd\'hui.',
+      cut: 'Focus arrêté.',
+      nextFoc: 'Celui-ci continue. Le prochain fera {n} min.',
+      endF: 'Focus terminé. {n} min de pause ?', goBrk: 'Lancer la pause',
+      endB: 'Pause finie.', goFoc: 'Lancer le focus',
+      endM: '5 minutes de faites. Tu continues ?',
+      lateF: 'Ton focus est allé au bout : {n} min comptées.',
+      today: 'Aujourd\'hui :', pomo1: 'pomodoro', pomoN: 'pomodoros',
+      cleared: 'Tâches effacées.', delOne: 'Tâche supprimée.', undo: 'Annuler'
     },
     en: {
       focus: 'Focus', short: 'Short break', long: 'Long break',
@@ -117,10 +130,8 @@
       nBreak: 'Break is over',
       nStarted: 'Started: {m}',
       nNext: 'Up next: {m}',
-      noise: 'Background noise during focus',
-      noiseHint: 'Brown noise is deeper and softer than white noise.',
-      nz_off: 'Off', nz_white: 'White', nz_brown: 'Brown',
-      noiseVol: 'Noise volume',
+      amb: 'Ambience during focus',
+      ambHint: 'Rain, waves, forest, café, white or brown noise…',
       stTitle: 'Statistics',
       stToday: 'Today',
       stWeek: 'This week',
@@ -139,7 +150,22 @@
       mineNote: 'Your music stays on this device. The first 15 seconds play.',
       done: 'Close', chk: 'Check', close: 'Close',
       fromPlan: 'Planner',
-      fromList: 'From your list:'
+      fromList: 'From your list:',
+      resume: 'Resume', goOn: 'Keep going',
+      mini: 'Not feeling it? Just do 5 minutes',
+      miniRun: 'Just 5 minutes',
+      miniQ: '5 minutes done. Keep going?',
+      miniS: '{n} more min and it\'s a full pomodoro.',
+      miniNo: 'Stop here',
+      kept: '{n} min saved for today.',
+      cut: 'Focus stopped.',
+      nextFoc: 'This one keeps going. The next will last {n} min.',
+      endF: 'Focus done. {n} min break?', goBrk: 'Start the break',
+      endB: 'Break\'s over.', goFoc: 'Start focus',
+      endM: '5 minutes done. Keep going?',
+      lateF: 'Your focus made it to the end: {n} min counted.',
+      today: 'Today:', pomo1: 'pomodoro', pomoN: 'pomodoros',
+      cleared: 'Tasks cleared.', delOne: 'Task deleted.', undo: 'Undo'
     }
   };
 
@@ -172,6 +198,8 @@
       autoCheck: !!r.autoCheck,
       bottom: r.bottom !== undefined ? !!r.bottom : DEF.bottom,
       sound: r.sound !== undefined ? !!r.sound : DEF.sound,
+      /* bruit de fond d'avant la v1.11.0 : repris par l'ambiance (focus.js),
+         garde ici pour les appareils pas encore a jour */
       noise: r.noise === 'white' || r.noise === 'brown' ? r.noise : 'off',
       noiseVol: num(r.noiseVol, DEF.noiseVol, 5, 100),
       sndF: typeof r.sndF === 'string' ? r.sndF.slice(0, 20) : DEF.sndF,
@@ -242,10 +270,17 @@
     var mode = ['focus', 'short', 'long'].includes(r.mode) ? r.mode : 'focus';
     var preset = r.preset === 'b' ? 'b' : 'a';
     var d = durSec(mode, preset);
+    var rem = Number.isFinite(r.rem) && r.rem > 0 ? Math.min(r.rem, 86400) : d;
+    var dur = Number.isFinite(r.dur) && r.dur >= 60 ? Math.min(r.dur, 86400) : d;
     return {
       mode: mode,
       preset: preset,
-      rem: Number.isFinite(r.rem) && r.rem > 0 ? Math.min(r.rem, 86400) : d,
+      rem: rem,
+      /* duree de CETTE session : les reglages peuvent changer en route */
+      dur: Math.max(dur, rem),
+      cred: num(r.cred, 0, 0, 1440),       /* minutes deja comptees */
+      mini: num(r.mini, 0, 0, 2),          /* « juste 5 min » : 1 en cours, 2 faites */
+      restAt: Number.isFinite(r.restAt) ? r.restAt : 0,  /* depuis quand c'est en pause */
       run: !!r.run,
       endAt: Number.isFinite(r.endAt) ? r.endAt : null,
       doneCount: num(r.doneCount, 0, 0, 9999),
@@ -285,25 +320,9 @@
     return pad(m) + ':' + pad(r);
   }
 
-  // Contexte audio du bruit de fond, un seul pour toute la session. Les
-  // sonneries ont le leur (sonneries.js). Tous deux sont "debloques" au
-  // clic sur Demarrer (unlockAudio) : sur iPhone, un son lance plus tard
-  // par le minuteur, sans clic, restait muet.
-  var actx = null;
-  function audioCtx() {
-    if (!actx) {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return null;
-      try { actx = new Ctx(); } catch (e) { return null; }
-    }
-    if (actx.state === 'suspended' && actx.resume) {
-      try { actx.resume().catch(function () {}); } catch (e) {}
-    }
-    return actx;
-  }
-
+  /* a chaque toucher qui lance le minuteur : sur iPhone, une sonnerie jouee
+     plus tard, sans toucher, resterait muette */
   function unlockAudio() {
-    if (cfgP.noise !== 'off') audioCtx();
     if (cfgP.sound && window.JustDoSons) window.JustDoSons.unlock();
   }
 
@@ -316,130 +335,6 @@
       window.JustDoSons.play(wasFocus ? 'focus' : 'brk',
         wasFocus ? cfgP.sndF : cfgP.sndB, tr('sStop'));
     } catch (e) {}
-  }
-
-  /* ===== Bruit de fond (blanc ou brun) pendant le focus =====
-     10 s de bruit generees une seule fois puis jouees en boucle ; la fin
-     est fondue dans le debut pour que la boucle ne s'entende pas. */
-  var noiseBufs = {};
-  var noiseSrc = null;
-  var noiseGain = null;
-  var noiseType = null;
-  var previewTimer = null;
-
-  function makeNoise(ctx, type) {
-    if (noiseBufs[type]) return noiseBufs[type];
-    var rate = ctx.sampleRate;
-    var len = rate * 10;
-    var fade = Math.floor(rate / 2);
-    var raw = new Float32Array(len + fade);
-    var last = 0;
-    for (var i = 0; i < raw.length; i++) {
-      var w = Math.random() * 2 - 1;
-      if (type === 'brown') {
-        // Bruit brun : bruit blanc "integre", donc plus grave
-        last = (last + 0.02 * w) / 1.02;
-        raw[i] = last;
-      } else {
-        raw[i] = w;
-      }
-    }
-    for (var j = 0; j < fade; j++) {
-      var x = j / fade * Math.PI / 2;
-      raw[j] = raw[j] * Math.sin(x) + raw[len + j] * Math.cos(x);
-    }
-    // Meme volume ressenti pour les deux bruits
-    var sum = 0;
-    for (var k = 0; k < len; k++) sum += raw[k] * raw[k];
-    var g = 0.18 / Math.sqrt(sum / len || 1);
-    var buf = ctx.createBuffer(1, len, rate);
-    var ch = buf.getChannelData(0);
-    for (var m = 0; m < len; m++) {
-      ch[m] = Math.max(-1, Math.min(1, raw[m] * g));
-    }
-    noiseBufs[type] = buf;
-    return buf;
-  }
-
-  function noiseLevel(vol) {
-    var v = (vol === undefined ? cfgP.noiseVol : vol) / 100;
-    return v * v * 1.5;
-  }
-
-  function noiseWanted() {
-    return cfgP.noise !== 'off' && st.run && st.mode === 'focus';
-  }
-
-  function noiseStart(type, level) {
-    var ctx = audioCtx();
-    if (!ctx) return;
-    try {
-      if (noiseSrc && noiseType === type) {
-        noiseGain.gain.cancelScheduledValues(ctx.currentTime);
-        noiseGain.gain.setTargetAtTime(level, ctx.currentTime, 0.12);
-        return;
-      }
-      noiseStop(true);
-      var src = ctx.createBufferSource();
-      src.buffer = makeNoise(ctx, type);
-      src.loop = true;
-      var g = ctx.createGain();
-      g.gain.setValueAtTime(0, ctx.currentTime);
-      g.gain.setTargetAtTime(level, ctx.currentTime, 0.4); // fondu d'entree
-      src.connect(g);
-      g.connect(ctx.destination);
-      src.start();
-      noiseSrc = src;
-      noiseGain = g;
-      noiseType = type;
-    } catch (e) { return; }
-    // Apres un rechargement de la page, le navigateur bloque le son
-    // jusqu'au premier appui : il demarre a ce moment-la
-    if (ctx.state !== 'running') {
-      var unlock = function () {
-        document.removeEventListener('pointerdown', unlock, true);
-        document.removeEventListener('keydown', unlock, true);
-        audioCtx();
-      };
-      document.addEventListener('pointerdown', unlock, true);
-      document.addEventListener('keydown', unlock, true);
-    }
-  }
-
-  function noiseStop(quick) {
-    if (!noiseSrc) return;
-    var src = noiseSrc;
-    var g = noiseGain;
-    noiseSrc = noiseGain = noiseType = null;
-    try {
-      var t = actx.currentTime;
-      g.gain.cancelScheduledValues(t);
-      g.gain.setValueAtTime(g.gain.value, t);
-      g.gain.linearRampToValueAtTime(0, t + (quick ? 0.05 : 0.6));
-      src.stop(t + (quick ? 0.06 : 0.65)); // fondu de sortie
-    } catch (e) {}
-  }
-
-  // Met le bruit en accord avec le minuteur (appelee a chaque changement)
-  function noiseSync() {
-    clearTimeout(previewTimer);
-    if (noiseWanted()) noiseStart(cfgP.noise, noiseLevel());
-    else noiseStop(false);
-  }
-
-  // Apercu pendant le reglage : quelques secondes si aucun focus ne tourne
-  function noisePreview(root) {
-    var nz = $('input[name="ps-nz"]:checked', root);
-    var nv = $('#ps-nv', root);
-    var type = nz ? nz.value : cfgP.noise;
-    clearTimeout(previewTimer);
-    if (type === 'off') { noiseStop(false); return; }
-    noiseStart(type, noiseLevel(num(nv && nv.value, cfgP.noiseVol, 5, 100)));
-    if (!noiseWanted()) {
-      previewTimer = setTimeout(function () {
-        if (!noiseWanted()) noiseStop(false);
-      }, 2500);
-    }
   }
 
   function notifSupported() { return 'Notification' in window; }
@@ -462,8 +357,9 @@
     } catch (e) { fin(Notification.permission); }
   }
 
-  // Appelee apres une fin de session, une fois la phase suivante choisie
-  function notifyEnd(wasFocus) {
+  // Appelee apres une fin de session, une fois la phase suivante choisie.
+  // msg : texte a la place de la phase suivante (« Juste 5 minutes »)
+  function notifyEnd(wasFocus, msg) {
     // Les rappels push (notif.js) annoncent aussi la fin du minuteur : ici
     // la page est ouverte, c'est elle qui previent, et l'envoi prevu par le
     // serveur est annule (pushTimer).
@@ -474,9 +370,10 @@
     // Page sous les yeux : la sonnerie et l'ecran suffisent
     if (!document.hidden && document.hasFocus()) return;
     var next = tr(st.mode) + ' (' + Math.round(durSec(st.mode) / 60) + ' min)';
-    var title = tr(wasFocus ? 'nFocus' : 'nBreak');
+    var title = msg || tr(wasFocus ? 'nFocus' : 'nBreak');
     var opt = {
-      body: tr(st.run ? 'nStarted' : 'nNext').replace('{m}', next),
+      body: msg ? tr('miniS').replace('{n}', Math.round(st.rem / 60))
+        : tr(st.run ? 'nStarted' : 'nNext').replace('{m}', next),
       icon: 'logo-square.png',
       tag: 'justdo-pomo',
       renotify: true,
@@ -509,7 +406,8 @@
     else st.rem = left;
   }
 
-  // Le temps restant s'affiche dans le titre de l'onglet pendant une session
+  // Le temps restant se voit partout pendant une session : dans le titre de
+  // l'onglet, et sous l'icone Focus de la barre du bas
   var baseTitle = document.title;
   var shownTitle = '';
   function paintTitle() {
@@ -520,6 +418,15 @@
       document.title = txt;
       shownTitle = txt;
     }
+    /* tout premier lancement : la langue n'est pas encore choisie, c'est
+       app.js qui ecrit les onglets juste apres */
+    if (!lang) return;
+    var b = $('#tabbar [data-go="pomo"]');
+    var lab = b && b.querySelector('span');
+    if (!lab) return;
+    var tab = st.run ? fmt(st.rem) : t('tabPomo');
+    if (lab.textContent !== tab) lab.textContent = tab;
+    b.classList.toggle('tb-run', !!st.run);
   }
 
   function tick() {
@@ -572,6 +479,84 @@
     paintTitle();
   }
 
+  /* Signal pour focus.js (ambiance sonore, mode moine) et succes.js */
+  function emit(type, extra) {
+    var d = { type: type, mode: st.mode, run: !!st.run };
+    if (extra) Object.keys(extra).forEach(function (k) { d[k] = extra[k]; });
+    setTimeout(function () {
+      document.dispatchEvent(new CustomEvent('justdo:pomo', { detail: d }));
+    }, 0);
+  }
+  window.JustDoPomo = {
+    get: function () { return { run: !!st.run, mode: st.mode, endAt: st.endAt }; },
+    toggle: function () { toggleRun(); },
+    mini: function () { if (!st.run) startMini(); }
+  };
+
+  var MINI = 300;                 /* « Juste 5 minutes » */
+
+  /* nouvelle session, a sa pleine duree */
+  function fresh(mode) {
+    st.mode = mode;
+    st.dur = st.rem = durSec(mode);
+    st.cred = 0;
+    st.mini = 0;
+    st.run = false;
+    st.endAt = null;
+  }
+  function go() {
+    st.run = true;
+    st.endAt = Date.now() + st.rem * 1000;
+    startLoop();
+  }
+  function tickRem() {
+    if (st.run && st.endAt) st.rem = Math.max(0, (st.endAt - Date.now()) / 1000);
+  }
+  /* session entamee (en marche ou en pause) ? */
+  function begun() { return st.run || st.dur - st.rem >= 5; }
+
+  /* Focus interrompu (Passer, Reinitialiser, autre mode) : les minutes
+     faites sont gardees. Seul un pomodoro entier donne ses points. */
+  function bank(when) {
+    if (st.mode !== 'focus') return 0;
+    var min = Math.floor((st.dur - st.rem) / 60) - st.cred;
+    if (min < 1) return 0;
+    logTime(min, 0, when);
+    st.cred += min;
+    return min;
+  }
+
+  /* Un focus arrete en route se reprend d'un toucher, la ou il en etait */
+  function snap() {
+    var s = {};
+    ['mode', 'preset', 'rem', 'dur', 'cred', 'mini', 'run', 'link', 'activeId']
+      .forEach(function (k) { s[k] = st[k]; });
+    return s;
+  }
+  function offerResume(s, got) {
+    if (!window.jdToast || s.mode !== 'focus' || s.dur - s.rem < 10) return;
+    window.jdToast(got ? tr('kept').replace('{n}', got) : tr('cut'), tr('resume'), function () {
+      stopLoop();
+      Object.keys(s).forEach(function (k) { st[k] = s[k]; });
+      st.endAt = null;
+      if (st.run) go();
+      saveSt();
+      render();
+      emit(st.run ? 'start' : 'pause');
+    });
+  }
+
+  /* rien touche depuis plus de 4 h (le lendemain, par exemple) : les
+     minutes d'un focus reste en pause comptent pour CE jour-la, et on
+     retombe sur un focus entier, pas sur la pause de la veille */
+  function dropStale() {
+    if (st.run || !st.restAt || Date.now() - st.restAt < 4 * 36e5) return;
+    bank(st.restAt);
+    if (begun() || st.mode !== 'focus') fresh('focus');
+    st.restAt = 0;
+    saveSt();
+  }
+
   function toggleRun() {
     unlockAudio(); /* geste : le son pourra jouer a la fin */
     syncClock();
@@ -579,44 +564,102 @@
       st.rem = Math.max(1, Math.ceil((st.endAt - Date.now()) / 1000));
       st.run = false;
       st.endAt = null;
+      st.restAt = Date.now();
       stopLoop();
     } else {
-      if (st.rem <= 0) st.rem = durSec(st.mode);
-      st.run = true;
-      st.endAt = Date.now() + st.rem * 1000;
-      startLoop();
+      if (st.rem <= 0) fresh(st.mode);
+      if (st.mini === 2) st.mini = 0;    /* « Continuer » apres les 5 minutes */
+      go();
     }
     saveSt();
     render();
-    noiseSync();
+    emit(st.run ? 'start' : 'pause');
   }
 
   function resetTimer() {
+    tickRem();
+    var got = bank();
+    var s = snap();
     stopLoop();
-    st.run = false;
-    st.endAt = null;
-    st.rem = durSec(st.mode);
+    fresh(st.mode);
     saveSt();
     render();
-    noiseSync();
+    emit('reset');
+    offerResume(s, got);
   }
 
   function switchMode(mode) {
+    /* toucher le mode en cours ne tue plus la session */
+    if (mode === st.mode && begun()) return;
+    tickRem();
+    var got = bank();
+    var s = snap();
     stopLoop();
-    st.mode = mode;
-    st.run = false;
-    st.endAt = null;
-    st.rem = durSec(mode);
+    fresh(mode);
     saveSt();
     render();
-    noiseSync();
+    emit('mode');
+    offerResume(s, got);
   }
 
   function switchPreset(pr) {
-    st.preset = pr === 'b' ? 'b' : 'a';
-    if (st.mode === 'focus' && !st.run) st.rem = durSec('focus');
+    pr = pr === 'b' ? 'b' : 'a';
+    if (pr === st.preset) return;
+    st.preset = pr;
+    var keep = st.mode === 'focus' && begun();
+    if (st.mode === 'focus' && !keep) fresh('focus');
     saveSt();
     render();
+    if (keep && window.jdToast) {
+      window.jdToast(tr('nextFoc').replace('{n}', pr === 'b' ? cfgP.b : cfgP.a));
+    }
+  }
+
+  /* Pas envie de s'y mettre : 5 minutes, pas une de plus. A la fin on
+     propose d'aller jusqu'au bout du pomodoro. */
+  function startMini() {
+    unlockAudio();
+    tickRem();
+    bank();
+    stopLoop();
+    fresh('focus');
+    st.mini = 1;
+    st.dur = st.rem = MINI;
+    go();
+    saveSt();
+    render();
+    emit('start');
+  }
+  function miniDone() {
+    var when = st.endAt || Date.now();
+    beep(true);
+    logTime(MINI / 60, 0, when);
+    fresh('focus');
+    st.mini = 2;
+    st.rem = st.dur - MINI;
+    st.cred = MINI / 60;
+    st.restAt = when;
+    saveSt();
+    render();
+    emit('mini');
+    notifyEnd(true, tr('endM'));
+    try { if (navigator.vibrate) navigator.vibrate([30, 80, 30]); } catch (e) { /* */ }
+    if (away()) tellAway(tr('endM'), tr('goOn'));
+  }
+
+  /* fin de session alors qu'on est sur un autre ecran : on le dit la */
+  function away() {
+    var v = $('#pomo-view');
+    return !quiet && !document.hidden && v && v.classList.contains('hidden');
+  }
+  function tellAway(msg, label) {
+    if (!window.jdToast) return;
+    var ask = function () {
+      if (st.run) return;
+      window.jdToast(msg, label, function () { if (!st.run) toggleRun(); }, 9000);
+    };
+    /* la fete de la serie passe d'abord */
+    if (window.JustDoAfter) window.JustDoAfter(ask, 1400); else ask();
   }
 
   function activeTask() {
@@ -643,53 +686,75 @@
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' +
       pad(d.getDate());
   }
-  function logPomo(sec) {
-    var min = Math.max(1, Math.round(sec / 60));
-    var k = dayKey(new Date());
+  /* n = pomodoros entiers (0 : seulement des minutes). « when » : l'heure
+     de fin reelle, pas celle ou l'app est rouverte. */
+  function logTime(min, n, when) {
+    var k = dayKey(new Date(when || Date.now()));
     var subj = st.link ? st.link.title : '';
     if (!subj) {
       var tk = activeTask();
       subj = tk ? tk.txt.slice(0, 80) : '';
     }
-    if (typeof window.rangsLogPomo === 'function') window.rangsLogPomo(min, subj);
+    if (typeof window.rangsLogPomo === 'function') window.rangsLogPomo(min, subj, n, k);
+    /* 5 minutes de focus dans la journee valident la serie (serie.js) */
     setTimeout(function () {
-      document.dispatchEvent(new CustomEvent('justdo:action', { detail: { kind: 'pomo', date: k } }));
+      var day = ((store.get(KSTAT, {}) || {}).minByDay || {})[k] || 0;
+      if (n || day >= 5) {
+        document.dispatchEvent(new CustomEvent('justdo:action',
+          { detail: { kind: n ? 'pomo' : 'minutes', date: k } }));
+      }
     }, 0);
   }
 
+  /* silent : « Passer ». keepRunning : la phase suivante part toute seule si
+     le demarrage automatique est active */
   function complete(silent, keepRunning) {
     stopLoop();
     var canAuto = !silent || !!keepRunning;
     var wasFocus = st.mode === 'focus';
+    if (wasFocus && !silent && st.mini === 1) { miniDone(); return; }
     if (!silent) beep(wasFocus);
+    var got = 0, s = null, auto;
     if (wasFocus) {
-      if (!silent) logPomo(durSec('focus'));
-      st.doneCount += 1;
-      var tk = activeTask();
-      if (tk) {
-        tk.done += 1;
-        if (cfgP.autoCheck && tk.done >= tk.est) {
-          tk.checked = true;
-          doneRef(tk);
+      if (silent) {
+        /* « Passer » : les minutes restent, mais ce n'est pas un pomodoro */
+        tickRem();
+        got = bank();
+        s = snap();
+      } else {
+        logTime(Math.max(0, Math.round(st.dur / 60) - st.cred), 1, st.endAt);
+        st.doneCount += 1;
+        var tk = activeTask();
+        if (tk) {
+          tk.done += 1;
+          if (cfgP.autoCheck && tk.done >= tk.est) {
+            tk.checked = true;
+            doneRef(tk);
+          }
+          sortTasks();
+          saveT();
         }
-        sortTasks();
-        saveT();
       }
-      var isLong = (st.doneCount % cfgP.every) === 0;
-      st.mode = isLong ? 'long' : 'short';
-      st.rem = durSec(st.mode);
-      st.run = !!cfgP.autoBreaks && canAuto;
+      /* 50 / 15 : toujours 15 min de pause, comme c'est ecrit en haut */
+      var isLong = st.preset === 'b' ||
+        (!silent && (st.doneCount % cfgP.every) === 0);
+      fresh(isLong ? 'long' : 'short');
+      auto = cfgP.autoBreaks;
     } else {
-      st.mode = 'focus';
-      st.rem = durSec('focus');
-      st.run = !!cfgP.autoPomos && canAuto;
+      fresh('focus');
+      auto = cfgP.autoPomos;
     }
-    st.endAt = st.run ? Date.now() + st.rem * 1000 : null;
+    st.restAt = Date.now();
+    if (auto && canAuto) go();
     saveSt();
-    if (st.run) startLoop();
     if (!silent) notifyEnd(wasFocus);
-    noiseSync();
     render();
+    emit('done', { wasFocus: wasFocus, silent: !!silent });
+    if (s) offerResume(s, got);
+    if (!silent && !st.run && away()) {
+      if (wasFocus) tellAway(tr('endF').replace('{n}', Math.round(st.dur / 60)), tr('goBrk'));
+      else tellAway(tr('endB'), tr('goFoc'));
+    }
     /* fin d'un focus : le cadran fait une onde et affiche +1 */
     if (wasFocus && !silent) {
       var dial = document.querySelector('#pomo-view .pomo-dial') || document.querySelector('.pomo-dial');
@@ -732,7 +797,7 @@
     if (shown === u.sec && run === u.run) return;
     u.sec = shown;
     u.run = run;
-    var tot = Math.max(1, durSec(st.mode));
+    var tot = Math.max(1, st.dur);
     var ratio = Math.max(0, Math.min(1, s / tot));
     if (u.pt) u.pt.textContent = fmt(s);
     var off = (666.02 * (1 - ratio)).toFixed(2);
@@ -785,7 +850,8 @@
     }
     var week = sum(mon, diffDays(t0, mon) + 1);
     return {
-      any: (parseInt(s.sessions, 10) || 0) > 0 || Object.keys(byDay).length > 0,
+      any: (parseInt(s.sessions, 10) || 0) > 0 || Object.keys(byDay).length > 0 ||
+        Object.keys(minBy).length > 0,
       today: sum(t0, 1),
       week: week,
       lastWeek: sum(addDays(mon, -7), 7),
@@ -917,8 +983,10 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;
     syncClock();
+    dropStale();
     if (ui) ui.sec = -1;
     paintTime();
+    paintTitle();
   });
 
   function editorHTML(tk) {
@@ -966,7 +1034,8 @@
     if (st.run && !tickId) startLoop();
 
     var curTk = activeTask();
-    var curLabel = curTk ? curTk.txt : tr(st.mode);
+    var curLabel = st.mode !== 'focus' ? tr(st.mode)
+      : curTk ? curTk.txt : tr(st.mini === 1 ? 'miniRun' : 'focus');
 
     var tkHtml = tasks.map(function (tk) {
       if (editId === tk.id) return editorHTML(tk);
@@ -992,9 +1061,7 @@
       totEst += tk.est;
       if (!tk.checked) remPomos += Math.max(0, tk.est - tk.done);
     });
-    var fMin = st.preset === 'b' ? cfgP.b : cfgP.a;
-    var remMin = remPomos * fMin;
-    var endDt = new Date(Date.now() + remMin * 60000);
+    var endDt = new Date(Date.now() + leftSec(remPomos) * 1000);
     var endStr = pad(endDt.getHours()) + ':' + pad(endDt.getMinutes());
 
     root.innerHTML =
@@ -1035,16 +1102,27 @@
           '</div>' +
 
           '<div class="pomo-bar"><i id="pb" style="transform:scaleX(0)"></i></div>' +
+          (st.mini === 2 && !st.run ? '<div class="pomo-ask"><b>' + tr('miniQ') + '</b><span>' +
+            tr('miniS').replace('{n}', Math.round(st.rem / 60)) + '</span></div>' : '') +
 
           '<div class="pomo-ctl">' +
-            '<button class="ghost" id="p-reset">' + tr('reset') + '</button>' +
+            '<button class="ghost pomo-ico" id="p-reset" aria-label="' + tr('reset') +
+              '" title="' + tr('reset') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+              '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4.2h4.2"/></svg></button>' +
             '<button class="pomo-go" id="p-toggle">' +
-              (st.run ? tr('pause') : tr('start')) + '</button>' +
-            '<button class="ghost" id="p-skip">' + tr('skip') + '</button>' +
+              tr(st.run ? 'pause' : st.mini === 2 ? 'goOn' : begun() ? 'resume' : 'start') +
+              '</button>' +
+            '<button class="ghost pomo-ico" id="p-skip" aria-label="' + tr('skip') +
+              '" title="' + tr('skip') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+              '<path d="M6 5.5l9 6.5-9 6.5z"/><path d="M18.5 5.5v13"/></svg></button>' +
           '</div>' +
+          (canMini() ? '<button type="button" class="pomo-mini" id="p-mini">' +
+            tr('mini') + '</button>' : '') +
+          (st.mini === 2 && !st.run ? '<button type="button" class="pomo-mini" id="p-mini-no">' +
+            tr('miniNo') + '</button>' : '') +
 
           '<div class="pomo-cur">' +
-            '<span class="pomo-n">#' + (st.doneCount + 1) + '</span>' +
+            (st.mode === 'focus' ? '<span class="pomo-n">#' + (st.doneCount + 1) + '</span>' : '') +
             '<span>' + escHTML(curLabel) + '</span>' +
             (st.link && curTk && curTk.txt.toLowerCase() ===
               st.link.title.toLowerCase()
@@ -1053,6 +1131,7 @@
                 '</span>'
               : '') +
           '</div>' +
+          dayHTML() +
         '</div>' +
 
         '<div class="pomo-head">' +
@@ -1151,18 +1230,10 @@
             '<input type="checkbox" id="ps-nt"' +
               (notifOn() ? ' checked' : '') +
               (notifSupported() ? '' : ' disabled') + '></label>' +
-          '<div class="set-row set-wrap"><span>' + tr('noise') +
-              '<small class="set-hint">' + tr('noiseHint') + '</small></span>' +
-            '<div class="seg-g">' +
-              ['off', 'white', 'brown'].map(function (k) {
-                return '<label><input type="radio" name="ps-nz" value="' + k +
-                  '"' + (cfgP.noise === k ? ' checked' : '') + '><span>' +
-                  tr('nz_' + k) + '</span></label>';
-              }).join('') +
-            '</div></div>' +
-          '<label class="set-row"><span>' + tr('noiseVol') + '</span>' +
-            '<input type="range" class="ps-range" id="ps-nv" min="5" ' +
-              'max="100" step="5" value="' + cfgP.noiseVol + '"></label>' +
+          (window.JustDoFocus ? '<div class="set-row"><span>' + tr('amb') +
+              '<small class="set-hint">' + tr('ambHint') + '</small></span>' +
+            '<button type="button" class="ghost sm" id="ps-amb">' +
+              escHTML(window.JustDoFocus.ambName()) + '</button></div>' : '') +
 
           '<div class="dlg-actions">' +
             '<button class="primary" id="p-dlg-ok">' + tr('done') + '</button>' +
@@ -1175,6 +1246,31 @@
     paintTitle();
     bind(root);
     bindStats(root);
+  }
+
+  /* « Aujourd'hui : 1 h 15 · 3 pomodoros » : le travail fait se voit */
+  function dayHTML() {
+    var d = statsData().today;
+    if (!d.min) return '';
+    return '<div class="pomo-day">' + tr('today') + ' <b>' + fmtMin(d.min) + '</b>' +
+      (d.n ? ' · ' + d.n + ' ' + tr(d.n > 1 ? 'pomoN' : 'pomo1') : '') + '</div>';
+  }
+
+  /* temps restant pour n pomodoros, pauses comprises */
+  function leftSec(n) {
+    var foc = durSec('focus'), c = st.doneCount;
+    var sum = n && st.mode !== 'focus' ? st.rem : 0;
+    for (var i = 0; i < n; i++) {
+      sum += i === 0 && st.mode === 'focus' ? st.rem : foc;
+      c += 1;
+      if (i < n - 1) sum += durSec(st.preset === 'b' || c % cfgP.every === 0 ? 'long' : 'short');
+    }
+    return sum;
+  }
+
+  /* « Juste 5 minutes » : propose tant que rien n'est lance */
+  function canMini() {
+    return st.mode === 'focus' && !st.mini && !begun() && durSec('focus') >= 2 * MINI;
   }
 
   /* ligne « Fin du focus / Fin de la pause » : liste des sons + bouton Ecouter */
@@ -1262,6 +1358,7 @@
   }
 
   function bind(root) {
+    if (window.JustDoFocus) window.JustDoFocus.decorate(root);
     $$('[data-m]', root).forEach(function (b) {
       b.onclick = function () { switchMode(b.dataset.m); };
     });
@@ -1273,6 +1370,14 @@
     // "Passer" pendant que le minuteur tourne enchaine sur la phase
     // suivante si le demarrage automatique correspondant est active.
     $('#p-skip', root).onclick = function () { complete(true, st.run); };
+    if ($('#p-mini', root)) $('#p-mini', root).onclick = startMini;
+    if ($('#p-mini-no', root)) $('#p-mini-no', root).onclick = function () {
+      fresh('focus');
+      saveSt();
+      render();
+      emit('reset');
+      if (window.jdToast) window.jdToast(tr('kept').replace('{n}', MINI / 60));
+    };
 
     var mb = $('#p-menu-btn', root);
     if (mb) mb.onclick = function (e) {
@@ -1283,11 +1388,7 @@
 
     var cd = $('#p-clr-done', root);
     if (cd) cd.onclick = function () {
-      forget(tasks.filter(function (x) { return x.checked; })
-        .map(function (x) { return x.id; }));
-      tasks = tasks.filter(function (x) { return !x.checked; });
-      menuOpen = false;
-      saveT(); render();
+      dropTasks(function (x) { return x.checked; }, tr('cleared'));
     };
     var ua = $('#p-unchk-all', root);
     if (ua) ua.onclick = function () {
@@ -1297,9 +1398,7 @@
     };
     var ca = $('#p-clr-all', root);
     if (ca) ca.onclick = function () {
-      forget(tasks.map(function (x) { return x.id; }));
-      tasks = []; st.activeId = null; menuOpen = false;
-      saveT(); saveSt(); render();
+      dropTasks(function () { return true; }, tr('cleared'));
     };
 
     Array.prototype.forEach.call(root.querySelectorAll('.pomo-from-b'), function (b) {
@@ -1336,11 +1435,9 @@
       $('#ed-can', ed).onclick = function () { editId = null; render(); };
       var delBtn = $('#ed-del', ed);
       if (delBtn) delBtn.onclick = function () {
-        forget([editId]);
-        tasks = tasks.filter(function (x) { return x.id !== editId; });
-        if (st.activeId === editId) st.activeId = null;
+        var id = editId;
         editId = null;
-        saveT(); saveSt(); render();
+        dropTasks(function (x) { return x.id === id; }, tr('delOne'));
       };
       $('#ed-ok', ed).onclick = function () {
         var txt = $('#ed-txt', ed).value.trim();
@@ -1422,12 +1519,11 @@
       askNotif(function (p) { set(p === 'granted'); });
     };
 
-    // Bruit de fond : on l'entend des qu'on change le type ou le volume
-    $$('input[name="ps-nz"]', root).forEach(function (r) {
-      r.onchange = function () { noisePreview(root); };
-    });
-    var nv = $('#ps-nv', root);
-    if (nv) nv.oninput = function () { noisePreview(root); };
+    // Ambiance : la meme fenetre que le bouton sous le minuteur
+    var am = $('#ps-amb', root);
+    if (am) am.onclick = function () {
+      window.JustDoFocus.pick(function () { am.textContent = window.JustDoFocus.ambName(); });
+    };
 
     // Les reglages sont enregistres quelle que soit la facon de fermer
     // la fenetre (Fermer, croix, clic a cote, touche Echap). Avant,
@@ -1436,7 +1532,6 @@
     dlg.addEventListener('close', function () {
       if (window.JustDoSons) window.JustDoSons.stop();
       var prev = JSON.stringify(cfgP);
-      var prevDur = durSec(st.mode);
       cfgP.a = num($('#ps-a', root).value, cfgP.a, 1, 180);
       cfgP.b = num($('#ps-b', root).value, cfgP.b, 1, 240);
       cfgP.short = num($('#ps-s', root).value, cfgP.short, 1, 60);
@@ -1447,9 +1542,6 @@
       cfgP.autoCheck = $('#ps-ac', root).checked;
       cfgP.bottom = $('#ps-bt', root).checked;
       cfgP.sound = $('#ps-sn', root).checked;
-      var nz = $('input[name="ps-nz"]:checked', root);
-      if (nz) cfgP.noise = nz.value;
-      cfgP.noiseVol = num($('#ps-nv', root).value, cfgP.noiseVol, 5, 100);
       if ($('#ps-sndF', root)) {
         cfgP.sndF = $('#ps-sndF', root).value;
         cfgP.sndB = $('#ps-sndB', root).value;
@@ -1457,15 +1549,36 @@
       if (JSON.stringify(cfgP) !== prev) cfgP.ts = Date.now();
       saveS();
       sortTasks(); saveT();
-      // Minuteur arrete : on n'affiche la nouvelle duree que si elle a
-      // change (avant, un minuteur en pause repartait a zero a chaque
-      // ouverture des reglages)
-      if (!st.run && durSec(st.mode) !== prevDur) {
-        st.rem = durSec(st.mode);
-        saveSt();
-      }
+      // Session entamee (en marche ou en pause) : elle garde sa duree, la
+      // nouvelle vaut pour la prochaine
+      if (!begun()) { fresh(st.mode); saveSt(); }
       render();
-      noiseSync(); // fin de l'apercu, ou nouveau reglage pendant le focus
+    });
+  }
+
+  /* Suppression de taches, avec « Annuler » */
+  function dropTasks(test, msg) {
+    var old = tasks.slice(), active = st.activeId;
+    var gone = old.filter(test);
+    menuOpen = false;
+    if (!gone.length) { render(); return; }
+    var ids = gone.map(function (x) { return x.id; });
+    forget(ids);
+    tasks = old.filter(function (x) { return !test(x); });
+    if (ids.indexOf(active) >= 0) st.activeId = null;
+    saveT(); saveSt(); render();
+    if (!window.jdToast) return;
+    window.jdToast(msg, tr('undo'), function () {
+      var d = store.get(KD, []);
+      store.set(KD, (Array.isArray(d) ? d : []).filter(function (id) {
+        return ids.indexOf(id) < 0;
+      }));
+      var have = {};
+      tasks.forEach(function (x) { have[x.id] = true; });
+      tasks = old.filter(function (x) { return !have[x.id]; }).concat(tasks);
+      st.activeId = active;
+      sortTasks();
+      saveT(); saveSt(); render();
     });
   }
 
@@ -1474,12 +1587,11 @@
   /* Taches et reglages fusionnes par la synchro (compte.js) : relus sans
      toucher au minuteur en cours */
   window.pomoReload = function () {
-    var full = durSec(st.mode);
     cfgP = loadS();
     tasks = loadT();
-    if (!st.run && st.rem === full) st.rem = durSec(st.mode);
+    if (!begun()) fresh(st.mode);
     var v = $('#pomo-view');
-    if (v && !v.classList.contains('hidden')) render();
+    if (v && !v.classList.contains('hidden') && editId === null) render();
   };
 
   // Bouton « Lancer un Pomodoro » du planning : passe en Focus, lance le
@@ -1490,10 +1602,7 @@
     if (!(st.run && st.mode === 'focus')) {
       if (st.mode !== 'focus') {
         stopLoop();
-        st.mode = 'focus';
-        st.run = false;
-        st.endAt = null;
-        st.rem = durSec('focus');
+        fresh('focus');
       }
       toggleRun();
     }
@@ -1505,11 +1614,22 @@
   // tout de suite, meme si l'on n'ouvre pas la page Pomodoro (avant, la
   // fin de session n'etait detectee qu'en revenant sur cette page).
   // On attend que les autres scripts (points des rangs) soient charges.
+  // Un focus fini pendant l'absence est compte, et on le dit une fois
+  // l'ecran de demarrage parti.
   function resumeIfRunning() {
+    dropStale();
+    paintTitle();
     if (!st.run) return;
+    var was = st.mode, min = Math.round(st.dur / 60);
+    var late = !!st.endAt && st.endAt <= Date.now();
     syncClock();
     if (st.run && !tickId) startLoop();
-    noiseSync();
+    if (!late || was !== 'focus') return;
+    var say = function () { if (window.jdToast) window.jdToast(tr('lateF').replace('{n}', min)); };
+    setTimeout(function wait() {
+      if (document.getElementById('boot')) { setTimeout(wait, 400); return; }
+      if (window.JustDoAfter) window.JustDoAfter(say, 900); else say();
+    }, 1500);
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', resumeIfRunning);
@@ -1586,21 +1706,23 @@
     }
     if (o.ref) tk.ref = String(o.ref).slice(0, 60);
     saveT();
+    unlockAudio();
+    var keep = st.run && st.mode === 'focus';
+    /* le meme focus, mis en pause : on le reprend ou il en etait */
+    var same = st.mode === 'focus' && begun() && st.activeId === tk.id;
+    if (!keep && !same) {
+      bank();
+      stopLoop();
+      fresh('focus');
+      if (o.mini) { st.mini = 1; st.dur = st.rem = MINI; }
+    }
     st.activeId = tk.id;
     st.link = fixLink({ title: title, color: o.color });
-    var keep = st.run && st.mode === 'focus';
-    if (!keep) {
-      unlockAudio();
-      stopLoop();
-      st.mode = 'focus';
-      st.rem = durSec('focus');
-      st.run = true;
-      st.endAt = Date.now() + st.rem * 1000;
-    }
+    if (st.mini === 2) st.mini = 0;
+    if (!keep) go();
     saveSt();
     if (window.setView) window.setView('pomo');
     else render();
-    if (!keep) startLoop();
-    noiseSync();
+    if (!keep) emit('start');
   };
 })();

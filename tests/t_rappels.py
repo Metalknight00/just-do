@@ -52,7 +52,7 @@ def notifs():
 
 
 def rem_toast():
-    return text(b, '.pl-toast.pl-toast-rem')
+    return text(b, '.jd-toast.pl-toast-rem')
 
 
 def plan_view():
@@ -92,10 +92,11 @@ try:
             and 'Rappels' in text(b, '#plan-view [data-act="remind"]') and
             not b.ev("document.querySelector('#plan-view [data-act=\"remind\"]')"
                      ".classList.contains('on')"))
-    r.check('« En ce moment » : Revisions maths',
-            'Révisions maths' in text(b, '#plan-view .pl-nowbar'))
-    r.check('bouton « Lancer un Pomodoro » sous le bandeau',
-            text(b, '#plan-view .pl-nowgrp .pl-nowpomo') == 'Lancer un Pomodoro')
+    r.check('« Maintenant » : la tache a heure fixe passe devant le creneau',
+            'Exposé' in text(b, '#plan-view .pl-now .pl-now-main'),
+            text(b, '#plan-view .pl-now'))
+    r.check('bouton « Focus » dans la carte',
+            text(b, '#plan-view .pl-now .pl-focus') == 'Focus')
     b.ev('window.scrollTo(0,0);true')
     b.wait(0.4)
     b.shot('rappels-1-planning')
@@ -105,7 +106,7 @@ try:
          "{mode:'short', preset:'a', rem:120, run:false, endAt:null, "
          "doneCount:0}));true")
     reload_plan()
-    click(b, '#plan-view .pl-nowpomo')
+    click(b, '#plan-view .pl-now .pl-focus')
     b.wait(0.6)
     st = pomo()
     left = (st.get('endAt') or 0) - b.ev("Date.now()")
@@ -115,9 +116,9 @@ try:
             st.get('run') is True and st.get('mode') == 'focus' and
             left > 20 * 60000, st)
     plan_view()
-    r.check('bandeau : « Pomodoro en cours »',
-            'en cours' in text(b, '#plan-view .pl-nowpomo'))
-    click(b, '#plan-view .pl-nowpomo')
+    r.check('un focus tourne : « Voir le minuteur »',
+            text(b, '#plan-view .pl-now .pl-focus') == 'Voir le minuteur')
+    click(b, '#plan-view .pl-now .pl-focus')
     b.wait(0.5)
     r.check('2e clic : le minuteur continue (pas de redemarrage)',
             pomo().get('endAt') == st.get('endAt') and shown('pomo-view'))
@@ -179,7 +180,7 @@ try:
     r.check('autorisation demandee une fois', b.ev(
         "localStorage.getItem('__asked')") == '1')
     r.check('message « Rappels actives »',
-            'Rappels activés' in text(b, '.pl-toast'))
+            'Rappels activés' in text(b, '.jd-toast'))
     r.check('bouton « Rappels » allume', b.ev(
         "document.querySelector('#plan-view [data-act=\"remind\"]')"
         ".classList.contains('on')"))
@@ -187,7 +188,7 @@ try:
         "localStorage.getItem('justdo-plan-remind') !== null") and 'justdo-plan'
         '-remind' not in open(os.path.join(ROOT, 'compte.js'), encoding='utf-8').read())
     r.check('rappel affiche dans l\'appli',
-            b.until("!!document.querySelector('.pl-toast.pl-toast-rem')", 5))
+            b.until("!!document.querySelector('.jd-toast.pl-toast-rem')", 5))
     tt = rem_toast()
     r.check('... Revisions maths, +2 autres', 'Révisions maths' in tt and
             '(+2 autres rappels)' in tt, tt)
@@ -199,18 +200,18 @@ try:
         's-foot', 's-maths', 't-expo'], log)
     b.wait(0.6)  # fin de l'apparition du message
     b.shot('rappels-4-message')
-    click(b, '.pl-toast.pl-toast-rem button')
+    click(b, '.jd-toast.pl-toast-rem button')
     b.wait(0.6)
     r.check('bouton du message : ouvre le Pomodoro', shown('pomo-view'))
     plan_view()
-    b.ev("document.querySelectorAll('.pl-toast').forEach(function(e){"
+    b.ev("document.querySelectorAll('.jd-toast').forEach(function(e){"
          "e.remove();});document.dispatchEvent(new Event('visibilitychange'));"
          "true")
     b.wait(0.8)
-    r.check('pas de rappel en double', not has(b, '.pl-toast.pl-toast-rem'))
+    r.check('pas de rappel en double', not has(b, '.jd-toast.pl-toast-rem'))
     reload_plan()
     b.wait(1.5)
-    r.check('ni apres un rechargement', not has(b, '.pl-toast.pl-toast-rem'))
+    r.check('ni apres un rechargement', not has(b, '.jd-toast.pl-toast-rem'))
 
     print('[Onglet cache, sans notification]')
     b.ev("localStorage.setItem('__hidden','1');"
@@ -222,14 +223,14 @@ try:
     reload_plan()
     b.wait(1.5)
     r.check('onglet cache : rappel garde pour plus tard', not has(
-        b, '.pl-toast.pl-toast-rem') and 'o-cache' in b.ev(
+        b, '.jd-toast.pl-toast-rem') and 'o-cache' in b.ev(
         "localStorage.getItem('justdo-plan-remind-log')||''"))
     b.ev("localStorage.removeItem('__hidden');"
          "document.dispatchEvent(new Event('visibilitychange'));true")
     b.wait(0.6)
     r.check('retour sur l\'appli : le rappel s\'affiche',
             'Corde a sauter' in rem_toast(), rem_toast())
-    b.ev("document.querySelectorAll('.pl-toast').forEach(function(e){"
+    b.ev("document.querySelectorAll('.jd-toast').forEach(function(e){"
          "e.remove();});true")
 
     print('[Notifications]')
@@ -253,7 +254,7 @@ try:
             n0.get('kind') == 'sw' and n0.get('actions') == ['pomo'] and
             (n0.get('data') or {}).get('justdo') == 'plan', n0)
     r.check('pas de message dans l\'appli en plus',
-            not has(b, '.pl-toast.pl-toast-rem'))
+            not has(b, '.jd-toast.pl-toast-rem'))
     b.ev("navigator.serviceWorker.dispatchEvent(new MessageEvent('message',"
          "{data:{type:'justdo-notif',kind:'plan',action:'pomo'}}));true")
     b.wait(0.6)
@@ -287,7 +288,7 @@ try:
     click(b, dlg_sel('button[type="submit"]'))
     b.wait(0.4)
     r.check('desactiver : message et bouton eteint',
-            'Rappels du planning désactivés' in text(b, '.pl-toast') and not b.ev(
+            'Rappels du planning désactivés' in text(b, '.jd-toast') and not b.ev(
                 "document.querySelector('#plan-view [data-act=\"remind\"]')"
                 ".classList.contains('on')"))
     b.ev("localStorage.removeItem('justdo-plan-remind-log');"
@@ -297,7 +298,7 @@ try:
     reload_plan()
     b.wait(1.5)
     r.check('desactives : plus aucun rappel', not notifs() and
-            not has(b, '.pl-toast.pl-toast-rem'))
+            not has(b, '.jd-toast.pl-toast-rem'))
 
     print('[Telephone]')
     b.ev("localStorage.removeItem('__blur');true")
@@ -306,7 +307,7 @@ try:
     r.check('rien ne depasse en largeur', b.ev(
         "document.documentElement.scrollWidth") <= 390)
     r.check('bouton Pomodoro dans l\'ecran', b.ev(
-        "(function(){var e=document.querySelector('#plan-view .pl-nowpomo');"
+        "(function(){var e=document.querySelector('#plan-view .pl-now .pl-focus');"
         "if(!e) return false;var x=e.getBoundingClientRect();"
         "return x.left>=0 && x.right<=390 && x.height>=44;})()"))
     b.ev('window.scrollTo(0,0);true')
@@ -321,9 +322,9 @@ try:
     print('[Anglais]')
     b.ev("localStorage.setItem('justdo-lang','en');true")
     reload_plan()
-    r.check('EN : « Reminders » et « Pomodoro running »',
+    r.check('EN : « Reminders » et « See the timer »',
             'Reminders' in text(b, '#plan-view [data-act="remind"]') and
-            'Pomodoro running' in text(b, '#plan-view .pl-nowpomo'))
+            text(b, '#plan-view .pl-now .pl-focus') == 'See the timer')
 finally:
     n = r.end(b)
     b.close()

@@ -18,6 +18,54 @@
 
   var NOTES = [
     {
+      v: '1.11.0',
+      hero: 'stress',
+      fr: {
+        title: 'Un contrôle ? Donne la date, l\'app s\'occupe du reste',
+        items: [
+          'Écris «\u00a0contrôle de maths vendredi\u00a0» : l\'app place tes ' +
+          'révisions, te dit quoi faire à chacune, et replace toute seule ' +
+          'celle que tu as manquée.',
+          'Pas envie de t\'y mettre ? Dans Focus, lance juste 5 minutes. ' +
+          'Après, tu arrêtes ou tu continues. Les minutes faites sont ' +
+          'toujours gardées.',
+          'Pluie, vagues, forêt, café… : de vrais sons pendant ton focus. Et ' +
+          'le mode moine compte combien de fois tu sors de l\'app.',
+          'Ta journée, en plus clair : ce que tu fais maintenant, ce qu\'il ' +
+          'te reste à faire, puis la suite. Les réglages sont en bas, dans ' +
+          '«\u00a0Réglages du planning\u00a0».',
+          'Écris «\u00a0maths demain 17h\u00a0» : la tâche se met au bon jour ' +
+          'et à la bonne heure.',
+          'Ton emploi du temps en une minute : glisse ton doigt sur tes ' +
+          'heures de cours, c\'est tout.',
+          'Et aussi : 21 succès dans Progrès, des comptes à rebours sur ' +
+          'l\'accueil, et des raccourcis en gardant le doigt sur l\'icône ' +
+          'de Just do.'
+        ]
+      },
+      en: {
+        title: 'Got a test? Give the date, the app does the rest',
+        items: [
+          'Type "maths test friday": the app places your study sessions, ' +
+          'tells you what to do in each one, and moves the one you missed ' +
+          'by itself.',
+          'Not feeling it? In Focus, start just 5 minutes. Then stop or ' +
+          'keep going. The minutes you did are always saved.',
+          'Rain, waves, forest, café…: real sounds during your focus. And ' +
+          'monk mode counts how many times you leave the app.',
+          'Your day, made clearer: what you are doing now, what is left to ' +
+          'do, then what comes next. The settings are at the bottom, in ' +
+          '"Schedule settings".',
+          'Type "maths tomorrow 5pm": the task goes to the right day and ' +
+          'time.',
+          'Your timetable in a minute: swipe over your class hours, ' +
+          'that\'s it.',
+          'Also: 21 achievements in Progress, countdowns on the home ' +
+          'screen, and shortcuts when you long-press the Just do icon.'
+        ]
+      }
+    },
+    {
       v: '1.10.0',
       hero: 'score',
       fr: {
@@ -62,7 +110,7 @@
         items: [
           'Note un contrôle, avec sa matière et sa date : tes révisions se ' +
           'placent toutes seules 7, 3 et 1 jours avant, et plus tôt pour un ' +
-          'examen. C\'est dans Planifier, « Contrôles et examens ».',
+          'examen. C\'est dans Planifier, « J\'ai un contrôle ».',
           'Chaque révision prend une place libre de ta journée : après les ' +
           'cours, jamais pendant le sport ou un repas. Si les rappels sont ' +
           'activés, une notification te prévient à l\'heure.',
@@ -80,7 +128,7 @@
         items: [
           'Add a test with its subject and date: your study sessions are ' +
           'placed by themselves 7, 3 and 1 days before, and earlier for an ' +
-          'exam. It is in Plan, "Tests and exams".',
+          'exam. It is in Plan, "I have a test".',
           'Each session takes a free moment of your day: after classes, ' +
           'never during a workout or a meal. If reminders are on, a ' +
           'notification tells you when it is time.',
@@ -575,6 +623,57 @@
       '</g></svg></div>';
   }
 
+  /* Annonce des controles bien prepares (v1.11.0) : la veille, sans rien. Il se tient la tete,
+     regarde l'heure, puis laisse tomber le front sur sa feuille. */
+  function stressHero(L) {
+    var en = L === 'en';
+    var drop = function (x, y, cls) {
+      return '<path class="mje-drop ' + cls + '" d="M' + x + ' ' + y +
+        'c2.6 3.6 3.4 5 3.4 6.4a3.4 3.4 0 0 1-6.8 0c0-1.4.8-2.8 3.4-6.4z"/>';
+    };
+    return '<div class="mje" aria-hidden="true"><svg viewBox="0 0 300 146">' +
+      '<defs><clipPath id="mje-c"><path d="M0 0H300V105H0z"/></clipPath></defs>' +
+      '<path class="mje-floor" d="M28 141H272"/>' +
+      /* calendrier : demain */
+      '<g class="mje-cal"><rect x="26" y="20" width="50" height="46" rx="7"/>' +
+      '<path class="band" d="M26 34V27a7 7 0 0 1 7-7h36a7 7 0 0 1 7 7v7z"/>' +
+      '<path d="M38 16v7M64 16v7"/>' +
+      '<text class="s" x="51" y="31" text-anchor="middle">' + (en ? 'TEST' : 'ÉVAL') + '</text>' +
+      '<text class="b' + (en ? ' en' : '') + '" x="51" y="' + (en ? 54.5 : 56) + '" text-anchor="middle">' +
+      (en ? '1 day' : 'J-1') + '</text></g>' +
+      /* horloge qui file */
+      '<g class="mje-clock"><circle cx="248" cy="42" r="19"/>' +
+      '<path class="h" d="M248 42l7 5"/><path class="m" d="M248 42V29"/></g>' +
+      /* jambes : le genou qui tremble */
+      '<g class="mje-man"><path d="M150 104v12M150 116l-15 6-2 19"/>' +
+      '<path class="mje-knee" d="M150 116l15 6 2 19"/></g>' +
+      /* bureau */
+      '<path class="mje-desk" d="M84 112v29M216 112v29"/>' +
+      '<path class="mje-desk top" d="M86 97H214l14 15H72z"/>' +
+      '<g class="mje-sheet"><path class="p" d="M131 99h38l7 11h-52z"/>' +
+      '<path d="M134 102.5h20M131 106.5h30"/></g>' +
+      '<g class="mje-pen"><path d="M190 107l15-5"/></g>' +
+      '<g clip-path="url(#mje-c)">' +
+      /* pose 1 : la tete dans les mains */
+      '<g class="mje-a"><g class="mje-shake"><g class="mje-man">' +
+      '<path d="M150 66v40"/><circle cx="150" cy="50" r="16"/>' +
+      '<path class="hair" d="M141 36l-4-8M147 34l-1-9M154 34l2-9M160 37l6-7"/>' +
+      '<path d="M150 76L113 103L133 45M150 76L187 103L167 45"/></g>' +
+      '<g class="mje-face"><circle cx="144" cy="49" r="2.5"/><circle cx="156" cy="49" r="2.5"/>' +
+      '<path d="M142.4 58.5q1.900-3.200 3.800 0t3.800 0 3.800 0 3.800 0"/></g></g></g>' +
+      '</g>' +
+      /* pose 2 : le front sur la feuille */
+      '<g class="mje-b"><g class="mje-man"><path d="M138 93L112 89L93 104M162 93L188 89L207 104"/>' +
+      '<circle cx="150" cy="89" r="16"/>' +
+      '<path class="hair" d="M141 75l-4-8M147 73l-1-9M154 73l2-9M160 76l6-7"/></g></g>' +
+      '<path class="mje-hit" d="M119 80l-9-6M124 71l-5-9M181 80l9-6M176 71l5-9"/>' +
+      /* ce qui se passe dans sa tete */
+      '<g class="mje-head"><path class="mje-knot" d="M136 15c3-11 20-13 25-5s-9 14-16 9 4-15 14-11 9 14-2 14-17-6-11-13"/>' +
+      drop(121, 26, 'd1') + drop(181, 24, 'd2') + drop(115, 42, 'd3') + '</g>' +
+      '<text class="mje-bang" x="190" y="38">!</text>' +
+      '</svg></div>';
+  }
+
   /* La fenetre reste tant que « Compris » n'est pas touche : un clic a
      cote ou Echap ne la ferment pas. */
   function onKey(e) {
@@ -613,6 +712,7 @@
       list[0].hero === 'notif' ? notifHero(L) :
       list[0].hero === 'exam' ? examHero(L) :
       list[0].hero === 'score' ? scoreHero() :
+      list[0].hero === 'stress' ? stressHero(L) :
       '<div class="maj-ico">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<circle cx="12" cy="12" r="9"/>' +

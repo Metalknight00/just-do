@@ -24,6 +24,9 @@ V170_URL = os.environ.get('JUSTDO_V170_URL',
 # Copie de la version 1.9.0 (un seul tableau perso, sans « En nombre »)
 V190_URL = os.environ.get('JUSTDO_V190_URL',
                           'http://127.0.0.1:8771/').rstrip('/') + '/index.html'
+# Copie de la version 1.10.0 (controles sans chapitres, pas de succes)
+V1100_URL = os.environ.get('JUSTDO_V1100_URL',
+                           'http://127.0.0.1:8772/').rstrip('/') + '/index.html'
 # Site publie (test apres publication)
 LIVE_URL = os.environ.get('JUSTDO_LIVE_URL',
                           'https://metalknight00.github.io/just-do/index.html')
@@ -377,6 +380,26 @@ def horloge_le(jour):
     ici = 'new RD(n0.getFullYear(), n0.getMonth(), n0.getDate(), 15, 0, 0)'
     assert HORLOGE.count(ici) == 1
     return HORLOGE.replace(ici, 'new RD(%d, %d, %d, 15, 0, 0)' % (a, m - 1, d))
+
+
+# A installer apres HORLOGE : avance(b, 300) fait passer 5 minutes d'un coup
+# (l'heure avancee reste apres un rechargement de la page).
+AVANCE = r"""
+(function () {
+  var D0 = window.Date;
+  var plus = function () { return +(sessionStorage.getItem('__plus') || 0); };
+  class D1 extends D0 {
+    constructor(...a) { if (a.length) super(...a); else super(D0.now() + plus()); }
+    static now() { return D0.now() + plus(); }
+  }
+  window.Date = D1;
+})();
+"""
+
+
+def avance(b, sec):
+    b.ev("sessionStorage.setItem('__plus',String(%d+ +(sessionStorage.getItem("
+         "'__plus')||0)));true" % round(sec * 1000))
 
 
 # Faux abonnement aux notifications push (localStorage.__sub), note la cle du

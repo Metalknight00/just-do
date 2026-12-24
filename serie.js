@@ -3,7 +3,7 @@
 /* ==========================================================================
    Just do - La serie (unique) et les jokers
    Un jour compte s'il y a au moins UNE action : une habitude notee
-   (n'importe quel tableau), un pomodoro termine, ou une tache cochee dans
+   (n'importe quel tableau), 5 minutes de focus, ou une tache cochee dans
    Planifier. Aujourd'hui ne casse jamais la serie : on a jusqu'a minuit.
    Jokers : +1 tous les 7 jours actifs d'affilee (2 au plus). Un jour
    manque est couvert automatiquement par un joker : la serie ne monte pas
@@ -50,6 +50,9 @@
     /* sur ce site, byDay compte aussi les sessions par jour (avant history) */
     const h = Object.assign({}, ps.byDay || {}, ps.history || {});
     Object.keys(h).forEach((d) => { if ((parseInt(h[d], 10) || 0) > 0) set.add(d); });
+    /* 5 minutes de focus dans la journee suffisent, meme sans pomodoro entier */
+    const md = ps.minByDay || {};
+    Object.keys(md).forEach((d) => { if ((parseInt(md[d], 10) || 0) >= 5) set.add(d); });
     const plan = read('justdo-discipline-plan', null);
     if (plan && plan.done && typeof plan.done === 'object') {
       Object.keys(plan.done).forEach((d) => {
@@ -180,10 +183,10 @@
   const TX = {
     fr: {
       title: 'Ta série', days: 'jours', day: 'jour', best: 'Record',
-      jokers: 'Jokers', jokerNext: 'Prochain joker dans {n} {d} actif(s)',
+      jokers: 'Jokers', jokerNext: 'Prochain joker dans {n} {d}', act1: 'jour actif', actN: 'jours actifs',
       jokerFull: 'Tu as le maximum de jokers.',
       how: 'Comment ça marche',
-      how1: 'Un jour compte dès que tu fais une action : noter une habitude, finir un pomodoro ou cocher une tâche dans Planifier.',
+      how1: 'Un jour compte dès que tu fais une action : noter une habitude, faire 5 minutes de focus ou cocher une tâche dans Planifier.',
       how2: 'Tu as jusqu\'à minuit : aujourd\'hui ne casse jamais ta série.',
       how3: 'Tous les 7 jours actifs d\'affilée, tu gagnes un joker (2 au maximum). Si tu rates un jour, un joker le couvre tout seul : ta série ne tombe pas.',
       how4: 'C\'est la même série partout : ici, dans les rangs et dans le classement.',
@@ -192,10 +195,10 @@
     },
     en: {
       title: 'Your streak', days: 'days', day: 'day', best: 'Best',
-      jokers: 'Jokers', jokerNext: 'Next joker in {n} active {d}',
+      jokers: 'Jokers', jokerNext: 'Next joker in {n} {d}', act1: 'active day', actN: 'active days',
       jokerFull: 'You have the maximum number of jokers.',
       how: 'How it works',
-      how1: 'A day counts as soon as you take one action: log a habit, finish a pomodoro or tick a task in Plan.',
+      how1: 'A day counts as soon as you take one action: log a habit, do 5 minutes of focus or tick a task in Plan.',
       how2: 'You have until midnight: today never breaks your streak.',
       how3: 'Every 7 active days in a row, you earn a joker (2 max). Miss a day and a joker covers it automatically: your streak does not fall.',
       how4: 'It is the same streak everywhere: here, in ranks and on the leaderboard.',
@@ -224,7 +227,7 @@
       esc(x.d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric' })) + '"></i>').join('');
     const jk = [0, 1].map((i) => '<span class="sr-jk' + (i < r.jokers ? ' on' : '') + '">' + SHIELD + '</span>').join('');
     const next = r.jokers >= JOKER_MAX ? L.jokerFull
-      : L.jokerNext.replace('{n}', r.toJoker).replace('{d}', r.toJoker > 1 ? L.days : L.day);
+      : L.jokerNext.replace('{n}', r.toJoker).replace('{d}', r.toJoker > 1 ? L.actN : L.act1);
     dlg.innerHTML = '<div class="dlg-in sr">' +
       '<div class="sr-top"><span class="sr-fl">' + FLAME + '</span>' +
       '<div><div class="sr-n">' + r.count + ' <small>' + esc(r.count > 1 ? L.days : L.day) + '</small></div>' +
@@ -255,15 +258,15 @@
   const FX = {
     fr: { secured: 'Série sécurisée', sub: 'Aujourd\'hui compte. Reviens demain.', day: 'jour de série', days: 'jours de série',
       first: 'Le premier jour. Le plus dur est fait.', joker: '+1 joker : un jour raté ne cassera pas ta série.',
-      record: 'Nouveau record.', vow: 'Un vote de plus pour : ', tap: 'Touche pour continuer',
-      m: { 3: '3 jours. Le cerveau commence à suivre.', 7: 'Une semaine entière.', 14: 'Deux semaines. Ça devient toi.',
-        21: '21 jours. C\'est une habitude maintenant.', 30: 'Un mois. Respect.', 50: '50 jours. Peu de gens arrivent ici.',
+      record: 'Nouveau record.', vow: 'Un jour de plus pour : ', tap: 'Touche pour continuer',
+      m: { 3: '3 jours. C\'est souvent là que ça lâche. Pas cette fois.', 7: 'Une semaine entière.', 14: 'Deux semaines sans lâcher.',
+        21: '3 semaines. Avoue, tu pensais pas tenir.', 30: 'Un mois. Respect.', 50: '50 jours. La moitié de 100.',
         100: '100 jours. Obsession.', 200: '200 jours. Inarrêtable.', 365: 'Un an. Légende.' } },
     en: { secured: 'Streak secured', sub: 'Today counts. Come back tomorrow.', day: 'day streak', days: 'day streak',
       first: 'Day one. The hardest part is done.', joker: '+1 joker: a missed day won\'t break your streak.',
-      record: 'New record.', vow: 'One more vote for: ', tap: 'Tap to continue',
-      m: { 3: '3 days. Your brain is starting to follow.', 7: 'A full week.', 14: 'Two weeks. This is becoming you.',
-        21: '21 days. It\'s a habit now.', 30: 'One month. Respect.', 50: '50 days. Few people get here.',
+      record: 'New record.', vow: 'One more day for: ', tap: 'Tap to continue',
+      m: { 3: '3 days. This is where most people quit. Not this time.', 7: 'A full week.', 14: 'Two weeks without quitting.',
+        21: '3 weeks. Admit it, you didn\'t think you\'d last.', 30: 'One month. Respect.', 50: '50 days. Halfway to 100.',
         100: '100 days. Obsession.', 200: '200 days. Unstoppable.', 365: 'One year. Legend.' } }
   };
   const FLAME_FX = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs>' +
@@ -330,7 +333,7 @@
         '<div class="fete-n"><span class="fete-roll"><b>' + from + '</b><b>' + now.count + '</b></span></div>' +
         '<div class="fete-u">' + esc(now.count > 1 ? L.days : L.day) + '</div>' +
         '<p class="fete-note">' + esc(feteNote(before, now)) + '</p>' +
-        (vow ? '<p class="fete-vow">' + esc(L.vow) + '<b>« ' + esc(vow) + ' »</b></p>' : '') +
+        (vow ? '<p class="fete-vow">' + esc(L.vow) + '<b>«\u00A0' + esc(vow) + '\u00A0»</b></p>' : '') +
         '<div class="fete-tap">' + esc(L.tap) + '</div>' +
       '</div>';
     document.body.appendChild(ov);

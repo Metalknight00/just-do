@@ -23,7 +23,7 @@
       },
       actT: 'Ta première victoire, maintenant',
       act: {
-        prod: ['Lance ton premier focus', '25 minutes, une seule tâche. C\'est tout.', 'Lancer le focus'],
+        prod: ['Lance ton premier focus', '5 minutes, une seule tâche. Après, tu vois si tu continues.', 'Lancer 5 minutes'],
         sleep: ['Note ta nuit dernière', 'Combien d\'heures as-tu dormi ?', 'Noter ma nuit'],
         gym: ['Note ta séance', 'Tu as bougé aujourd\'hui ? Note-le. Sinon, fais 10 pompes et reviens.', 'Noter ma séance'],
         plan: ['Prépare ta journée', 'Prends ton emploi du temps en photo, Just do construit ta journée autour.', 'Ouvrir Planifier']
@@ -42,7 +42,7 @@
       },
       actT: 'Your first win, right now',
       act: {
-        prod: ['Start your first focus', '25 minutes, one single task. That is it.', 'Start the focus'],
+        prod: ['Start your first focus', '5 minutes, one single task. Then you decide if you keep going.', 'Start 5 minutes'],
         sleep: ['Log last night', 'How many hours did you sleep?', 'Log my night'],
         gym: ['Log your workout', 'Did you move today? Log it. If not, do 10 push-ups and come back.', 'Log my workout'],
         plan: ['Plan your day', 'Snap your timetable, Just do builds your day around it.', 'Open Plan']
@@ -157,8 +157,9 @@
 
   function go(g) {
     const app = window.justdoApp;
-    if (g === 'prod' && typeof window.pomoFocus === 'function') {
-      window.pomoFocus({ title: T() === TX.en ? 'First focus' : 'Premier focus', color: '#9aa4ff', est: 1 });
+    if (g === 'prod' && window.JustDoPomo && window.setView) {
+      window.setView('pomo');
+      window.JustDoPomo.mini();
     } else if ((g === 'sleep' || g === 'gym') && app && app.quickLog) {
       app.quickLog(g);
     } else if (window.setView) {
@@ -182,8 +183,9 @@
     let tries = 0;
     const it = setInterval(() => {
       tries++;
-      if (!canShow()) { if (tries > 120) clearInterval(it); return; }
+      if (!canShow()) { if (tries > 1200) clearInterval(it); return; }
       clearInterval(it);
+      /* l'ecran de demarrage vient de partir : juste le temps de voir l'app */
       setTimeout(() => {
         if (!window.JustDoVoeu) { stepGoal(); return; }
         /* Etape 1 : le voeu (la fenetre de voeu.js) */
@@ -196,8 +198,8 @@
         if (k) k.textContent = T().step.replace('{n}', 1);
         const card = vo && vo.querySelector('.voeu-card');
         if (card) card.insertAdjacentHTML('afterbegin', dots(1));
-      }, 900);
-    }, 600);
+      }, 350);
+    }, 150);
   }
 
   window.JustDoDepart = { pending: () => pend };

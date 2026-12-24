@@ -11,6 +11,7 @@
     fr: {
       title: 'Progrès', days: 'jours', day: 'jour', streak: 'de série',
       today: 'Aujourd\'hui validé', todayNo: 'Une action aujourd\'hui pour la garder',
+      todayZero: 'Une action aujourd\'hui et elle démarre',
       jokers: 'jokers', best: 'record', how: 'Comment ça marche',
       voeu: 'Ton vœu', voeuNone: 'Tu n\'as pas encore écrit ton vœu.',
       voeuWrite: 'Écrire mon vœu', voeuEdit: 'changer',
@@ -23,6 +24,7 @@
     en: {
       title: 'Progress', days: 'days', day: 'day', streak: 'streak',
       today: 'Today done', todayNo: 'One action today to keep it',
+      todayZero: 'One action today and it starts',
       jokers: 'jokers', best: 'best', how: 'How it works',
       voeu: 'Your vow', voeuNone: 'You have not written your vow yet.',
       voeuWrite: 'Write my vow', voeuEdit: 'change',
@@ -58,7 +60,7 @@
         : ' <span>' + esc(r.count > 1 ? L.days : L.day) + ' ' + esc(L.streak) + '</span>') +
       '</div><span class="pg-sr-jks">' + jk + '</span></div>' +
       '<div class="sr-strip">' + strip + '</div>' +
-      '<div class="pg-sr-foot"><span>' + esc(r.todayOn ? L.today : L.todayNo) + '</span>' +
+      '<div class="pg-sr-foot"><span>' + esc(r.todayOn ? L.today : r.count ? L.todayNo : L.todayZero) + '</span>' +
       '<span class="pg-mut">' + esc(L.best) + ' ' + r.best + ' · ' + esc(L.how) + '</span></div></button>';
   }
 
@@ -82,7 +84,9 @@
     let rk = null;
     try { rk = window.rangsInfo(); } catch (e) { rk = null; }
     if (!rk) return '';
-    const pct = rk.next ? Math.max(3, Math.min(100, Math.round(rk.points / Math.max(1, rk.next.min) * 100))) : 100;
+    /* meme calcul que la page Rangs : le chemin fait DANS le rang actuel */
+    const pct = rk.next ? Math.max(3, Math.min(100, Math.round(
+      (rk.points - rk.min) / Math.max(1, rk.next.min - rk.min) * 100))) : 100;
     const sub = rk.next
       ? (Math.max(0, rk.next.min - rk.points) + ' ' + L.pts + ' ' + L.toNext + ' ' + rk.next.name)
       : L.top;
@@ -105,10 +109,12 @@
     const L = T();
     const pend = window.JustDoBilan && window.JustDoBilan.pending && window.JustDoBilan.pending();
     slot.innerHTML = '<div class="pg">' + serieHTML(L) + voeuHTML(L) + rankHTML(L) +
+      '<div id="pg-succes"></div>' +
       '<div class="pg-rows">' +
       rowHTML('bilan', ICO_BILAN, '#e5383b', L.bilan, L.bilanSub, pend ? L.bilanNew : '') +
 
       '</div></div>';
+    if (window.JustDoSucces) window.JustDoSucces.paint();
   }
 
   function onClick(e) {

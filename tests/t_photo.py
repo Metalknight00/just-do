@@ -66,6 +66,15 @@ try:
             '%ss, ecran: %s' % (took, st))
     r.check('lecture reussie -> verification des cours',
             'pl-sc-review' in st, txt[:160].replace('\n', ' | '))
+    grille = b.until("document.querySelectorAll('#plan-view .gr-b').length>0", 8)
+    vus = b.ev("Array.from(document.querySelectorAll('#plan-view .gr-b b'))"
+               ".map(e=>e.innerText)")
+    r.check('les cours lus sont poses dans la grille', grille and len(vus) == 6 and
+            'Mathématiques' in vus, vus)
+    b.shot('photo-2-grille')
+    b.ev("document.querySelector('#plan-view [data-act=\"gridView\"]"
+         "[data-v=\"list\"]').click();true")
+    b.wait(0.4)
     subj = b.ev("Array.from(document.querySelectorAll('#plan-view "
                 "[data-act=\"editClass\"]')).map(e=>e.innerText.replace(/\\n/g,' '))")
     print('  cours lus :', subj)

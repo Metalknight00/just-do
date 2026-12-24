@@ -1,7 +1,8 @@
-# @parties-4
-# Controles et examens (v1.9.0) : saisie, revisions placees dans les moments
-# libres, changements, « Replacer », accueil, semaine et mois, rappels, agenda,
-# image, mode Liste, telephone, anglais.
+# @parties-5
+# Controles et examens (v1.9.0, puis v1.11.0) : saisie, revisions placees dans
+# les moments libres avec quoi faire, chapitres, partiel et oral, seances
+# manquees replacees, fiche « où j'en suis », accueil, « Alors, ce contrôle ? »,
+# semaine et mois, rappels, agenda, image, mode Liste, telephone, anglais.
 # La page croit etre le lundi 4 janvier 2027 (la rentree) a 15:00, avec un
 # emploi du temps de lycee et des plages de concentration proposees par
 # l'appli (auto : une revision peut prendre leur place).
@@ -143,16 +144,27 @@ class Page:
             ".map(function(x){return Array.from(x.children).map(function(y){"
             "return y.textContent;}).join('\\n')||x.textContent;})")]
 
-    def ouvre(self, matiere=None, date=None, chapitre=None, examen=False):
+    def ouvre(self, matiere=None, date=None, chapitre=None, forme=None):
         b = self.b
         click(b, P + '[data-act="exAdd"]')
         b.wait(0.2)
-        if examen:
-            click(b, 'dialog[open] [name="kind"][value="exam"]')
+        if forme:
+            click(b, 'dialog[open] [name="kind"][value="%s"]' % forme)
         for nom, v in (('subject', matiere), ('date', date), ('topic', chapitre)):
             if v:
                 fill(b, 'dialog[open] [name="%s"]' % nom, v)
         b.wait(0.1)
+
+    def fiche(self, n=0):
+        """Touche le n-ieme controle de la barre : « où j'en suis »."""
+        self.b.ev("document.querySelectorAll('#plan-view .pl-exc')[%d].click();true" % n)
+        self.b.wait(0.25)
+
+    def modifie(self, n=0):
+        self.fiche(n)
+        click(self.b, 'dialog[open] [data-x="edit"]')
+        self.b.until("!!document.querySelector('dialog[open] [name=subject]')", 3)
+        self.b.wait(0.1)
 
     def enregistre(self):
         self.b.ev("document.querySelector('dialog[open] form').requestSubmit();true")
@@ -160,10 +172,10 @@ class Page:
 
     def toast(self):
         """Dernier message, puis le retire ; « bouton » clique dessus."""
-        return text(self.b, '.pl-toast').replace('\xa0', ' ')
+        return text(self.b, '.jd-toast').replace('\xa0', ' ')
 
     def toast_bouton(self):
-        click(self.b, '.pl-toast button')
+        click(self.b, '.jd-toast button')
         self.b.wait(0.3)
 
     def revisions(self):
@@ -185,13 +197,13 @@ class Page:
         self.b.wait(0.4)
 
     def frise(self):
-        """La journee : [heure, fin, titre, detail] de chaque ligne."""
-        return self.b.ev(
+        """La journee : [heure, fin, titre, detail, controle, jours restants]."""
+        return [[nb(y) for y in x] for x in self.b.ev(
             "Array.from(document.querySelectorAll('#plan-view .pl-ev')).map("
             "function(e){var q=function(s){var x=e.querySelector(s);"
             "return x?x.textContent:'';};return [q('.pl-ev-time b'),"
             "q('.pl-ev-time span'),q('.pl-ev-title'),q('.pl-ev-sub'),"
-            "q('.pl-ev-ex')];})")
+            "q('.pl-ev-ex'),q('.pl-task-x')];})")]
 
 
 def nb(s):
@@ -224,11 +236,12 @@ if partie(1):
     print('[Rien de note]')
     with Page() as pg:
         b = pg.b
-        r.check('bloc « Contrôles et examens » et son invitation',
-                'Contrôles et examens' in text(b, P + '.pl-exs') and
-                'tes révisions se placent' in text(b, P + '.pl-exs'))
-        r.check('accueil : aucune carte de controle', b.ev(
-            "setView('home');!document.querySelector('.hm-exam')"))
+        r.check('bouton « J\'ai un contrôle », et ce qu\'il fait', nb(text(
+            b, P + '.pl-exbar')) == 'J\'ai un contrôle' and 'Tes révisions se placent' in
+            b.ev("document.querySelector('#plan-view .pl-exadd').title"),
+            text(b, P + '.pl-exbar'))
+        r.check('accueil : ni carte ni compte a rebours de controle', b.ev(
+            "setView('home');!document.querySelector('.ex-card,[data-cd^=\"ex:\"]')"))
         b.ev("setView('plan');true")
         b.wait(0.3)
 
@@ -259,41 +272,48 @@ if partie(1):
             [True, '10:00', '12:00'])
         r.check('« dans 10 jours »', 'Jeudi 14 janvier, dans 10 jours' ==
                 text(b, 'dialog[open] [data-x=when]'), text(b, 'dialog[open] [data-x=when]'))
-        attendu = [['Jeu. 7 janvier', '18:05 – 18:50', '7 jours avant'],
-                   ['Lun. 11 janvier', '17:30 – 18:15', '3 jours avant'],
-                   ['Mer. 13 janvier', '14:00 – 14:45', 'la veille']]
-        r.check('apercu : 7, 3 et 1 jours avant, apres les cours',
+        attendu = [
+            ['Jeu. 7 janvier', '18:05 – 18:50', '7 jours avant', 'Refaire le cours de mémoire'],
+            ['Lun. 11 janvier', '17:30 – 18:15', '3 jours avant', 'Exercices, cours fermé'],
+            ['Mer. 13 janvier', '14:00 – 14:30', 'la veille', 'Relire tes erreurs']]
+        r.check('apercu : 7, 3 et 1 jours avant, apres les cours, avec quoi faire',
                 pg.lignes() == attendu, pg.lignes())
         fill(b, 'dialog[open] [name="topic"]', 'Fonctions')
         b.shot('controles-1-fenetre')
-        r.check('rien n\'est enregistre avant « Enregistrer »',
-                not plan(b).get('exams') and not plan(b)['agenda'])
+        r.check('rien n\'est enregistre avant le bouton du bas',
+                not plan(b).get('exams') and not plan(b)['agenda'] and
+                text(b, 'dialog[open] [type=submit]') == 'Mettre au planning',
+                text(b, 'dialog[open] [type=submit]'))
         pg.enregistre()
 
         print('[Enregistre]')
         ex = plan(b)['exams']
         r.check('le controle est garde', len(ex) == 1 and [ex[0][k] for k in (
-            'kind', 'subject', 'topic', 'date', 'start', 'end', 'offs', 'dur')] ==
-            ['test', 'Mathématiques', 'Fonctions', '2027-01-14', 600, 720,
-             [7, 3, 1], 45], ex)
+            'kind', 'form', 'subject', 'chap', 'topic', 'date', 'start', 'end', 'offs',
+            'dur', 'res')] ==
+            ['test', '', 'Mathématiques', ['Fonctions'], 'Fonctions', '2027-01-14', 600,
+             720, [7, 3, 1], 45, ''], ex)
         r.check('les 3 revisions sont celles de l\'apercu', pg.revisions() == {
             7: ('01-07', '18:05'), 3: ('01-11', '17:30'), 1: ('01-13', '14:00')},
             pg.revisions())
-        r.check('message', 'Contrôle de Mathématiques : 3 révisions placées' in
-                pg.toast(), pg.toast())
-        bloc = nb(text(b, P + '.pl-exs'))
-        r.check('compte a rebours et prochaine revision', all(x in bloc for x in (
-            'J-10', 'Mathématiques', 'Fonctions', 'jeu. 14 janvier à 10:00',
-            'Révisions 0/3', 'prochaine : jeu. 7 janvier à 18:05')), bloc)
+        r.check('message', 'Contrôle de Mathématiques : 3 révisions placées, la première '
+                'jeu. 7 janvier à 18:05' in pg.toast(), pg.toast())
+        r.check('barre : jours restants, matiere, seances faites', nb(text(
+            b, P + '.pl-exc')).split('\n') == ['J-10', 'Mathématiques', '0/3'],
+            text(b, P + '.pl-exc'))
+        lab = nb(b.ev("document.querySelector('#plan-view .pl-exc').getAttribute("
+                      "'aria-label')"))
+        r.check('... et, en toutes lettres, la prochaine seance', lab ==
+                'Contrôle de Mathématiques, dans 10 jours. Révisions 0/3 · '
+                'prochaine : jeu. 7 janvier à 18:05', lab)
         pg.toast_bouton()
         fr = pg.frise()
         r.check('« Voir » : le jour de la premiere revision, dans la frise',
-                ['18:05', '18:50', 'Révision Mathématiques\xa0: Fonctions',
-                 'Contrôle dans 7 jours · 45 min', ''] in fr, fr)
+                ['18:05', '18:50', 'Révision Mathématiques : Fonctions',
+                 '45 min · refaire le cours de mémoire · séance 1 sur 3', '', 'J-7']
+                in fr, fr)
         r.check('... a la place de la plage de concentration', not any(
             x[2] == FOCUS for x in fr))
-        r.check('... et dans « À faire ce jour », avec J-7',
-                'J-7' in text(b, P + '.pl-todo .pl-task-x'))
         b.shot('controles-2-jour')
         pg.jour('2027-01-11')
         fr = pg.frise()
@@ -303,8 +323,9 @@ if partie(1):
         fr = pg.frise()
         r.check('jour J : le cours annonce le controle', [
             x[4] for x in fr if x[2] == 'Mathématiques'] == ['Contrôle · Fonctions'], fr)
-        r.check('jour J : bloc en haut de la journee', 'Fonctions' in
-                text(b, P + '.pl-exs'))
+        jj = nb(text(b, P + '.pl-exday')).split('\n')
+        r.check('jour J : bandeau en haut de la journee', jj == [
+            'Contrôle de Mathématiques', 'Fonctions', 'dans 10 jours · 10:00'], jj)
 
         print('[Semaine, mois, accueil]')
         click(b, P + '[data-act="view"][data-v="week"]')
@@ -324,28 +345,37 @@ if partie(1):
                  ".map(function(x){return x.dataset.k;})")
         r.check('mois : le 14 est marque, et la legende le dit', m == ['2027-01-14']
                 and 'Contrôle' in text(b, P + '.pl-month'), m)
-        r.check('mois : « À venir » : 3 revisions puis le controle', [
-            nb(x) for x in b.ev("Array.from(document.querySelectorAll("
-                                "'#plan-view .pl-uptask .pl-task-t')).map("
-                                "function(x){return x.textContent;})")] == [
-            'Révision Mathématiques : Fonctions'] * 3 + [
-            'Contrôle de Mathématiques · Fonctions'])
+        up = b.ev("Array.from(document.querySelectorAll('#plan-view .pl-uptask .pl-task-t'))"
+                  ".map(function(x){return Array.from(x.childNodes).map(function(y){"
+                  "return y.textContent;});})")
+        rv = 'Révision Mathématiques : Fonctions'
+        r.check('mois : « À venir » : 3 revisions, avec quoi faire, puis le controle', [
+            [nb(y) for y in x] for x in up] == [
+                [rv, 'Refaire le cours de mémoire'], [rv, 'Exercices, cours fermé'],
+                [rv, 'Relire tes erreurs'], ['Contrôle de Mathématiques · Fonctions']], up)
         b.shot('controles-4-mois')
         b.ev("setView('home');true")
         b.wait(0.5)
-        h = nb(text(b, '.hm-exam'))
-        r.check('accueil : « J-10 · Contrôle de Mathématiques »', all(x in h for x in (
-            'J-10', 'Contrôle de Mathématiques', 'Jeu. 14 janvier à 10:00',
-            'Révisions 0/3')), h)
+        h = nb(text(b, '#hm-cd-slot'))
+        r.check('accueil : « J-10 · Contrôle de Mathématiques · Révisions 0/3 »', all(
+            x in h for x in ('J-10', 'Contrôle de Mathématiques', 'Révisions 0/3')) and
+            not has(b, '.ex-card'), h)
         b.shot('controles-5-accueil')
-        click(b, '.hm-exam')
-        b.wait(0.7)
-        r.check('... la carte ouvre le planning', b.ev(
-            "!document.getElementById('plan-view').classList.contains('hidden')"))
+        click(b, '#hm-cd-slot [data-cd^="ex:"]')
+        b.wait(0.4)
+        r.check('... un toucher ouvre « où j\'en suis »', has(b, 'dialog[open].ex-dlg') and
+                nb(text(b, 'dialog[open] h3')) == 'Contrôle de Mathématiques')
+        click(b, 'dialog[open] [data-x="ok"]')
+        b.wait(0.2)
+        b.ev("setView('plan');true")
+        b.wait(0.3)
 
         print('[Matiere ecrite a la main]')
-        click(b, P + '[data-act="view"][data-v="day"]')
+        click(b, P + '[data-act="mode"][data-v="list"]')
         b.wait(0.3)
+        click(b, P + '[data-act="mode"][data-v="plan"]')
+        b.wait(0.3)
+        pg.jour('2027-01-05')
         pg.ouvre('ds de maths', '2027-01-20')
         r.check('« ds de maths » : reconnue, cours du mercredi 10:15', b.ev(
             "document.querySelector('dialog[open] [name=start]').value") == '10:15')
@@ -381,14 +411,15 @@ if partie(2):
         b = pg.b
         pg.ouvre('Anglais', '2027-01-07')
         r.check('dans 3 jours : aujourd\'hui, demain (rattrapage), la veille',
-                [x[:2] for x in pg.lignes()] == [
-                    ['Lun. 4 janvier', '17:30 – 18:15'],
-                    ['Mar. 5 janvier', '16:35 – 17:20'],
-                    ['Mer. 6 janvier', '14:00 – 14:45']], pg.lignes())
+                [x[:3] for x in pg.lignes()] == [
+                    ['Lun. 4 janvier', '17:30 – 18:15', '3 jours avant'],
+                    ['Mar. 5 janvier', '16:35 – 17:20', '2 jours avant'],
+                    ['Mer. 6 janvier', '14:00 – 14:30', 'la veille']], pg.lignes())
         fill(b, 'dialog[open] [name="date"]', '2027-01-05')
         b.wait(0.1)
         r.check('demain : une seule revision, ce soir', pg.lignes() == [
-            ['Lun. 4 janvier', '17:30 – 18:15', 'la veille']], pg.lignes())
+            ['Lun. 4 janvier', '17:30 – 18:15', 'la veille',
+             'Refaire le cours de mémoire']], pg.lignes())
         fill(b, 'dialog[open] [name="date"]', '2027-01-04')
         b.wait(0.1)
         r.check('aujourd\'hui : il est trop tard pour reviser avant',
@@ -396,7 +427,8 @@ if partie(2):
         fill(b, 'dialog[open] [name="date"]', '2027-01-11')
         b.wait(0.1)
         r.check('jour sans cours : dimanche a 10:00', [
-            'Dim. 10 janvier', '10:00 – 10:45', 'la veille'] in pg.lignes(), pg.lignes())
+            'Dim. 10 janvier', '10:00 – 10:30', 'la veille', 'Relire tes erreurs']
+            in pg.lignes(), pg.lignes())
         click(b, 'dialog[open] [name="kind"][value="exam"]')
         fill(b, 'dialog[open] [name="date"]', '2027-02-05')
         b.wait(0.1)
@@ -405,6 +437,9 @@ if partie(2):
             x[2] for x in l] == ['21 jours avant', '14 jours avant', '7 jours avant',
                                  '3 jours avant', 'la veille'] and
             l[0][:2] == ['Ven. 15 janvier', '15:05 – 16:05'], l)
+        r.check('... avec un sujet en entier avant de relire ses erreurs', [
+            x[3] for x in l] == ['Refaire le cours de mémoire'] * 2 + [
+                'Exercices, cours fermé', 'Un sujet en temps réel', 'Relire tes erreurs'], l)
         b.ev("(function(){var f=document.querySelector('dialog[open] form');"
              "[21,14].forEach(function(n){f.querySelector('[name=off][value=\"'+n+"
              "'\"]').click();});f.querySelector('[name=dur][value=\"30\"]').click();"
@@ -412,7 +447,7 @@ if partie(2):
         b.wait(0.1)
         l = pg.lignes()
         r.check('jours et duree au choix', len(l) == 3 and
-                l[0] == ['Ven. 29 janvier', '15:05 – 15:35', '7 jours avant'], l)
+                l[0][:3] == ['Ven. 29 janvier', '15:05 – 15:35', '7 jours avant'], l)
         click(b, 'dialog[open] [name="kind"][value="test"]')
         b.wait(0.1)
         r.check('... et gardes si on change de type', len(pg.lignes()) == 3 and
@@ -421,6 +456,45 @@ if partie(2):
         b.wait(0.2)
         r.check('Annuler : rien n\'est garde', not plan(b).get('exams'))
 
+        print('[Partiel, oral, chapitres, nombre de seances]')
+        pg.ouvre('Droit', '2027-02-05', forme='partiel')
+        r.check('partiel : 6 seances', len(pg.lignes()) == 6 and
+                text(b, 'dialog[open] [data-x=n]') == '6', pg.lignes())
+        ch = ['Chap %d' % i for i in range(1, 7)]
+        fill(b, 'dialog[open] [name="topic"]', '\n'.join(ch))
+        b.wait(0.1)
+        l = pg.lignes()
+        r.check('6 chapitres : 8 seances, chaque chapitre appris puis exerce', len(l) == 8 and
+                all(sum(c in x[3] for x in l) == 2 for c in ch) and
+                [x[3].split(' · ')[0] for x in l] == ['Refaire le cours de mémoire'] * 3 +
+                ['Exercices, cours fermé'] * 2 + ['Un sujet en temps réel'] * 2 +
+                ['Relire tes erreurs'], l)
+        click(b, 'dialog[open] [data-n="-1"]')
+        b.wait(0.1)
+        r.check('« − » : une de moins, sans les tasser', len(pg.lignes()) == 7 and
+                len({x[0] for x in pg.lignes()}) == 7, pg.lignes())
+        for _ in range(2):
+            click(b, 'dialog[open] [data-n="1"]')
+            b.wait(0.05)
+        r.check('« + » : 9 seances, une par jour au plus', len(pg.lignes()) == 9 and
+                len({x[0] for x in pg.lignes()}) == 9 and
+                text(b, 'dialog[open] [data-x=n]') == '9', pg.lignes())
+        b.shot('controles-9-partiel')
+        pg.enregistre()
+        e = plan(b)['exams'][0]
+        r.check('garde : un partiel, ses chapitres, lisible par l\'ancienne version', [
+            e['kind'], e['form'], e['chap'], e['topic']] == [
+                'exam', 'partiel', ch, ', '.join(ch)], e)
+        r.check('... « Partiel de Droit »', 'Partiel de Droit : 9 révisions placées' in
+                pg.toast(), pg.toast())
+        pg.ouvre('Anglais', '2027-01-20', forme='oral')
+        r.check('oral : a voix haute, puis en entier, puis les passages rates', [
+            x[3] for x in pg.lignes()] == ['À voix haute, sans notes'] * 2 + [
+                'Répondre aux questions pièges', 'Passer l\'oral en entier',
+                'Les passages qui accrochent'], pg.lignes())
+        pg.enregistre()
+        r.check('... « Oral d\'Anglais »', 'Oral d\'Anglais' in pg.toast(), pg.toast())
+
     print('[Journee pleine, et trop tard ce soir]')
     plein = {'2027-01-08': {'skip': ['s9'], 'add': [
         {'id': 'o1', 'type': 'hobby', 'title': 'Week-end en famille',
@@ -428,7 +502,8 @@ if partie(2):
     with Page(lycee(overrides=plein)) as pg:
         pg.ouvre('Histoire-Géo', '2027-01-11')
         r.check('vendredi plein : la revision passe au jeudi, libre', [
-            'Jeu. 7 janvier', '18:05 – 18:50', '4 jours avant'] in pg.lignes() and
+            'Jeu. 7 janvier', '18:05 – 18:50', '4 jours avant'] in [
+                x[:3] for x in pg.lignes()] and
             not any('8 janvier' in x[0] for x in pg.lignes()), pg.lignes())
     with Page(heure='22:20') as pg:
         pg.ouvre('Anglais', '2027-01-07')
@@ -447,10 +522,9 @@ if partie(2):
     with Page(lycee(agenda=ag, exams=[controle(date='2027-01-11', start=480,
                                                end=600)])) as pg:
         b = pg.b
-        r.check('une revision faite sur trois', 'Révisions 1/3' in
-                text(b, P + '.pl-ex-rv'), text(b, P + '.pl-ex-rv'))
-        click(b, P + '.pl-ex-main')
-        b.wait(0.25)
+        r.check('une revision faite sur trois', nb(text(b, P + '.pl-exc small')) == '1/3',
+                text(b, P + '.pl-exc'))
+        pg.modifie()
         l = pg.lignes()
         r.check('la fenetre montre les revisions en place, la faite comprise',
                 [x[1] for x in l] == ['faite', '15:05 – 15:50', '10:00 – 10:45'], l)
@@ -462,8 +536,14 @@ if partie(2):
                 t['rv_maths_3'] == 'Refaire le DM 4', t)
         r.check('... et rien n\'a bouge', pg.revisions() == {
             7: ('01-04', '17:30'), 3: ('01-08', '15:05'), 1: ('01-10', '10:00')})
-        click(b, P + '.pl-ex-main')
-        b.wait(0.25)
+        pg.modifie()
+        fill(b, 'dialog[open] [name="topic"]', 'Suites\nLimites')
+        pg.enregistre()
+        t = {x['id']: x['title'] for v in plan(b)['agenda'].values() for x in v}
+        r.check('deux chapitres : ils passent du titre au detail',
+                t['rv_maths_1'] == 'Révision Mathématiques' and
+                t['rv_maths_3'] == 'Refaire le DM 4', t)
+        pg.modifie()
         fill(b, 'dialog[open] [name="date"]', '2027-01-21')
         b.wait(0.1)
         r.check('controle repousse au jeudi 21 : heure du cours suivie', b.ev(
@@ -474,8 +554,7 @@ if partie(2):
                                    1: ('01-20', '14:00')}, pg.revisions())
 
         print('[Supprimer, puis Annuler]')
-        click(b, P + '.pl-ex-main')
-        b.wait(0.25)
+        pg.fiche()
         click(b, 'dialog[open] [data-x="del"]')
         b.wait(0.3)
         p = plan(b)
@@ -491,24 +570,50 @@ if partie(2):
                 len(pg.revisions()) == 3 and 'ex_maths' not in p['deleted'],
                 pg.revisions())
 
-    print('[Revision manquee]')
+    print('[Revision manquee : replacee toute seule]')
     ag = {'2027-01-02': [seance('maths', 7, '10:00', '10:45')],
           '2027-01-06': [seance('maths', 3, '14:00', '14:45')],
           '2027-01-08': [seance('maths', 1, '15:05', '15:50')]}
     with Page(lycee(agenda=ag, exams=[controle(date='2027-01-09')])) as pg:
         b = pg.b
-        r.check('« 1 manquée » et bouton « Replacer »', '1 manquée' in
-                nb(text(b, P + '.pl-ex-rv')) and has(b, P + '.pl-ex-redo'),
-                text(b, P + '.pl-ex-rv'))
-        click(b, P + '.pl-ex-redo')
+        r.check('samedi oublie : premier moment libre, ce soir a 17:30',
+                pg.revisions() == {7: ('01-04', '17:30'), 3: ('01-06', '14:00'),
+                                   1: ('01-08', '15:05')}, pg.revisions())
+        r.check('... sans changer la date du planning (l\'autre appareil garde la '
+                'priorite)', plan(b)['updated'] == 1, plan(b)['updated'])
+        ok = b.until("(document.querySelector('.jd-toast')||{innerText:''}).innerText"
+                     ".indexOf('manquée')>0", 6)
+        r.check('... et l\'appli le dit', ok and 'Séance manquée pour ton contrôle de '
+                'mathématiques : replacée aujourd\'hui à 17:30.' in pg.toast(), pg.toast())
+    ag = {'2027-01-0%d' % n: [seance('maths', 9 - n, '10:00', '10:45')] for n in (1, 2, 3)}
+    ag['2027-01-05'] = [seance('maths', 2, '16:35', '17:20')]
+    with Page(lycee(agenda=ag, exams=[controle(date='2027-01-06', offs=[8, 7, 6, 2])]),
+              heure='15:00') as pg:
+        v = sorted(pg.revisions().values())
+        r.check('trois oubliees, deux jours devant : deux seances par jour au plus', len(v)
+                == 4 and max(sum(x[0] == k for x in v) for k in ('01-04', '01-05')) == 2, v)
+
+    print('[Manquee ce matin : « Replacer » dans la fiche]')
+    ag = {'2027-01-04': [seance('maths', 7, '10:15', '11:00')],
+          '2027-01-06': [seance('maths', 3, '14:00', '14:45')],
+          '2027-01-08': [seance('maths', 1, '15:05', '15:50')]}
+    with Page(lycee(agenda=ag, exams=[controle(date='2027-01-09')])) as pg:
+        b = pg.b
+        r.check('le jour meme, elle reste a sa place', pg.revisions()[7] ==
+                ('01-04', '10:15'), pg.revisions())
+        pg.fiche()
+        r.check('fiche : « manquée » et « Replacer »', 'manquée' in
+                text(b, 'dialog[open] .ex-list li') and
+                has(b, 'dialog[open] [data-x="redo"]'), text(b, 'dialog[open] .ex-list li'))
+        click(b, 'dialog[open] [data-x="redo"]')
         b.wait(0.3)
         r.check('Replacer : premier moment libre, ce soir a 17:30',
                 pg.revisions()[7] == ('01-04', '17:30') and
-                not has(b, P + '.pl-ex-redo') and
+                not has(b, 'dialog[open] [data-x="redo"]') and
                 'aujourd\'hui à 17:30' in pg.toast(), pg.toast())
         pg.toast_bouton()
         r.check('Annuler : elle retourne a sa place', pg.revisions()[7] ==
-                ('01-02', '10:00') and has(b, P + '.pl-ex-redo'))
+                ('01-04', '10:15'), pg.revisions())
 
 if partie(3):
     print('[Rappels envoyes au serveur]')
@@ -523,11 +628,11 @@ if partie(3):
         b.wait(0.4)
         ev = rappels(pg)
         rv = [x for x in ev if '|rv_' in x['k']]
-        r.check('les 3 revisions, a l\'heure, avec « contrôle dans 3 jours »', [
+        r.check('les 3 revisions, a l\'heure, avec les jours restants et quoi faire', [
             (x['k'].split('|')[0][5:], x['t'], x['i']) for x in rv] == [
-            ('01-07', 'prod', 'contrôle dans 7 jours'),
-            ('01-11', 'prod', 'contrôle dans 3 jours'),
-            ('01-13', 'prod', 'contrôle demain')], rv)
+            ('01-07', 'prod', 'contrôle dans 7 jours · refaire le cours de mémoire'),
+            ('01-11', 'prod', 'contrôle dans 3 jours · exercices, cours fermé'),
+            ('01-13', 'prod', 'contrôle demain · relire tes erreurs')], rv)
         lun = [x for x in ev if x['k'].startswith('2027-01-11') and x['t'] == 'prod']
         r.check('un seul rappel a 17:30 ; la plage reprend a 18:15', [
             (x['n'], x['k'].rsplit('|', 1)[1]) for x in lun] == [
@@ -570,18 +675,21 @@ if partie(3):
     rem = "localStorage.setItem('justdo-plan-remind',%s);localStorage.setItem(" \
         "'__perm','granted');localStorage.setItem('__blur','1')" % J(J(
             {'on': True, 'lead': 0, 'kinds': {'prod': True}}))
+    ag['2027-01-07'][0]['done'] = True
     with Page(lycee(agenda=ag, exams=ex), jour='2027-01-11', heure='17:30',
               extra=rem) as pg:
         b = pg.b
         b.until("JSON.parse(sessionStorage.getItem('__notifs')||'[]').length>0", 6)
         no = b.ev("JSON.parse(sessionStorage.getItem('__notifs')||'[]')")
-        r.check('une notification : titre, heure et « contrôle dans 3 jours »', [
+        r.check('une notification : titre, heure, jours restants et quoi faire', [
             (x['title'], x['body']) for x in no] == [
             ('Révision maths', 'C\'est l\'heure · 17:30 → 18:15 · '
-             'contrôle dans 3 jours')], no)
-        r.check('« En ce moment » : la revision', 'Révision maths' in
-                text(b, P + '.pl-nowgrp'), text(b, P + '.pl-nowgrp'))
-        click(b, P + '.pl-nowpomo')
+             'contrôle dans 3 jours · exercices, cours fermé')], no)
+        now = nb(text(b, P + '.pl-now'))
+        r.check('« Maintenant » : la revision, et comment s\'y prendre', all(x in now
+                for x in ('Révision maths', 'J-3', 'exercices, cours fermé',
+                          'Bloqué plus de 5 minutes ?')), now)
+        click(b, P + '.pl-now .pl-focus')
         b.wait(0.5)
         tk = b.ev("JSON.parse(localStorage.getItem('justdo-pomo-tasks')||'[]')")
         st = b.ev("JSON.parse(localStorage.getItem('justdo-pomo-state')||'{}')")
@@ -593,17 +701,19 @@ if partie(4):
     print('[Mode Liste]')
     with Page(lycee(mode='list')) as pg:
         b = pg.b
-        r.check('le bloc est aussi dans la liste', has(b, P + '.pl-exs'))
+        r.check('le bouton est aussi dans la liste', has(b, P + '.pl-exbar .pl-exadd'))
         pg.ouvre('Histoire', '2027-01-08', 'Guerre froide')
         r.check('revisions sans heure', [x[0] for x in pg.lignes()] == [
             'Lun. 4 janvier', 'Mar. 5 janvier', 'Jeu. 7 janvier'], pg.lignes())
+        r.check('... « Mettre dans ma liste »', text(
+            b, 'dialog[open] [type=submit]') == 'Mettre dans ma liste')
         pg.enregistre()
-        r.check('la premiere est dans « Aujourd\'hui », avec J-4', all(
+        r.check('la premiere est dans « Aujourd\'hui », avec J-4 et quoi faire', all(
             x in nb(text(b, P + '.pl-ltoday')) for x in (
-                'Révision Histoire : Guerre froide', 'J-4')),
+                'Révision Histoire : Guerre froide', 'J-4', 'Refaire le cours de mémoire')),
             text(b, P + '.pl-ltoday'))
         b.shot('controles-6-liste')
-        pg.b.ev("(function(){var t=document.querySelector('.pl-toast');"
+        pg.b.ev("(function(){var t=document.querySelector('.jd-toast');"
                 "if(t) t.remove();})();true")
 
         print('[De la liste au planning]')
@@ -640,39 +750,145 @@ if partie(4):
         g = b.ev("(function(){var d=document.querySelector('dialog[open]');"
                  "d.querySelector('details').open=true;d.scrollTop=9999;"
                  "var s=d.querySelector('[type=submit]').getBoundingClientRect();"
-                 "var c=d.querySelector('[name=dur][value=\"90\"]').parentNode"
+                 "var c=d.querySelector('[name=off][value=\"1\"]').parentNode"
                  ".getBoundingClientRect();var q=d.querySelector('.dlg-actions')"
                  ".getBoundingClientRect();return {large:d.scrollWidth<=d.clientWidth,"
-                 "bas:s.bottom<=innerHeight,duree:c.bottom<=q.top+1};})()")
+                 "bas:s.bottom<=innerHeight,ligne:s.height<60,jours:c.bottom<=q.top+1};})()")
         b.wait(0.2)
-        r.check('fenetre : tient en largeur, « Enregistrer » toujours visible',
-                g['large'] and g['bas'], g)
-        r.check('... et ne cache pas les derniers reglages', g['duree'], g)
+        r.check('fenetre : tient en largeur, bouton du bas toujours visible, sur une ligne',
+                g['large'] and g['bas'] and g['ligne'], g)
+        r.check('... et ne cache pas les derniers reglages', g['jours'], g)
         b.shot('controles-7-telephone-fenetre')
         pg.enregistre()
         r.check('le planning ne deborde pas', b.ev(
             "document.documentElement.scrollWidth") == 390)
-        b.ev("document.querySelector('#plan-view .pl-exs').scrollIntoView("
-             "{block:'center'});true")
+        pg.fiche()
+        r.check('la fiche non plus', b.ev(
+            "(function(){var d=document.querySelector('dialog[open]');var s=d.querySelector("
+            "'[data-x=ok]').getBoundingClientRect();return d.scrollWidth<=d.clientWidth && "
+            "s.right<=390 && s.bottom<=innerHeight;})()"))
         b.wait(0.2)
         b.shot('controles-8-telephone')
+        click(b, 'dialog[open] [data-x="ok"]')
+        b.wait(0.2)
         b.ev("setView('home');true")
         b.wait(0.4)
         r.check('l\'accueil non plus', b.ev(
-            "document.documentElement.scrollWidth") == 390 and has(b, '.hm-exam'))
+            "document.documentElement.scrollWidth") == 390 and
+            has(b, '#hm-cd-slot [data-cd^="ex:"]'))
 
     print('[En anglais]')
     with Page(lang='en') as pg:
         b = pg.b
         pg.ouvre('Maths', '2027-01-14', 'Functions')
-        r.check('fenetre en anglais', [x[2] for x in pg.lignes()] == [
-            '7 days before', '3 days before', 'the day before'], pg.lignes())
+        r.check('fenetre en anglais', [x[2:] for x in pg.lignes()] == [
+            ['7 days before', 'Rewrite the lesson from memory · Functions'],
+            ['3 days before', 'Exercises, notes closed · Functions'],
+            ['the day before', 'Go over your mistakes']], pg.lignes())
         pg.enregistre()
-        x = nb(text(b, P + '.pl-exs'))
-        r.check('bloc en anglais', all(s in x for s in (
-            'Tests and exams', 'D-10', 'Sessions 0/3')), x)
+        x = nb(text(b, P + '.pl-exbar'))
+        lab = nb(b.ev("document.querySelector('#plan-view .pl-exc').getAttribute("
+                      "'aria-label')"))
+        r.check('barre en anglais', x.split('\n') == ['D-10', 'Maths', '0/3', 'Another']
+                and lab.startswith('Maths test, in 10 days. Sessions 0/3'), [x, lab])
         t = [nb(x['title']) for v in plan(b)['agenda'].values() for x in v]
         r.check('revisions en anglais', t == ['Maths revision: Functions'] * 3, t)
+
+if partie(5):
+    print('[« contrôle de maths jeudi » ecrit dans la ligne d\'ajout]')
+    with Page() as pg:
+        b = pg.b
+        ligne = P + '.pl-quick '
+        fill(b, ligne + 'input[name="q"]', 'contrôle de maths jeudi')
+        b.wait(0.15)
+        r.check('reconnu pendant qu\'on ecrit', 'jeu. 7 janvier' in nb(text(
+            b, ligne + '.pl-quick-read')).lower(), text(b, ligne + '.pl-quick-read'))
+        b.ev("document.querySelector('#plan-view .pl-quick').requestSubmit();true")
+        b.wait(0.3)
+        v = b.ev("(function(){var d=document.querySelector('dialog[open].pl-exdlg');"
+                 "if(!d) return null;var e=d.querySelector('form').elements;return ["
+                 "e.kind.value,e.subject.value,e.date.value,e.start.value];})()")
+        r.check('la fenetre s\'ouvre remplie', v == ['test', 'Maths', '2027-01-07', '10:00'], v)
+        click(b, 'dialog[open] [data-x="plain"]')
+        b.wait(0.3)
+        p = plan(b)
+        r.check('« Juste le noter » : une tache toute simple', not p.get('exams') and [
+            x['title'] for x in p['agenda'].get('2027-01-07', [])] == ['contrôle de maths'],
+            p['agenda'])
+        fill(b, ligne + 'input[name="q"]', 'réviser le contrôle de maths jeudi')
+        b.ev("document.querySelector('#plan-view .pl-quick').requestSubmit();true")
+        b.wait(0.3)
+        r.check('« réviser le contrôle… » reste une tache', not has(b, 'dialog[open]') and
+                len(plan(b)['agenda'].get('2027-01-07', [])) == 2, plan(b)['agenda'])
+
+    print('[La fiche « où j\'en suis »]')
+    ag = {'2027-01-04': [seance('maths', 7, '17:30', '18:15')],
+          '2027-01-06': [seance('maths', 3, '14:00', '14:45')],
+          '2027-01-08': [seance('maths', 1, '15:05', '15:35')]}
+    e1 = controle(date='2027-01-09', topic='Suites, Limites', chap=['Suites', 'Limites'])
+    with Page(lycee(agenda=ag, exams=[e1])) as pg:
+        b = pg.b
+        pg.fiche()
+        L = b.ev("Array.from(document.querySelectorAll('dialog[open] .ex-list li')).map("
+                 "function(x){return x.innerText;})")
+        r.check('les 3 seances, dans l\'ordre, avec leur chapitre', [
+            nb(x).split('\n')[:2] for x in L] == [
+                ['Refaire le cours de mémoire', 'Lun. 4 janv. · 17:30 · Suites, Limites'],
+                ['Exercices, cours fermé', 'Mer. 6 janv. · 14:00 · Suites, Limites'],
+                ['Relire tes erreurs', 'Ven. 8 janv. · 15:05']], L)
+        r.check('seule la prochaine explique comment faire', 'Ferme le cours' in L[0] and
+                'Commencer cette séance' in L[0] and len(L[1].split('\n')) == 2, L)
+        click(b, 'dialog[open] [data-tick="rv_maths_7"]')
+        b.wait(0.3)
+        r.check('cochee : 1 sur 3, enregistre, la suivante s\'ouvre',
+                '1 séance faite sur 3' in text(b, 'dialog[open] .ex-sum') and
+                plan(b)['agenda']['2027-01-04'][0]['done'] is True and
+                has(b, 'dialog[open] .ex-list li.is-next [data-go="rv_maths_3"]'),
+                text(b, 'dialog[open]'))
+        b.shot('controles-10-fiche')
+        click(b, 'dialog[open] [data-go="rv_maths_3"]')
+        b.wait(0.5)
+        tk = b.ev("JSON.parse(localStorage.getItem('justdo-pomo-tasks')||'[]')")
+        r.check('« Commencer cette séance » : le Pomodoro part dessus', not has(
+            b, 'dialog[open]') and tk and tk[0]['ref'] == '2027-01-06|rv_maths_3' and
+            b.ev("JSON.parse(localStorage.getItem('justdo-pomo-state')||'{}').run"), tk)
+
+    print('[Accueil : la seance du jour, le jour J, « Alors, ce contrôle ? »]')
+    ag = {'2027-01-07': [seance('maths', 1, '18:30', '19:00')]}
+    with Page(lycee(agenda=ag, exams=[controle(date='2027-01-08')]), jour='2027-01-07',
+              heure='17:35', vue='home') as pg:
+        c = nb(text(pg.b, '#hm-ex-slot'))
+        r.check('la seance de ce soir, avec un bouton pour la lancer', c.split('\n') == [
+            'J-1', 'Refaire le cours de mémoire', 'Contrôle de Mathématiques · 18:30'] and
+            has(pg.b, '#hm-ex-slot [data-exgo="rv_maths_1"]'), c)
+    ag = {'2027-01-13': [seance('maths', 1, '14:00', '14:30', done=True)]}
+    ex = [controle(start=600, end=720)]
+    with Page(lycee(agenda=ag, exams=ex), jour='2027-01-14', heure='07:30',
+              vue='home') as pg:
+        c = nb(text(pg.b, '#hm-ex-slot'))
+        r.check('le jour J : l\'heure, et ce qui est deja fait', c ==
+                'Contrôle de mathématiques : aujourd\'hui à 10:00\nTu as 1 séance derrière '
+                'toi. Relis tes erreurs 10 minutes, puis range tout.', c)
+    with Page(lycee(agenda=ag, exams=ex), jour='2027-01-14', heure='12:30',
+              vue='home') as pg:
+        b = pg.b
+        c = nb(text(b, '#hm-ex-slot'))
+        r.check('apres : « Alors, ce contrôle ? »', c.split('\n') == [
+            'Alors, ce contrôle de mathématiques ?', 'Bien', 'Moyen', 'Raté'], c)
+        b.shot('controles-11-alors')
+        click(b, '#hm-ex-slot [data-exres="mid"]')
+        b.wait(0.3)
+        r.check('la reponse est gardee, la carte s\'en va, un conseil',
+                plan(b)['exams'][0]['res'] == 'mid' and not has(b, '#hm-ex-slot .ex-card')
+                and 'points perdus' in pg.toast(), [plan(b)['exams'], pg.toast()])
+
+    print('[Une version plus ancienne de l\'appli a touche au controle]')
+    e2 = controle(date='2027-01-14', topic='Suites, Limites')
+    with Page(lycee(exams=[e2])) as pg:
+        pg.modifie()
+        r.check('les chapitres sont retrouves, un par ligne', pg.b.ev(
+            "document.querySelector('dialog[open] [name=topic]').value") ==
+            'Suites\nLimites')
 
 b = type('Fin', (), {'errors': errs})()
 n = r.end(b)

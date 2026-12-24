@@ -83,7 +83,7 @@ class Page:
         self.b.wait(0.6)
 
     def toast(self):
-        return text(self.b, '.pl-toast')
+        return text(self.b, '.jd-toast')
 
     def idb(self, key):
         """Memoire partagee avec le service worker (justdo-sw)."""
@@ -131,7 +131,7 @@ if partie(1):
         b.shot('push-01-bandeau')
         click(b, '#plan-view [data-act="remOn"]')
         r.check('message « meme quand Just do est ferme »', b.until(
-            "(document.querySelector('.pl-toast')||{innerText:''}).innerText"
+            "(document.querySelector('.jd-toast')||{innerText:''}).innerText"
             ".indexOf('même quand Just do est fermé')>=0", 8), p.toast())
         r.check('autorisation demandee une seule fois',
                 b.ev("localStorage.getItem('__asked')") == '1')
@@ -312,7 +312,7 @@ if partie(1):
              "document.dispatchEvent(new Event('visibilitychange'));true")
         b.wait(1.0)
         r.check('appli sous les yeux : message tout de suite',
-                'Tout juste' in text(b, '.pl-toast.pl-toast-rem'), p.toast())
+                'Tout juste' in text(b, '.jd-toast.pl-toast-rem'), p.toast())
     finally:
         errs += b.errors
         b.close()
@@ -378,7 +378,7 @@ if partie(2):
 
         print('[Deconnexion]')
         n0 = len(p.rpc('push_plan_set'))
-        b.ev("document.querySelectorAll('.pl-toast').forEach(function(e){e.remove();});"
+        b.ev("document.querySelectorAll('.jd-toast').forEach(function(e){e.remove();});"
              "justdoOpenAccount();true")
         b.wait(0.6)
         b.ev("window.confirm=function(){return true;};true")
@@ -418,7 +418,7 @@ if partie(3):
         b.ev("localStorage.setItem('__perm','granted');"
              "localStorage.setItem('__permAnswer','granted');true")
         click(b, '#nt-dlg[open] [data-retry]')
-        ok = b.until("(document.querySelector('.pl-toast')||{innerText:''}).innerText"
+        ok = b.until("(document.querySelector('.jd-toast')||{innerText:''}).innerText"
                      ".indexOf('même quand Just do est fermé')>=0", 8)
         r.check('« Reessayer » apres avoir autorise : ca marche', ok, p.toast())
         p.view('settings')
@@ -434,11 +434,11 @@ if partie(3):
         b.ev("(function(){var f=document.querySelector('dialog.pl-dlg[open] form');"
              "if(!f.elements.on.checked) f.elements.on.click();return true;})()")
         click(b, dlg('button[type="submit"]'))
-        ok = b.until("(document.querySelector('.pl-toast')||{innerText:''}).innerText"
+        ok = b.until("(document.querySelector('.jd-toast')||{innerText:''}).innerText"
                      ".indexOf('seulement quand Just do est ouvert')>=0", 8)
         r.check('service de notifications en panne : rappels appli ouverte, c\'est dit',
                 ok, p.toast())
-        b.ev("document.querySelector('.pl-toast button').click();true")
+        b.ev("document.querySelector('.jd-toast button').click();true")
         b.wait(0.5)
         r.check('« Pourquoi ? » dans Opera : mettre a jour, sinon Chrome ou Edge',
                 'Opera' in text(b, '#nt-dlg[open]') and 'Edge' in text(b, '#nt-dlg[open]'),
@@ -544,7 +544,7 @@ if partie(4):
         base = {'kind': 'plan', 'lang': 'fr', 'key': key, 'at': now, 'end': now + 3600000,
                 'focus': True, 'title': 'Just do', 'body': '', 'url': './#plan',
                 'tag': 'justdo-plan-' + key}
-        b.ev("document.querySelectorAll('.pl-toast').forEach(function(e){e.remove();});"
+        b.ev("document.querySelectorAll('.jd-toast').forEach(function(e){e.remove();});"
              "localStorage.removeItem('justdo-plan-remind-log');true")
         n = push(base)
         r.check('sans compte : le titre vient de l\'appareil', n['t'] == 'Révisions maths', n)
