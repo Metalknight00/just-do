@@ -1,8 +1,9 @@
 -- =====================================================================
 -- Just do : synchro des cartes de révision (cartes-synchro.js)
 --
--- PAS ENCORE APPLIQUÉ sur la base en ligne. Testé sur un PostgreSQL local
--- de la même version : t_cartes_sql.py, t_cartes_hasard.py, t_cartes_synchro.py.
+-- Appliqué sur la base en ligne le 24 décembre 2026 (migration « cartes »),
+-- après des essais sur un PostgreSQL local de la même version :
+-- t_cartes_sql.py, t_cartes_hasard.py, t_cartes_synchro.py.
 --
 -- Ajoute 3 tables et 1 fonction, sans rien modifier d'existant. Le script
 -- peut être relancé sans risque (il ne supprime aucune donnée).
