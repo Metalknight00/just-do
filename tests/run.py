@@ -6,6 +6,9 @@
 #   python tests/run.py --en-ligne      verifie le site publie (apres un push)
 #   python tests/run.py -j 1            un test a la fois (6 au plus par defaut)
 #
+# La synchro des cartes se teste avec un vrai PostgreSQL : la variable
+# JUSTDO_PG dit ou il est (voir README.md). Sans lui, ces tests sont sautes.
+#
 # Le lanceur sert lui-meme le site sur un port libre, et d'anciennes
 # versions (tirees de l'historique git) pour les tests de reprise d'un
 # ancien planning. Il renvoie 0 si tout passe, 1 sinon.
@@ -200,6 +203,9 @@ def main():
             if manque:
                 print('SAUTE  %s : %s introuvable (git ou historique absent)'
                       % (os.path.basename(p)[:-3], manque[0]))
+            elif 'postgres' in tags(p) and not os.environ.get('JUSTDO_PG'):
+                print('SAUTE  %s : PostgreSQL absent (JUSTDO_PG, voir README.md)'
+                      % os.path.basename(p)[:-3])
             else:
                 prets.append(p)
         # les plus gros morceaux d'abord : a peu pres les plus longs

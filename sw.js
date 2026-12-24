@@ -34,6 +34,7 @@ const ASSETS = [
   './cartes-donnees.js',
   './cartes.js',
   './cartes-etudes.js',
+  './cartes-synchro.js',
   './classement.js',
   './progres.js',
   './rangs.js',

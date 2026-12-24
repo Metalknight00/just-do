@@ -13,6 +13,8 @@ Python : rien à installer en plus.
   indique-le dans la variable `CHROME`.
 - Git, pour les tests qui partent d'une ancienne version (ils récupèrent les
   versions 1.3.0, 1.7.0, 1.9.0 et 1.10.0 dans l'historique du projet).
+- Pour la synchro des cartes seulement : un PostgreSQL 17 portable (voir plus
+  bas). Sans lui, ces tests sont sautés et le lanceur le dit.
 
 ## Lancer les tests
 
@@ -24,7 +26,7 @@ python tests/run.py
 
 Le lanceur sert le site lui-même sur un port libre et lance les tests locaux
 plusieurs à la fois (6 au plus, selon l'ordinateur) : environ six minutes
-en tout. Il affiche `OK` ou `ECHEC` pour chacun, puis `Tout est bon.` quand
+en tout, huit avec la synchro des cartes. Il affiche `OK` ou `ECHEC` pour chacun, puis `Tout est bon.` quand
 tout passe.
 
 D'autres façons de le lancer :
@@ -62,8 +64,11 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_controles.py` | contrôles, partiels, oraux et examens : fenêtre, chapitres, séances placées dans les moments libres et quoi faire à chacune, séance manquée replacée toute seule, fiche « où j'en suis », accueil, semaine, mois, rappels, agenda, image, mode Liste, téléphone, anglais |
 | `t_tableaux.py` | tableaux perso : jusqu'à 5, idées toutes prêtes, en heures, oui / non ou en nombre, plusieurs scores par jour, courbe, anciennes notes gardées quand le type change, limites, suppression, menu, accueil, bilan, téléphone, anglais |
 | `t_nouveautes_1110.py` | nouveautés de la 1.11.0 : comptes à rebours, succès, « juste 5 minutes », focus passé, repris ou oublié en pause, ambiances sonores, mode moine, raccourcis (icône, clavier, pastille), « maths demain 17h », emploi du temps au doigt, « Te revoilà », saisie plus rapide, vœu « Plus tard », premier lancement ; aucun lien ni fichier vers un autre site ; fichiers et sons gardés hors ligne |
-| `t_cartes.py` | cartes de révision (Focus > Cartes) : calcul FSRS-6 comparé à 1 680 réponses de l'implémentation de référence (`fsrs_reference.py`), paquets, quatre notes, annuler, historique, réglages, import (20 000 lignes, doublons, lignes et fichiers abîmés), sauvegarde et restauration après effacement, plusieurs comptes sur le même appareil, deux fenêtres, 2 000 cartes, hors connexion, téléphone, anglais ; fichier d'un autre compte, cartes restées ailleurs, export et import de la fenêtre Compte, compte supprimé ; aucune carte envoyée au Cloud |
+| `t_cartes.py` | cartes de révision (Focus > Cartes) : calcul FSRS-6 comparé à 1 680 réponses de l'implémentation de référence (`fsrs_reference.py`), paquets, quatre notes, annuler, historique, réglages, import (20 000 lignes, doublons, lignes et fichiers abîmés), sauvegarde et restauration après effacement, plusieurs comptes sur le même appareil, deux fenêtres, 2 000 cartes, hors connexion, téléphone, anglais ; fichier d'un autre compte, cartes restées ailleurs, export et import de la fenêtre Compte, compte supprimé ; aucune carte dans les données habituelles du compte |
 | `t_cartes_etudes.py` | cartes de révision et tes études : règle de la série (5 minutes, ou tout ce qui était prévu en 2 minutes au moins ; 60 secondes au plus par carte ; rien pendant un Pomodoro ; aucun point ; une fois par jour), paquets reliés à un contrôle (des semaines de révision simulées : chaque carte vue dans les 3 derniers jours, nombre annoncé = nombre montré), fiche du contrôle, accueil, fête de la série, contrôle passé, supprimé ou déplacé, planning et points inchangés, plusieurs comptes, sauvegarde, données de la phase 1, deux fenêtres, 20 000 cartes, téléphone, anglais |
+| `t_cartes_synchro.py` | cartes de révision sur plusieurs appareils, avec un vrai PostgreSQL : l'app complète sur un PC et un téléphone du même compte (créer, corriger, supprimer, réviser, écrans ouverts), hors ligne, réponse perdue, app fermée pendant l'envoi, serveur en panne, horloge fausse, compte plein, plusieurs comptes et onglets, compte supprimé, vraie base d'avant la synchro (`cartes_v1.json`), série à deux appareils, chaque désaccord prévu dans les deux ordres, 10 000 cartes, rien d'autre ne bouge dans l'app |
+| `t_cartes_hasard.py` | des parties au hasard : deux ou trois appareils (et deux onglets) modifient les mêmes cartes, avec coupures, app fermée au pire moment, sauvegardes déplacées, vieux navigateurs et horloges décalées. Un arbitre écrit à part, en Python, calcule ce qu'on doit trouver à la fin. `JUSTDO_HASARD=500` en joue plus, `JUSTDO_GRAINE` rejoue une partie |
+| `t_cartes_sql.py` | `supabase/cartes.sql` : droits (personne ne lit ni ne change les cartes d'un autre, aucune lecture directe), rejeu, tailles et limites, gros comptes, suppression du compte, relance du script |
 | `t_nouveautes_180.py` | plusieurs sports le même jour, fête de la série, export en image, sonneries et musique de l'appareil |
 | `t_methodes.py` | méthodes de révision et ressources de chaque matière |
 | `t_nouveautes.py` | nouveautés de la 1.6.0 : premier lancement guidé, vœu (« Plus tard » retenu), 4 onglets, série unique et jokers, Progrès, bilan de la semaine, « Si… alors… », Focus, export vers l'agenda, page pub, confidentialité, aucune mesure d'audience |
@@ -87,6 +92,22 @@ fenêtre coupe Internet dans tout le navigateur (`SANS_INTERNET` dans
 Aucun vrai compte n'est créé et aucun e-mail n'est envoyé. Chaque test
 utilise un profil Chrome neuf, supprimé à la fin.
 
+## Synchro des cartes : un PostgreSQL sur ton PC
+
+Les tests marqués `# @postgres` essaient `supabase/cartes.sql` et la synchro
+sur un vrai PostgreSQL, lancé puis effacé par le test, sans jamais toucher à
+la base en ligne. Il en faut un de la même version que Supabase (17), sans
+installation : `embedded-postgres-binaries-windows-amd64` 17.12.0 du projet
+Zonky, sur Maven Central (24 Mo). Un `.jar` s'ouvre comme un `.zip` ; dedans,
+le `.txz` contient les dossiers `bin`, `lib` et `share`. Mets-les où tu veux
+et indique ce dossier dans la variable `JUSTDO_PG` avant de lancer les tests.
+
+`outils_pg.py` prépare cette base comme celle de Supabase (mêmes rôles, mêmes
+droits de départ) et `outils_synchro.py` fait le lien avec l'app : un petit
+serveur qui reconnaît le compte et sait tomber en panne au pire moment.
+
+## L'heure dans les tests
+
 Les tests des rappels fixent l'heure de la page à 15 h et simulent les
 notifications (`HORLOGE`, et `horloge_le` pour choisir aussi la date) : rien
 ne s'affiche à l'écran. `avance(b, 300)` (avec `AVANCE`) fait passer cinq
@@ -99,7 +120,8 @@ Copie un fichier `t_*.py` existant. Les outils communs sont dans
 révision dans `outils_cartes.py` et le pilote de Chrome dans `cdp.py`. Un test se termine par `sys.exit(1)` s'il a vu une
 erreur. Sur la première ligne, `# @reseau` marque un test qui utilise
 Internet, `# @version-1.3.0`, `1.7.0`, `1.9.0` ou `1.10.0` un test qui a
-besoin de cette ancienne version, et `# @seul` un test qui mesure des durées :
-il passe après les autres. Un test long peut être coupé avec `# @parties-3` :
+besoin de cette ancienne version, `# @postgres` un test qui a besoin d'un
+PostgreSQL, et `# @seul` un test qui mesure des durées : il passe après les
+autres. Un test long peut être coupé avec `# @parties-3` :
 le lanceur fait passer ses trois parties en même temps (`if partie(1):`… dans
 le fichier).

@@ -12,6 +12,9 @@ def nb(s):
     return (s or '').replace('\u00a0', ' ').replace('\u202f', ' ')
 
 
+FC = '/rest/v1/rpc/fc_synchro'          # la seule porte des cartes vers le compte
+
+
 def session(n):
     return ("localStorage.setItem('justdo-auth-session',%s);" % J(J({
         'access_token': 'AT' + n, 'refresh_token': 'RT' + n,
@@ -32,10 +35,11 @@ SANS_INTERNET = ('--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , '
 
 
 class Page:
-    def __init__(self, lang='fr', extra='', tel=False, vue='cartes', w=1280, h=900):
+    def __init__(self, lang='fr', extra='', tel=False, vue='cartes', w=1280, h=900, avant=()):
         self.b = b = Browser(w, h, extra=(SANS_INTERNET,))
         mock_supabase(b)
-        for src in (horloge_le('2027-01-04'), AVANCE, ALERTES):
+        self.scripts = (horloge_le('2027-01-04'), AVANCE, ALERTES) + tuple(avant)
+        for src in self.scripts:
             b.call('Page.addScriptToEvaluateOnNewDocument', {'source': src})
         if tel:
             b.mobile(*(tel if isinstance(tel, tuple) else (390, 844)))
@@ -96,8 +100,9 @@ class Page:
         self.va('cartes')
         return id_
 
-    def base(self, espace=None):
-        """Tout ce que contient la base, par magasin."""
+    def base(self, espace=None, brut=False):
+        """Tout ce que contient la base, par magasin. Sans l'etat de la synchro
+        (marques « a envoyer », ou en est l'appareil), sauf si brut."""
         d = self.b.ev(
             "new Promise((ok,ko)=>{const q=indexedDB.open('justdo-cartes');q.onupgradeneeded="
             "()=>q.transaction.abort();q.onerror=e=>{e.preventDefault();ok({});};q.onsuccess=()=>{const d=q.result,o={},n=Array.from(d.objectStoreNames);"
@@ -106,6 +111,9 @@ class Page:
             "()=>{d.close();ok(o);};};})")
         if espace:
             d = {k: [x for x in v if x['o'] == espace] for k, v in d.items()}
+        if not brut:
+            d = {k: [{c: y for c, y in x.items() if c != 'env'} for x in v if x.get('k') != 'synchro']
+                 for k, v in d.items()}
         return d
 
 

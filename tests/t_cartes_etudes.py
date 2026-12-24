@@ -8,7 +8,7 @@ import json
 import sys
 from cdp import Report
 from outils import DEPART_FAIT, FETE_VUE, J, URL, avance, fill, has, partie, sb_calls
-from outils_cartes import C, Page, errs, nb, note, session
+from outils_cartes import C, FC, Page, errs, nb, note, session
 
 r = Report()
 SITE = URL.split('/index')[0].rstrip('/')
@@ -143,7 +143,7 @@ if partie(1):
                    "window.JustDoPomo.get().run];")
         r.check('pendant un focus : 3 minutes de cartes, tout est fait, rien de compte pour les cartes',
                 x[0] == [] and x[1] == 0 and x[2]['rev'] + x[2]['neuves'] == 0 and x[3] is True and
-                [l['p'] for l in d['logs']] == [1, 1, 1] and all(l['ms'] >= 60000 for l in d['logs']), x)
+                [l['f'] & 4 for l in d['logs']] == [4, 4, 4] and all(l['ms'] >= 60000 for l in d['logs']), x)
         r.check('... et l\'ecran de fin n\'en dit rien', 'série' not in pg.t('.fc-fin'), pg.t('.fc-fin'))
         pg.ferme()
         # le Pomodoro valide lui-meme la journee, avec ses minutes a lui
@@ -657,9 +657,10 @@ if partie(4):
                                                                        "(p) => p.name);"), [etat(), b.ev(JOURS)])
         compte('alice')
         r.check('Alice retrouve la sienne', etat() == [AUJ, 1, True], etat())
-        x = json.dumps(sb_calls(b))
-        r.check('rien des cartes ni de leurs jours ne part vers le Cloud', len(x) > 10 and 'cartes-jours' not in x and
-                'Sans compte' not in x and 'ex_' not in x, len(x))
+        # les cartes ont leur propre synchro (t_cartes_synchro.py)
+        x = json.dumps([c for c in sb_calls(b) if c['path'] != FC])
+        r.check('rien des cartes ni de leurs jours dans les donnees habituelles du compte', len(x) > 10 and
+                'cartes-jours' not in x and 'Sans compte' not in x and 'ex_' not in x, len(x))
 
     print('[Sauvegarde et restauration]')
     with Page(extra=planning(controle())) as pg:
@@ -703,13 +704,18 @@ if partie(4):
                    "[...window.JustDoEtudes.paquets(e).values()].map((x) => x.jj), e.jour.n];")
         r.check('restaure (deux fois) : lien, contrôle et serie sont la, sans doublon', x == [
             ['2027-01-04'], True, ['ex_maths'], ['J-10'], 5], x)
-        # fichier fait avec la phase 1 : ni lien, ni jours, ni marque Pomodoro
+        # fichier fait avec la phase 1 : ni lien, ni jours, ni marque Pomodoro,
+        # une seule date par ligne, historique numerote au hasard
         x = json.loads(f)
         x['cartes'].pop('jours')
         for d in x['cartes']['decks']:
             d.pop('ex')
-        for l in x['cartes']['logs']:
-            l.pop('p')
+            d.pop('tx')
+        for c in x['cartes']['cards']:
+            c.pop('tm')
+        for i, l in enumerate(x['cartes']['logs']):
+            l.pop('f')
+            l['id'] = 'h_auhasard%d' % i
         efface()
         restaure(json.dumps(x))
         y = js(pg, "return [D.jours(), [...e.decks.values()].map((p) => p.ex), e.cards.size, e.jour.n];")

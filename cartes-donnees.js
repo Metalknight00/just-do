@@ -1,23 +1,30 @@
 /* ==========================================================================
    Just do - cartes-donnees.js : paquets, cartes et historique
-   Base IndexedDB « justdo-cartes », à part du reste de l'app : rien vers le
-   compte Cloud (la synchro viendra plus tard). Seuls les jours validés pour
-   la série sont dans localStorage : serie.js les lit dès l'ouverture.
+   Base IndexedDB « justdo-cartes », à part du reste de l'app. L'échange avec
+   le compte est dans cartes-synchro.js. Seuls les jours validés pour la série
+   sont dans localStorage : serie.js les lit dès l'ouverture.
 
    Chaque ligne porte son espace o : 'u:<compte>' ou 'local' (sans compte).
    Toute lecture ou écriture se fait dans l'espace en cours ; si le compte
    change entre-temps, l'écriture est refusée.
 
-   decks { o, id, name, subj, chap, ex (contrôle relié, planning.js), cr, ts, del }
-   cards { o, id, k (paquet), q, a, n (ordre), cr, ts, del,
-           st, step, s, d, due, last, reps, laps }   voir cartes-memoire.js
+   decks { o, id, cr, ts, del, name, subj, chap,
+           tx, ex (contrôle relié, planning.js) }
+   cards { o, id, cr, ts, del, k (paquet), q, a, n (ordre),
+           tm, st, step, s, d, due, last, reps, laps }   voir cartes-memoire.js
    logs  { o, id, c (carte), k (paquet), t, r (1 à 4), ms (temps de réponse),
-           j (jours avant la suite), wt (ms si moins d'un jour), vus,
-           av (état avant), s, d (après), x (1 : annulée),
-           p (1 : pendant un Pomodoro) }
-   meta  { o, k: 'opts', neuves, ret, plus }
-   del = date de suppression : la ligne reste, pour pouvoir annuler et, plus
-   tard, prévenir les autres appareils.
+           j (jours avant la suite), wt (ms si moins d'un jour), x (1 : annulée),
+           f (1 : carte nouvelle, + 2 : vue en avance, + 4 : pendant un Pomodoro) ;
+           sur l'appareil où elle est née : vus, av (état avant), s, d (après) }
+   meta  { o, k: 'opts', ts, neuves, ret, plus }, { o, k: 'synchro', ... }
+
+   Une ligne a deux parties, chacune avec sa date : ts pour le texte, tm pour
+   ce qui est appris (tx pour le contrôle d'un paquet). Entre deux versions
+   d'une ligne, la plus récente gagne, partie par partie.
+   del = date de suppression : la ligne reste, pour pouvoir annuler et pour
+   prévenir les autres appareils.
+   env = changée ici, à envoyer au compte. Sa valeur est nouvelle à chaque
+   changement : la synchro n'enlève la marque que si rien n'a bougé depuis.
    ========================================================================== */
 (function () {
   'use strict';
@@ -33,6 +40,11 @@
   const RE_ID = /^[a-z]_[a-z0-9]{6,40}$/;
   const RE_EX = /^ex_\w{1,40}$/;
   const RE_JOUR = /^\d{4}-\d{2}-\d{2}$/;
+  /* la date de chaque partie d'une ligne, et ses champs */
+  const PARTIES = {
+    decks: { ts: ['del', 'name', 'subj', 'chap'], tx: ['ex'] },
+    cards: { ts: ['del', 'k', 'n', 'q', 'a'], tm: ETAT }
+  };
 
   const err = (code) => { const e = new Error(code); e.code = code; return e; };
   const uid = (p) => {
@@ -40,6 +52,14 @@
     crypto.getRandomValues(a);
     return p + '_' + Array.from(a, (x) => x.toString(36).padStart(7, '0')).join('');
   };
+  /* une réponse, c'est une carte et un instant : même nom sur tous les appareils */
+  const idLog = (c, t) => 'h_' + c.slice(2).slice(-30) + t.toString(36);
+  const drapeaux = (av, t, pomo) => (av.st ? 0 : 1) +
+    (av.st === F.REVISION && F.jour(av.due) > F.jour(t) ? 2 : 0) + (pomo ? 4 : 0);
+  /* jamais deux fois la meme valeur dans cet onglet, au hasard d'un onglet a
+     l'autre */
+  let jetons = 0;
+  const jeton = () => (jetons = Math.max(Date.now() + Math.random(), jetons + 0.001));
   function espace() {
     let u = null;
     try { u = window.JustDoAuth && window.JustDoAuth.user(); } catch (e) { /* */ }
@@ -53,15 +73,20 @@
     base = new Promise((ok, ko) => {
       if (!window.indexedDB) { ko(err('stockage')); return; }
       let r;
-      try { r = indexedDB.open(BASE, 1); } catch (e) { ko(err('stockage')); return; }
-      r.onupgradeneeded = () => {
-        const d = r.result;
-        d.createObjectStore('decks', { keyPath: ['o', 'id'] });
-        d.createObjectStore('cards', { keyPath: ['o', 'id'] });
-        const l = d.createObjectStore('logs', { keyPath: ['o', 'id'] });
-        l.createIndex('ot', ['o', 't']);
-        l.createIndex('oc', ['o', 'c']);
-        d.createObjectStore('meta', { keyPath: ['o', 'k'] });
+      try { r = indexedDB.open(BASE, 2); } catch (e) { ko(err('stockage')); return; }
+      r.onupgradeneeded = (ev) => {
+        const d = r.result, t = r.transaction;
+        if (!ev.oldVersion) {
+          d.createObjectStore('decks', { keyPath: ['o', 'id'] });
+          d.createObjectStore('cards', { keyPath: ['o', 'id'] });
+          const l = d.createObjectStore('logs', { keyPath: ['o', 'id'] });
+          l.createIndex('ot', ['o', 't']);
+          l.createIndex('oc', ['o', 'c']);
+          d.createObjectStore('meta', { keyPath: ['o', 'k'] });
+        }
+        /* seules les lignes a envoyer sont dans cet index */
+        ['decks', 'cards', 'meta'].forEach((s) => t.objectStore(s).createIndex('env', ['o', 'env']));
+        if (ev.oldVersion === 1) reprendre(t);
       };
       r.onsuccess = () => {
         const d = r.result;
@@ -75,48 +100,85 @@
     base.catch(() => { base = null; });
     return base;
   }
-  /* fn(tx) lance ses requetes ; tout est ecrit, ou rien */
+  /* Cartes d'avant la synchro : une seule date par ligne, historique numerote
+     au hasard, rien d'envoye */
+  function reprendre(t) {
+    const chaque = (s, f) => {
+      t.objectStore(s).openCursor().onsuccess = (ev) => {
+        const c = ev.target.result;
+        if (!c) return;
+        f(c.value, c);
+        c.continue();
+      };
+    };
+    chaque('decks', (x, c) => c.update(Object.assign(x, { tx: x.ts, env: jeton() })));
+    chaque('cards', (x, c) => c.update(Object.assign(x, { tm: x.ts, env: jeton() })));
+    chaque('meta', (x, c) => c.update(Object.assign(x, { ts: 1, env: jeton() })));
+    chaque('logs', (x, c) => {
+      const id = idLog(x.c, x.t);
+      if (x.id === id) return;
+      c.delete();
+      const n = Object.assign({}, x, { id: id, f: drapeaux(x.av, x.t, x.p) });
+      delete n.p;
+      t.objectStore('logs').put(n);
+    });
+  }
+  const erreur = (e) => (typeof e.code === 'string' ? e
+    : err(e.name === 'QuotaExceededError' ? 'plein' : 'stockage'));
+  /* fn(tx, stop) lance ses requetes ; tout est ecrit, ou rien */
   function tx(stores, mode, fn) {
     return db().then((d) => new Promise((ok, ko) => {
       let t, res, pb = null;
       try { t = d.transaction(stores, mode); } catch (e) { base = null; ko(err('stockage')); return; }
       t.oncomplete = () => ok(typeof res === 'function' ? res() : res);
-      t.onabort = () => ko(pb || err(t.error && t.error.name === 'QuotaExceededError'
-        ? 'plein' : 'stockage'));
-      const stop = (e) => { pb = e; try { t.abort(); } catch (x) { /* deja fini */ } };
-      try { res = fn(t, stop); } catch (e) {
-        stop(typeof e.code === 'string' ? e : err(e.name === 'QuotaExceededError' ? 'plein' : 'stockage'));
-      }
+      t.onabort = () => ko(pb || erreur(t.error || {}));
+      const stop = (e) => { pb = erreur(e); try { t.abort(); } catch (x) { /* deja fini */ } };
+      try { res = fn(t, stop); } catch (e) { stop(e); }
     }));
   }
+  /* suite d'une requete : une erreur dedans annule toute la transaction */
+  const puis = (r, stop, f) => {
+    r.onsuccess = () => { try { f(r.result); } catch (e) { stop(e); } };
+  };
   const de = (o) => IDBKeyRange.bound([o], [o, []]);
   const tout = (t, s, o) => t.objectStore(s).getAll(de(o));
 
-  /* autres onglets de l'app : ils relisent la base */
+  /* ecoute : la base a change sans que cet ecran le sache (autre onglet,
+     synchro), il la relit. ecrits : la personne vient de changer quelque
+     chose ici (cartes-synchro.js). */
   let canal = null;
-  const ecoute = [];
+  const ecoute = [], ecrits = [];
+  const relire = (o) => { if (o === espace()) ecoute.forEach((f) => f()); };
   try {
     canal = new BroadcastChannel(BASE);
-    canal.onmessage = (m) => { if (m.data === espace()) ecoute.forEach((f) => f()); };
+    canal.onmessage = (m) => relire(m.data);
   } catch (e) { /* vieux navigateur */ }
   const prevenir = (o) => { try { if (canal) canal.postMessage(o); } catch (e) { /* */ } };
+  const ecrit = (o) => { prevenir(o); ecrits.forEach((f) => f(o)); };
 
   /* ---------- Nettoyage de ce qui vient d'un fichier ---------- */
-  /* saute les caracteres de controle, garde retours a la ligne et tabulations */
+  /* saute les caracteres de controle, garde retours a la ligne et tabulations.
+     Un emoji s'ecrit avec deux codes : une moitie seule serait refusee par le
+     serveur. */
   const texte = (v) => String(v == null ? '' : v).replace(/\r\n?/g, '\n')
     // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufeff]/g, '').trim();
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufeff]/g, '')
+    .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, (x) => (x.length > 1 ? x : '')).trim();
+  const coupe = (v, n) => texte(texte(v).slice(0, n));
   const nombre = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
-  const date = (v) => (typeof v === 'number' && v > 0 && v < 8.64e15 ? v : 0);
+  const entier = (v, max) => Math.min(max, Math.max(0, Math.round(nombre(v, 0))));
+  const date = (v) => (typeof v === 'number' && v > 0 && v < 8.64e15 ? Math.floor(v) : 0);
+  /* date d'une partie ; ligne d'avant la synchro : celle de la ligne */
+  const datePartie = (x, d) => date(x[d] === undefined ? x.ts : x[d]);
   const objet = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
   function proprePaquet(x) {
     if (!objet(x) || !RE_ID.test(x.id)) return null;
-    const name = texte(x.name).slice(0, NOM_MAX);
+    const name = coupe(x.name, NOM_MAX);
     if (!name) return null;
-    return { id: x.id, name: name, subj: texte(x.subj).slice(0, 60),
-      chap: texte(x.chap).slice(0, 60), ex: RE_EX.test(x.ex) ? x.ex : '',
-      cr: date(x.cr), ts: date(x.ts), del: date(x.del) };
+    return { id: x.id, cr: date(x.cr), ts: date(x.ts), del: date(x.del), name: name,
+      subj: coupe(x.subj, 60), chap: coupe(x.chap, 60), tx: datePartie(x, 'tx'),
+      ex: RE_EX.test(x.ex) ? x.ex : '' };
   }
   const NEUF = { st: 0, step: 0, s: 0, d: 0, due: 0, last: 0, reps: 0, laps: 0 };
   /* etat FSRS lisible, sinon null */
@@ -125,38 +187,39 @@
     if (x.st === 0) return Object.assign({}, NEUF);
     if (![1, 2, 3].includes(x.st) || !(nombre(x.s, 0) > 0) || !(nombre(x.d, 0) >= 1) ||
         x.d > 10 || !date(x.due) || !date(x.last)) return null;
-    return { st: x.st, step: x.step === 1 ? 1 : 0, s: x.s, d: x.d, due: x.due, last: x.last,
-      reps: Math.max(1, Math.round(nombre(x.reps, 1))), laps: Math.max(0, Math.round(nombre(x.laps, 0))) };
+    return { st: x.st, step: x.step === 1 ? 1 : 0, s: x.s, d: x.d, due: date(x.due), last: date(x.last),
+      reps: Math.max(1, entier(x.reps, 1e9)), laps: entier(x.laps, 1e9) };
   }
   function propreCarte(x) {
     if (!objet(x) || !RE_ID.test(x.id) || !RE_ID.test(x.k)) return null;
     const q = texte(x.q), a = texte(x.a);
     if (!q || !a || q.length > Q_MAX || a.length > A_MAX) return null;
-    return Object.assign({ id: x.id, k: x.k, q: q, a: a, n: nombre(x.n, 0), cr: date(x.cr),
-      ts: date(x.ts), del: date(x.del) }, propreEtat(x) || NEUF);
+    return Object.assign({ id: x.id, cr: date(x.cr), ts: date(x.ts), del: date(x.del), k: x.k,
+      q: q, a: a, n: entier(x.n, 1e9), tm: datePartie(x, 'tm') }, propreEtat(x) || NEUF);
   }
   function propreLog(x) {
-    if (!objet(x) || !RE_ID.test(x.id) || !RE_ID.test(x.c) || !RE_ID.test(x.k) ||
+    if (!objet(x) || !RE_ID.test(x.c) || !RE_ID.test(x.k) ||
         !date(x.t) || ![1, 2, 3, 4].includes(x.r)) return null;
-    const av = propreEtat(x.av);
-    if (!av) return null;
-    return { id: x.id, c: x.c, k: x.k, t: x.t, r: x.r, ms: Math.max(0, nombre(x.ms, 0)),
-      j: Math.max(0, nombre(x.j, 0)), wt: Math.max(0, nombre(x.wt, 0)),
-      vus: Math.max(0, nombre(x.vus, 0)), av: av, s: nombre(x.s, 0), d: nombre(x.d, 0),
-      x: x.x ? 1 : 0, p: x.p ? 1 : 0 };
+    const av = propreEtat(x.av), t = date(x.t);
+    const f = [0, 1, 2, 3, 4, 5, 6, 7].includes(x.f) ? x.f : av ? drapeaux(av, t, x.p) : -1;
+    if (f < 0) return null;
+    return Object.assign({ id: idLog(x.c, t), c: x.c, k: x.k, t: t, r: x.r, ms: entier(x.ms, 600000),
+      j: entier(x.j, 99999), wt: entier(x.wt, 864e5), f: f, x: x.x ? 1 : 0 },
+    av ? { vus: entier(x.vus, 1e6), av: av, s: nombre(x.s, 0), d: nombre(x.d, 0) } : null);
   }
+  /* ts : 0 si personne n'a encore rien choisi */
   function propreOpts(x) {
-    const o = objet(x) ? x : {};
+    const o = objet(x) ? x : { ts: 0 };
     const p = objet(o.plus) ? o.plus : {};
-    return { neuves: Math.min(200, Math.max(0, Math.round(nombre(o.neuves, DEF.neuves)))),
+    return { ts: o.ts === undefined ? 1 : date(o.ts), neuves: entier(nombre(o.neuves, DEF.neuves), 200),
       ret: Math.min(0.97, Math.max(0.7, nombre(o.ret, DEF.ret))),
-      plus: { j: nombre(p.j, 0), n: Math.max(0, nombre(p.n, 0)) } };
+      plus: { j: entier(p.j, 1e9), n: entier(p.n, 1e9) } };
   }
 
   /* ---------- Lire un espace ----------
      e = { o, decks: Map, cards: Map, opts, serie (voir plus bas),
            jour: { j, neuves, n, ok, ms, par: paquet -> { neuves, avance } } }
-     avance : cartes revues avant leur date, pour un contrôle */
+     avance : cartes vues avant leur date, pour un contrôle */
   function bilanJour(logs, j) {
     const b = { j: j, neuves: 0, n: 0, ok: 0, ms: 0, par: new Map() };
     logs.forEach((l) => { if (!l.x) compter(b, l, 1); });
@@ -169,10 +232,10 @@
     b.n += s;
     if (l.r > 1) b.ok += s;
     b.ms += s * Math.min(l.ms, 60000);
-    if (!l.av.st) {
+    if (l.f & 1) {
       b.neuves += s;
       p.neuves += s;
-    } else if (l.av.st === F.REVISION && F.jour(l.av.due) > b.j) p.avance += s;
+    } else if (l.f & 2) p.avance += s;
   }
   const jourDe = (e, t) => (e.jour.j === F.jour(t) ? e.jour : bilanJour([], F.jour(t)));
   function debutJour(t) {
@@ -198,13 +261,12 @@
     });
   }
   function garde(e) { if (e.o !== espace()) throw err('compte'); }
-  const range = (e, x) => Object.assign({}, x, { o: e.o });
   const attendre = (f) => { try { return f(); } catch (x) { return Promise.reject(x); } };
 
   /* ---------- Ecrire ---------- */
   /* date d'un changement : toujours apres la precedente, meme si l'horloge
      de l'appareil a recule */
-  const apres = (x) => Math.max(Date.now(), ((x && x.ts) || 0) + 1);
+  const apres = (d) => Math.max(Date.now(), (d || 0) + 1);
   /* demande au navigateur de ne pas effacer la base s'il manque de place */
   let demande = false;
   function garderBase() {
@@ -213,47 +275,87 @@
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
     catch (e) { /* */ }
   }
-  function ecrire(e, store, L) {
+  /* Change des lignes. M : identifiant -> f(v), v etant la ligne telle qu'elle
+     est dans la base a cet instant : la synchro ou un autre onglet a pu la
+     changer depuis la lecture. f renvoie la nouvelle, ou null : pas touche.
+     neuves : lignes a ajouter. */
+  function changer(e, store, M, neuves) {
     return attendre(() => {
       garde(e);
-      return tx([store], 'readwrite', (t) => {
+      const out = [];
+      return tx([store], 'readwrite', (t, stop) => {
         const s = t.objectStore(store);
-        L.forEach((x) => s.put(x));
+        const poser = (x) => {
+          const n = Object.assign({}, x, { o: e.o, env: jeton() });
+          s.put(n);
+          out.push(n);
+        };
+        (neuves || []).forEach(poser);
+        M.forEach((f, id) => puis(s.get([e.o, id]), stop, (v) => {
+          const n = f(v);
+          if (n) poser(n);
+        }));
       }).then(() => {
-        if (store !== 'meta') L.forEach((x) => e[store].set(x.id, x));
-        prevenir(e.o);
-        return L;
+        out.forEach((x) => e[store].set(x.id, x));
+        ecrit(e.o);
+        return out;
       });
     });
   }
+  const une = (e, store, id, f) => changer(e, store, new Map([[id, f]])).then((L) => L[0]);
   function paquet(e, x) {
-    const now = Date.now();
-    const vieux = x.id && e.decks.get(x.id);
-    const p = proprePaquet(Object.assign({ id: uid('d'), cr: now }, vieux, x, { ts: apres(vieux) }));
-    if (!p) return Promise.reject(err('vide'));
+    const id = x.id || uid('d');
     garderBase();
-    return ecrire(e, 'decks', [range(e, p)]).then((L) => L[0]);
+    return une(e, 'decks', id, (v) => {
+      if (x.id && !v) throw err('absent');
+      const p = proprePaquet(Object.assign({ id: id, cr: Date.now(), tx: 0 }, v, x,
+        { id: id, del: 0, ts: apres(v && v.ts) }));
+      if (!p) throw err('vide');
+      if (p.ex !== (v ? v.ex : '')) p.tx = apres(p.tx);
+      return p;
+    });
   }
   /* les paquets ids, et eux seuls, sont relies au contrôle ex */
   function relier(e, ex, ids) {
-    const L = [];
+    const M = new Map();
+    const voulu = (p) => (ids.includes(p.id) ? ex : p.ex === ex ? '' : p.ex);
     e.decks.forEach((p) => {
-      const v = !p.del && ids.includes(p.id) ? ex : p.ex === ex ? '' : p.ex || '';
-      if (!p.del && v !== (p.ex || '')) L.push(range(e, Object.assign({}, p, { ex: v, ts: apres(p) })));
+      if (!p.del && voulu(p) !== p.ex) {
+        M.set(p.id, (v) => (!v || voulu(v) === v.ex ? null
+          : Object.assign({}, v, { ex: voulu(v), tx: apres(v.tx) })));
+      }
     });
-    return L.length ? ecrire(e, 'decks', L) : Promise.resolve(L);
+    return M.size ? changer(e, 'decks', M) : Promise.resolve([]);
   }
-  /* texte d'une carte, sans toucher a ce qu'elle a appris */
-  function corriger(e, id, q, a) {
-    const c = e.cards.get(id);
-    const n = c && propreCarte(Object.assign({}, c, { q: q, a: a, ts: apres(c) }));
-    if (!n) return Promise.reject(err('vide'));
-    return ecrire(e, 'cards', [range(e, n)]).then((L) => L[0]);
-  }
+  /* texte d'une carte, sans toucher a ce qu'elle a appris ; supprimee ailleurs
+     entre-temps, elle revient */
+  const corrigee = (x) => (v) => {
+    const n = v && propreCarte(Object.assign({}, v, x, { del: 0, ts: apres(v.ts) }));
+    if (!n) throw err(v ? 'vide' : 'absent');
+    return n;
+  };
+  const corriger = (e, id, q, a) => une(e, 'cards', id, corrigee({ q: q, a: a }));
   function supprimer(e, store, id, on) {
-    const x = e[store].get(id);
-    if (!x) return Promise.reject(err('absent'));
-    return ecrire(e, store, [Object.assign({}, x, { del: on ? Date.now() : 0, ts: apres(x) })]);
+    /* la suppression d'un paquet vient apres ses cartes : voir ranimer() */
+    let fin = 0;
+    if (on && store === 'decks') e.cards.forEach((c) => { if (c.k === id && c.ts > fin) fin = c.ts; });
+    return une(e, store, id, (v) => {
+      if (!v) throw err('absent');
+      return Object.assign({}, v, { del: on ? Date.now() : 0, ts: Math.max(fin, apres(v.ts)) });
+    });
+  }
+  /* Paquet supprime sur un appareil, alors qu'une carte y a ete ajoutee ou
+     corrigee plus tard sur un autre : il revient, sinon elle serait perdue
+     sans que personne le voie. Tous les appareils arrivent au meme resultat. */
+  function ranimer(e) {
+    const max = new Map();
+    e.cards.forEach((c) => {
+      const p = c.del ? null : e.decks.get(c.k);
+      if (p && p.del && c.ts > Math.max(p.ts, max.get(p.id) || 0)) max.set(p.id, c.ts);
+    });
+    if (!max.size) return Promise.resolve([]);
+    return changer(e, 'decks', new Map(Array.from(max, ([id, ts]) => [id, (v) => (v && v.del && ts > v.ts
+      ? Object.assign({}, v, { del: 0, ts: ts }) : null)])));
   }
   /* L : [{ q, a }], maj : [{ id, a }] (reponse remplacee), en une fois */
   function ajouter(e, k, L, maj) {
@@ -264,20 +366,24 @@
       const now = Date.now();
       let n = 0;
       e.cards.forEach((c) => { if (c.n > n) n = c.n; });
-      const out = L.map((x) => propreCarte(Object.assign({}, NEUF, { id: uid('c'), k: k, q: x.q,
-        a: x.a, n: ++n, cr: now, ts: now }))).filter(Boolean);
-      (maj || []).forEach((m) => {
-        const c = e.cards.get(m.id);
-        const x = c && propreCarte(Object.assign({}, c, { a: m.a, ts: apres(c) }));
-        if (x) out.push(x);
-      });
       garderBase();
-      return ecrire(e, 'cards', out.map((x) => range(e, x)));
+      return changer(e, 'cards', new Map((maj || []).map((m) => [m.id, corrigee({ a: m.a })])),
+        L.map((x) => propreCarte(Object.assign({}, NEUF, { id: uid('c'), k: k, q: x.q, a: x.a,
+          n: ++n, cr: now, ts: now, tm: 0 }))).filter(Boolean));
     });
   }
   function options(e, o) {
-    const n = propreOpts(Object.assign({}, e.opts, o));
-    return ecrire(e, 'meta', [Object.assign({ o: e.o, k: 'opts' }, n)]).then(() => { e.opts = n; });
+    return attendre(() => {
+      garde(e);
+      let n;
+      return tx(['meta'], 'readwrite', (t, stop) => {
+        const s = t.objectStore('meta');
+        puis(s.get([e.o, 'opts']), stop, (v) => {
+          n = Object.assign(propreOpts(Object.assign({}, v || e.opts, o)), { ts: apres(v && v.ts) });
+          s.put(Object.assign({ o: e.o, k: 'opts', env: jeton() }, n));
+        });
+      }).then(() => { e.opts = n; ecrit(e.o); });
+    });
   }
 
   /* ---------- Reviser ---------- */
@@ -383,26 +489,26 @@
       const r = F.noter(c, g, t, reglage(e));
       const av = {};
       ETAT.forEach((k) => { av[k] = c[k]; });
-      const n = Object.assign({}, c, r.etat, { ts: apres(c) });
-      const l = { o: e.o, id: uid('h'), c: id, k: c.k, t: t, r: g,
-        ms: Math.max(0, Math.min(600000, Math.round(ms || 0))), j: r.j, wt: r.ms, vus: r.vus,
-        av: av, s: n.s, d: n.d, x: 0, p: pomo ? 1 : 0 };
+      const l = { o: e.o, id: idLog(id, t), c: id, k: c.k, t: t, r: g,
+        ms: Math.max(0, Math.min(600000, Math.round(ms || 0))), j: r.j, wt: r.ms,
+        f: drapeaux(av, t, pomo), x: 0, vus: r.vus, av: av, s: r.etat.s, d: r.etat.d };
+      let n;
       return tx(['cards', 'logs'], 'readwrite', (tr, stop) => {
         const s = tr.objectStore('cards');
-        s.get([e.o, id]).onsuccess = (ev) => {
-          const v = ev.target.result;
-          /* deja changee dans un autre onglet : on ne l'ecrase pas */
-          if (!v || v.ts !== c.ts || v.reps !== c.reps || v.del) { stop(err('conflit')); return; }
+        puis(s.get([e.o, id]), stop, (v) => {
+          /* deja revue ailleurs (autre onglet, autre appareil) : on ne l'ecrase pas */
+          if (!v || v.tm !== c.tm || v.del) throw err('conflit');
+          n = Object.assign({}, v, r.etat, { tm: Math.max(t, v.tm + 1), env: jeton() });
           s.put(n);
           tr.objectStore('logs').put(l);
-        };
+        });
       }).then(() => {
         e.cards.set(id, n);
         e.jour = jourDe(e, t);
         compter(e.jour, l, 1);
         chronometrer(e, l, 1);
         validerJour(e, t);
-        prevenir(e.o);
+        ecrit(e.o);
         return l;
       });
     });
@@ -414,20 +520,20 @@
       garde(e);
       const c = e.cards.get(l.c);
       if (!c) throw err('absent');
-      const n = Object.assign({}, c, l.av, { ts: apres(c) });
+      let n;
       return tx(['cards', 'logs'], 'readwrite', (tr, stop) => {
         const s = tr.objectStore('cards');
-        s.get([e.o, c.id]).onsuccess = (ev) => {
-          const v = ev.target.result;
-          if (!v || v.reps !== c.reps || v.last !== l.t) { stop(err('conflit')); return; }
+        puis(s.get([e.o, c.id]), stop, (v) => {
+          if (!v || v.tm !== c.tm || v.last !== l.t) throw err('conflit');
+          n = Object.assign({}, v, l.av, { tm: apres(v.tm), env: jeton() });
           s.put(n);
           tr.objectStore('logs').put(Object.assign({}, l, { x: 1 }));
-        };
+        });
       }).then(() => {
         e.cards.set(c.id, n);
         compter(e.jour, l, -1);
         chronometrer(e, l, -1);
-        prevenir(e.o);
+        ecrit(e.o);
         return n;
       });
     });
@@ -464,7 +570,7 @@
     return e.serie;
   }
   function chronometrer(e, l, s) {
-    if (l.x || l.p) return;
+    if (l.x || l.f & 4) return;
     const d = dk(l.t);
     if (e.serie.d !== d) {
       if (s < 0) return;
@@ -472,11 +578,12 @@
     }
     e.serie.par.set(l.c, (e.serie.par.get(l.c) || 0) + s * l.ms);
   }
-  function tempsSerie(e, t) {
+  function cumul(s) {
     let n = 0;
-    if (e.serie.d === dk(t)) e.serie.par.forEach((ms) => { n += Math.min(ms, PAR_CARTE); });
+    s.par.forEach((ms) => { n += Math.min(ms, PAR_CARTE); });
     return n;
   }
+  const tempsSerie = (e, t) => (e.serie.d === dk(t) ? cumul(e.serie) : 0);
   function lireJours() {
     try {
       const x = JSON.parse(localStorage.getItem(K_JOURS));
@@ -484,7 +591,7 @@
     } catch (e) { return {}; }
   }
   const propresJours = (L) => Array.from(new Set((Array.isArray(L) ? L : [])
-    .filter((d) => RE_JOUR.test(d)))).sort();
+    .filter((d) => RE_JOUR.test(d) && dk(new Date(d + 'T12:00:00').getTime()) === d))).sort();
   const joursDe = (o) => propresJours(lireJours()[marque(o)]);
   /* L ajoutes a l'espace o ; L = null : on les oublie */
   function noterJours(o, L) {
@@ -498,7 +605,7 @@
      sait pas encore qui c'est : rien. */
   const jours = () => (window.JustDoAuth ? joursDe(espace()) : []);
   let aAnnoncer = '';
-  function validerJour(e, t) {
+  function validerJour(e, t, muet) {
     const d = dk(t);
     if (joursDe(e.o).includes(d)) return;
     const ms = tempsSerie(e, t);
@@ -508,7 +615,25 @@
       if (c.rev + c.neuves) return;
     }
     noterJours(e.o, [d]);
-    aAnnoncer = d;
+    if (!muet) aAnnoncer = d;
+  }
+  /* Des réponses de ces jours sont arrivées d'un autre appareil : 3 minutes sur
+     le téléphone et 2 sur le PC font bien 5 minutes. Un jour passé ne se
+     rattrape qu'avec ces 5 minutes : on ne sait plus ce qui était prévu.
+     Aucune réponse reçue : rien ne se valide (cartes supprimées ailleurs). */
+  function rattraper(e, L, t) {
+    const q = [];
+    return tx(['logs'], 'readonly', (tr) => {
+      const ix = tr.objectStore('logs').index('ot'), deja = joursDe(e.o);
+      L.forEach((d) => {
+        if (deja.includes(d)) return;
+        const a = new Date(d + 'T00:00:00').getTime();
+        q.push([d, ix.getAll(IDBKeyRange.bound([e.o, a], [e.o, F.plusJours(a, 1)]))]);
+      });
+    }).then(() => {
+      noterJours(e.o, q.filter((x) => cumul(tempsDe(x[1].result, x[0])) >= SEANCE).map((x) => x[0]));
+      if (L.includes(dk(t))) validerJour(e, t, true);
+    });
   }
   /* le jour qui vient d'être validé, une seule fois : l'écran l'annonce */
   function annoncer() { const d = aAnnoncer; aAnnoncer = ''; return d; }
@@ -650,10 +775,11 @@
       STORES.forEach((s) => { r[s] = tout(t, s, o); });
     }).then(() => {
       if (espace() !== o) throw err('compte');
-      const sans = (x) => { const y = Object.assign({}, x); delete y.o; return y; };
+      const sans = (x) => { const y = Object.assign({}, x); delete y.o; delete y.env; return y; };
       if (!r.decks.result.length) return null;
       return { v: 1, de: marque(o), decks: r.decks.result.map(sans), cards: r.cards.result.map(sans),
-        logs: r.logs.result.map(sans), opts: propreOpts(r.meta.result[0]), jours: joursDe(o) };
+        logs: r.logs.result.map(sans), opts: propreOpts(r.meta.result.find((x) => x.k === 'opts')),
+        jours: joursDe(o) };
     });
   }
   /* Fichier -> contenu verifie, ou null s'il n'y a pas de cartes dedans.
@@ -671,46 +797,57 @@
       perdues: x.cards.length - c.size,
       n: Array.from(c.values()).filter((y) => !y.del && !d.get(y.k).del).length };
   }
-  /* De deux versions d'une meme ligne, la plus recente. Supprimee d'un seul
-     cote : elle revient, telle qu'elle etait en dernier. */
-  function recente(y, x) {
+  /* Deux versions d'une meme ligne : la plus recente, partie par partie. A
+     egalite de dates, x (le serveur fait pareil : il garde la sienne). */
+  function reunies(s, y, x) {
+    const r = Object.assign({}, y), P = PARTIES[s];
+    Object.keys(P).forEach((d) => {
+      if (x[d] < y[d]) return;
+      [d].concat(P[d]).forEach((k) => { r[k] = x[k]; });
+    });
+    return r;
+  }
+  /* y : la ligne d'ici, x : celle du fichier. Supprimee d'un seul cote : elle
+     revient, telle qu'elle etait en dernier. Rien de neuf : y elle-meme. */
+  function recente(s, y, x) {
     if (!y) return x;
-    const r = y.ts >= x.ts ? y : x;
-    return r.del && !(y.del && x.del) ? Object.assign({}, r, { del: 0, ts: apres(r) }) : r;
+    const r = reunies(s, x, y);
+    const revient = r.del && !(y.del && x.del);
+    if (revient) { r.del = 0; r.ts = apres(r.ts); }
+    return revient || Object.keys(PARTIES[s]).some((d) => r[d] !== y[d]) ? r : y;
   }
   /* Ajoute des lignes a l'espace o, dans la transaction t. Rien n'est retire,
      rien n'est double. L : { decks, cards, logs } (lignes), opts */
-  function reunir(t, o, L) {
-    ['decks', 'cards'].forEach((s) => {
-      const st = t.objectStore(s);
-      st.getAll(de(o)).onsuccess = (ev) => {
-        const la = new Map(ev.target.result.map((x) => [x.id, x]));
-        L[s].forEach((x) => {
-          const y = la.get(x.id), r = recente(y, x);
-          if (r !== y) st.put(Object.assign({}, r, { o: o }));
-        });
-      };
-    });
-    const lg = t.objectStore('logs');
-    lg.getAll(de(o)).onsuccess = (ev) => {
-      const la = new Map(ev.target.result.map((x) => [x.id, x]));
+  function reunir(t, stop, o, L) {
+    puis(tout(t, 'logs', o), stop, (V) => {
+      const lg = t.objectStore('logs'), la = new Map(V.map((x) => [x.id, x])), vues = new Set();
       L.logs.forEach((x) => {
         const y = la.get(x.id);
-        if (!y || (x.x && !y.x)) lg.put(Object.assign({}, x, { o: o }));
+        if (y && (y.x || !x.x)) return;
+        lg.put(Object.assign({}, x, y, { o: o, x: x.x }));
+        vues.add(x.c);
       });
-    };
-    if (!L.opts) return;
+      ['decks', 'cards'].forEach((s) => puis(tout(t, s, o), stop, (W) => {
+        const st = t.objectStore(s), ici = new Map(W.map((x) => [x.id, x]));
+        L[s].forEach((x) => {
+          const y = ici.get(x.id), r = recente(s, y, x);
+          /* une carte part avec son historique : s'il a change, elle aussi */
+          if (r !== y || vues.has(x.id)) st.put(Object.assign({}, r, { o: o, env: jeton() }));
+        });
+      }));
+    });
+    if (!L.opts || !L.opts.ts) return;
     const mt = t.objectStore('meta');
-    mt.get([o, 'opts']).onsuccess = (ev) => {
-      if (!ev.target.result) mt.put(Object.assign({}, L.opts, { o: o, k: 'opts' }));
-    };
+    puis(mt.get([o, 'opts']), stop, (v) => {
+      if (!v) mt.put(Object.assign({}, L.opts, { o: o, k: 'opts', env: jeton() }));
+    });
   }
   /* v = resultat de verifier(), o = l'espace montre a la personne */
   function restaurer(v, o) {
     return attendre(() => {
       if (o !== espace()) throw err('compte');
-      return tx(STORES, 'readwrite', (t) => reunir(t, o, v))
-        .then(() => { noterJours(o, v.jours); garderBase(); prevenir(o); return v.n; });
+      return tx(STORES, 'readwrite', (t, stop) => reunir(t, stop, o, v))
+        .then(() => { noterJours(o, v.jours); garderBase(); ecrit(o); return v.n; });
     });
   }
   /* D'ou viennent les cartes d'un fichier : '' (ce compte, ou sans compte),
@@ -739,18 +876,16 @@
      pour n'en perdre aucun si l'app se ferme entre les deux. */
   function deplacer(d, o) {
     noterJours(o, joursDe(d));
-    return tx(STORES, 'readwrite', (t) => {
+    return tx(STORES, 'readwrite', (t, stop) => {
       const L = {};
-      STORES.forEach((s, i) => {
-        tout(t, s, d).onsuccess = (ev) => {
-          L[s] = ev.target.result;
-          if (i < STORES.length - 1) return;
-          L.opts = L.meta.find((x) => x.k === 'opts');
-          reunir(t, o, L);
-          STORES.forEach((x) => t.objectStore(x).delete(de(d)));
-        };
-      });
-    }).then(() => { noterJours(d, null); prevenir(o); prevenir(d); });
+      STORES.forEach((s, i) => puis(tout(t, s, d), stop, (V) => {
+        L[s] = V;
+        if (i < STORES.length - 1) return;
+        L.opts = L.meta.find((x) => x.k === 'opts');
+        reunir(t, stop, o, L);
+        STORES.forEach((x) => t.objectStore(x).delete(de(d)));
+      }));
+    }).then(() => { noterJours(d, null); ecrit(o); prevenir(d); });
   }
   /* Les ranger dans le compte connecte, a la demande de la personne */
   function adopter() {
@@ -779,7 +914,12 @@
     annoncer: annoncer, analyser: analyser,
     trier: trier, cle: cle, exporter: exporter, verifier: verifier, restaurer: restaurer,
     autres: autres, adopter: adopter, rendre: rendre, provenance: provenance,
-    change: (f) => ecoute.push(f),
-    MAX: { q: Q_MAX, a: A_MAX, nom: NOM_MAX, cartes: IMPORT_MAX }
+    change: (f) => ecoute.push(f), apresEcrit: (f) => ecrits.push(f),
+    MAX: { q: Q_MAX, a: A_MAX, nom: NOM_MAX, cartes: IMPORT_MAX },
+    /* pour cartes-synchro.js seulement */
+    interne: { STORES: STORES, ETAT: ETAT, tx: tx, puis: puis, err: err, idLog: idLog, dk: dk,
+      proprePaquet: proprePaquet, propreCarte: propreCarte, propreOpts: propreOpts, reunies: reunies,
+      ranimer: ranimer, rattraper: rattraper, joursDe: joursDe, noterJours: noterJours, jeton: jeton,
+      relire: (o) => { prevenir(o); relire(o); } }
   };
 })();

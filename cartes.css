@@ -35,6 +35,9 @@
 .fc-deck svg { color: var(--mut); }
 .fc-regl { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; justify-self: center;
   color: var(--mut); font-size: 14px; }
+.fc-sync { justify-self: center; min-height: 36px; padding: 4px 10px; color: var(--mut); font-size: 13px;
+  line-height: 1.45; text-align: center; text-wrap: balance; }
+.fc-sync[hidden] { display: none; }
 .fc-vide { padding: 28px 16px; text-align: center; color: var(--mut); }
 
 .fc-start { display: grid; justify-items: center; gap: 12px; padding: 34px 22px; text-align: center; margin: 0; }

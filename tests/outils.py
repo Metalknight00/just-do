@@ -244,6 +244,10 @@ MOCK_JS = r"""
         path === '/rest/v1/rpc/push_delete')
       return Promise.resolve(new Response(null, { status: 204 }));
     if (path === '/rest/v1/rpc/push_test') return J(200, true);
+    // Cartes de revision (cartes-synchro.js) : un compte sans aucune carte.
+    // Le vrai echange est teste avec PostgreSQL (t_cartes_synchro.py).
+    if (path === '/rest/v1/rpc/fc_synchro')
+      return J(200, { heure: Date.now(), rev: 0, suite: false, paquets: [], cartes: [] });
     if (path === '/rest/v1/rpc/push_plan_set')
       return J(200, s.plan === 'off' ? 'off'
         : String(JSON.parse(init.body || '{}').p_events.length));

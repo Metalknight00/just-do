@@ -12,7 +12,7 @@ from cdp import Report
 from fsrs_reference import CARTES
 from outils import (DEPART_FAIT, FETE_VUE, J, URL, avance, fill, has, partie,
                     sb_calls, text)
-from outils_cartes import C, JOUR, Page, errs, nb, note, session
+from outils_cartes import C, FC, JOUR, Page, errs, nb, note, session
 
 r = Report()
 
@@ -438,6 +438,7 @@ if partie(4):
                 len([y for y in d['cards'] if y['o'] == 'u:bob'] or
                     [y for y in d['cards'] if y['o'] == 'u:u-bob']) == 2,
                 sorted(set(y['o'] for y in d['cards'])))
+        b.until("JustDoCartesSynchro.etat().s==='ok'", 8)
         compte('alice')
         x = pg.t('#cartes-view')
         r.check('Alice retrouve les siennes, et rien d\'autre', 'Paquet Alice' in x and
@@ -467,10 +468,16 @@ if partie(4):
         r.check('deconnexion : rien n\'est montre, on dit ou elles sont', not has(b, '.fc-deck') and
                 'rangées dans un compte' in x, x)
 
-        print('[Rien ne part vers le compte Cloud]')
-        appels = json.dumps(sb_calls(b))
-        r.check('aucun envoi ne contient de carte', len(appels) > 10 and 'secret-alice' not in appels and
-                'Paquet Alice' not in appels and '"decks"' not in appels, len(appels))
+        print('[Les cartes ne partent que par leur synchro]')
+        L = sb_calls(b)
+        fc = [json.loads(c['body'])['p'] for c in L if c['path'] == FC]
+        appels = json.dumps([c for c in L if c['path'] != FC])
+        r.check('aucune carte dans les donnees habituelles du compte', len(appels) > 10 and 'secret-alice' not in
+                appels and 'Paquet Alice' not in appels and '"decks"' not in appels, len(appels))
+        x = {n: json.dumps([p for p in fc if p['pour'] == 'u-' + n]) for n in ('alice', 'bob')}
+        r.check('chaque compte n\'envoie que les siennes', 'secret-alice' in x['alice'] and '"s1"' in x['bob'] and
+                '"s1"' not in x['alice'] and 'lice' not in x['bob'] and {p['pour'] for p in fc} ==
+                {'u-alice', 'u-bob'}, x)
 
         print('[Deux fenetres ouvertes]')
         compte('alice')
@@ -808,7 +815,10 @@ if partie(6):
         x = pg.t('#cartes-view')
         r.check('l\'onglet Cartes, reste ouvert derriere, les montre aussitot', 'Paquet Bob' in x and
                 'Sans compte' in x, x)
-        r.check('aucune carte envoyee', 'Paquet Bob' not in json.dumps(sb_calls(b)))
+        b.wait(2)
+        x = sb_calls(b)
+        r.check('aucune carte envoyee apres la suppression', not [c for c in x[n:] if c['path'] == FC] and
+                'Paquet Bob' not in json.dumps([c for c in x if c['path'] != FC]), len(x) - n)
 
         # panne (ou app fermee) pendant le deplacement : rien n'est perdu
         compte('carl')

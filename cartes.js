@@ -3,7 +3,7 @@
    Onglet Focus > Cartes : paquets, liste d'un paquet, ajout, import d'une
    liste, révision. Les données sont dans cartes-donnees.js, le calcul des
    dates dans cartes-memoire.js, le lien avec les contrôles et l'accueil dans
-   cartes-etudes.js.
+   cartes-etudes.js, l'échange avec le compte dans cartes-synchro.js.
    Paquet et révision s'ouvrent en fenêtre (plein écran sur téléphone) : le
    retour Android et Échap les ferment, comme partout dans l'app.
    ========================================================================== */
@@ -54,12 +54,14 @@
     plein: t('Plus assez de place sur l\'appareil. Rien n\'a été enregistré.',
       'Not enough space on this device. Nothing was saved.'),
     compte: t('Le compte a changé. Rouvre l\'onglet Cartes.', 'The account changed. Open the Cards tab again.'),
-    conflit: t('Cette carte vient de changer dans une autre fenêtre.', 'This card just changed in another window.')
+    conflit: t('Cette carte vient de changer ailleurs (autre fenêtre ou autre appareil).',
+      'This card just changed elsewhere (another window or device).')
   }[e && e.code] || t('Ça n\'a pas marché. Rien n\'a été modifié.', 'That did not work. Nothing was changed.'));
 
   let E = null;                       /* l'espace lu (cartes-donnees.js) */
   let extra = { local: 0, paquets: 0, ailleurs: false };
-  let lecture = null;
+  let lecture = null, relecture = false;
+  let perime = false;                 /* la base a changé pendant une révision */
   const vue = () => document.getElementById('cartes-view');
   const ouverte = () => { const v = vue(); return !!v && !v.classList.contains('hidden'); };
 
@@ -96,14 +98,17 @@
   function relire() {
     if (lecture) return lecture;
     lecture = Promise.all([D.lire(), D.autres()]).then((r) => {
+      lecture = null;
+      if (relecture) { relecture = false; return relire(); }
       E = r[0];
       extra = r[1];
-      lecture = null;
+      perime = false;
       if (ouverte()) accueil();
       document.dispatchEvent(new CustomEvent('justdo:cartes'));
       return E;
     }, (e) => {
       lecture = null;
+      relecture = false;
       E = null;
       if (e && e.code === 'compte') return relire();
       const v = vue();
@@ -150,6 +155,11 @@
       h += '<div class="fc-info"><p>' + t('Des cartes sont rangées dans un compte. Connecte-toi pour ' +
         'les retrouver.', 'Some cards are stored in an account. Log in to find them.') + '</p></div>';
     }
+    if (!L.length && cherche()) {
+      v.innerHTML = h + '<p class="fc-vide">' + t('On cherche tes cartes dans ton compte…',
+        'Looking for your cards in your account…') + '</p></div>';
+      return;
+    }
     if (!L.length) {
       h += '<div class="card fc-start"><div class="fc-pile" aria-hidden="true"><i></i><i></i><i>?</i></div><h3>' +
         t('Apprends une fois, retiens longtemps', 'Learn once, remember for long') + '</h3><p>' +
@@ -158,7 +168,7 @@
           'again just before you forget it.') + '</p>' +
         '<button type="button" class="primary" data-a="nouveau">' + t('Créer un paquet', 'Create a deck') +
         '</button><button type="button" class="ghost" data-a="import">' + t('Coller une liste', 'Paste a list') +
-        '</button></div></div>';
+        '</button></div>' + ligneSynchro() + '</div>';
       v.innerHTML = h;
       return;
     }
@@ -184,9 +194,47 @@
         I.fleche + '</button></li>';
     }).join('');
     h += '</ul><button type="button" class="fc-regl" data-a="regl">' + I.regl +
-      t('Réglages des cartes', 'Card settings') + '</button></div>';
+      t('Réglages des cartes', 'Card settings') + '</button>' + ligneSynchro() + '</div>';
     v.innerHTML = h;
   }
+  /* ---------- La synchro (cartes-synchro.js) ---------- */
+  const synchro = () => window.JustDoCartesSynchro && window.JustDoCartesSynchro.etat();
+  /* premier échange pas encore fini : peut-être que des cartes arrivent */
+  const cherche = () => { const s = synchro(); return !!s && !s.vu && (s.s === '' || s.s === 'cours'); };
+  function texteSynchro() {
+    const s = synchro();
+    if (!s) {
+      return E.o === 'local' ? t('Connecte-toi pour avoir tes cartes sur tous tes appareils',
+        'Log in to get your cards on all your devices') : '';
+    }
+    const reste = s.n ? t(pl(s.n, 'changement attend', 'changements attendent'), nf(s.n) +
+      (s.n === 1 ? ' change waiting' : ' changes waiting')) : '';
+    const x = {
+      cours: t('Synchronisation…', 'Syncing…'),
+      ok: t('À jour dans ton compte', 'Up to date in your account'),
+      net: t('Hors ligne', 'Offline') + (reste ? t(' : ', ': ') + reste : ''),
+      panne: t('La synchro ne répond pas. Tes cartes sont bien sur cet appareil.',
+        'Sync is not responding. Your cards are safe on this device.'),
+      horloge: t('L\'heure de cet appareil est fausse : la synchro attend. Règle-la, puis touche ici.',
+        'This device\'s clock is wrong, so sync is paused. Fix it, then tap here.'),
+      complet: t('Plus de place dans ton compte pour tes cartes : les dernières restent sur cet appareil.',
+        'No more room for your cards in your account: the latest ones stay on this device.'),
+      appareil: t('Plus assez de place sur cet appareil : la synchro attend.',
+        'Not enough space on this device: sync is paused.')
+    }[s.s] || '';
+    return x + (s.refus ? ' ' + t('(' + pl(s.refus, 'carte n\'a', 'cartes n\'ont') + ' pas pu partir)',
+      '(' + cartes(s.refus) + ' could not be sent)') : '');
+  }
+  const ligneSynchro = () => '<button type="button" class="fc-sync" data-a="synchro"' + (texteSynchro() ? '' : ' hidden') +
+    '>' + esc(texteSynchro()) + '</button>';
+  document.addEventListener('justdo:cartes-synchro', () => {
+    const v = vue(), b = v && v.querySelector('.fc-sync');
+    if (!E || !ouverte()) return;
+    /* « on cherche tes cartes » n'a pas cette ligne : l'écran se refait */
+    if (!b) { if (!cherche()) accueil(); return; }
+    b.textContent = texteSynchro();
+    b.hidden = !b.textContent;
+  });
   const minutes = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? t('moins d\'1 min', 'under 1 min') : m + ' min'; };
   /* quand il y aura de nouveau quelque chose : demain (nouvelles cartes), le
      dernier tour avant un contrôle, ou la prochaine carte a revoir */
@@ -519,6 +567,13 @@
     };
     /* voulue : la carte d'une reponse annulee, a remontrer tout de suite */
     const suite = (voulue) => {
+      /* la synchro a apporté du nouveau : on relit avant de choisir la carte */
+      if (perime && !lecture) {
+        perime = false;
+        occupe = true;
+        relire().then(() => { occupe = false; if (d.open) suite(voulue && E && E.cards.get(voulue.id)); });
+        return;
+      }
       if (!E) { d.close(); return; }
       c = voulue || D.suivante(E, k, Date.now());
       retourne = false;
@@ -619,6 +674,7 @@
     });
     d.addEventListener('close', () => {
       c = null;
+      if (perime) relire();
       majTout();
       /* la fete de la serie passerait derriere la fenetre : on attend sa fermeture */
       const j = D.annoncer();
@@ -682,6 +738,10 @@
       else if (a === 'import') importer(null);
       else if (a === 'rev') reviser(null);
       else if (a === 'regl') reglages();
+      else if (a === 'synchro') {
+        if (synchro()) window.JustDoCartesSynchro.maintenant();
+        else window.justdoOpenAccount();
+      }
       else if (a === 'adopter') {
         b.disabled = true;
         D.adopter().then(() => relire()).then(() => dire(t('Cartes rangées dans ton compte', 'Cards moved to your account')),
@@ -695,7 +755,11 @@
     verifierCompte();
     if (E && ouverte() && !document.querySelector('dialog[open]')) accueil();
   });
-  D.change(() => { if (E && !document.querySelector('dialog.fc-rev[open]')) relire(); });
+  D.change(() => {
+    if (lecture) relecture = true;      /* celle en cours est deja depassee */
+    else if (document.querySelector('dialog.fc-rev[open]')) perime = true;
+    else if (E) relire();
+  });
 
   /* pour cartes-etudes.js */
   window.JustDoCartesUI = {
@@ -714,6 +778,7 @@
       verifierCompte();
       if (E) accueil();
       relire();
+      if (window.JustDoCartesSynchro) window.JustDoCartesSynchro.ouvrir();
     }
   };
 })();
