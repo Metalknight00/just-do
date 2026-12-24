@@ -159,6 +159,10 @@ try:
     b.shot('ordi-06-mois')
     click(b, '#plan-view [data-act="view"][data-v="day"]')
     b.wait(0.6)
+    # l'apres-midi, ce qui est passe est replie : on le deplie
+    b.ev("(function(){var e=document.querySelector('#plan-view [data-act=\"past\"]');"
+         "if(e) e.click();return true;})()")
+    b.wait(0.4)
     ok = b.ev("(function(){var e=document.querySelector('#plan-view "
               "[data-act=\"tick\"]:not([disabled])');if(e) e.click();"
               "return !!e;})()")

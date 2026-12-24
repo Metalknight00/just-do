@@ -160,6 +160,8 @@ const NAV_ICO = {
     '1 12 18.5"/>' +
     '<path d="M12 5.5v13M9 10c1 0 1.5.8 1.5 1.8M15 10c-1 ' +
     '0-1.5.8-1.5 1.8"/>',
+  cartes: '<rect x="8" y="3" width="13" height="15" rx="2.5"/>' +
+    '<path d="M16 21H5.5A2.5 2.5 0 0 1 3 18.5V8"/>',
   plan: '<rect x="3" y="4" width="18" height="18" rx="3"/>' +
     '<path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01' +
     'M16 14h.01M8 18h.01M12 18h.01"/>',
@@ -1087,7 +1089,13 @@ function backupCardHTML() {
       ? L(`Remplacer ta progression actuelle par la sauvegarde du ${p.when} ? ` +
         'Cette action est définitive.',
         `Replace your current progress with the backup from ${p.when}? ` +
-        'This cannot be undone.')
+        'This cannot be undone.') + (p.cartes
+        ? L(` Cartes de révision : ${p.cartes.n} dans le fichier, ajoutées à celles de l'appareil` +
+          (p.cartes.perdues ? `, ${p.cartes.perdues} illisible(s) laissée(s) de côté.` : '.'),
+          ` Flashcards: ${p.cartes.n} in the file, added to those on this device` +
+          (p.cartes.perdues ? `, ${p.cartes.perdues} unreadable ones skipped.` : '.')) : p.cartesKo
+        ? L(' Les cartes de révision de ce fichier sont illisibles : seul le reste sera restauré.',
+          ' The flashcards in this file are unreadable: only the rest will be restored.') : '')
       : L('Garde une copie de toute ta progression (suivis, Pomodoro, ' +
         'planning, rangs) dans un fichier, ou restaure-la sur un autre ' +
         'téléphone.', 'Keep a copy of all your progress (trackers, ' +
@@ -1109,7 +1117,16 @@ function backupCardHTML() {
 function bindBackup(box) {
   const exp = $('#st-bk-exp', box);
   if (exp) {
-    exp.onclick = () => {
+    exp.onclick = async () => {
+      /* cartes de revision : dans leur propre base (cartes-donnees.js) */
+      let cartes = null;
+      try {
+        if (window.JustDoCartes) cartes = await window.JustDoCartes.exporter();
+      } catch (e) {
+        if (!confirm(L('Tes cartes de révision n\'ont pas pu être lues. Enregistrer ' +
+          'une sauvegarde sans elles ?', 'Your flashcards could not be read. ' +
+          'Save a backup without them?'))) return;
+      }
       const out = {};
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -1119,7 +1136,7 @@ function bindBackup(box) {
       }
       const file = JSON.stringify({
         app: 'justdo', version: APP_VERSION, date: new Date().toISOString(),
-        data: out
+        data: out, cartes: cartes || undefined
       }, null, 1);
       const url = URL.createObjectURL(
         new Blob([file], { type: 'application/json' }));
@@ -1148,8 +1165,13 @@ function bindBackup(box) {
             typeof j.data[k] === 'string');
           if (!keys.length) throw new Error('vide');
           const d = new Date(j.date);
+          /* cartes abimees : le reste du fichier reste utilisable */
+          let cartes = null, cartesKo = false;
+          try {
+            if (window.JustDoCartes) cartes = window.JustDoCartes.verifier(j.cartes);
+          } catch (e) { cartesKo = true; }
           bkPending = {
-            data: j.data, keys: keys,
+            data: j.data, keys: keys, cartes: cartes, cartesKo: cartesKo,
             when: isNaN(d) ? '?' : d.toLocaleDateString(
               lang === 'en' ? 'en-GB' : 'fr-FR')
           };
@@ -1165,10 +1187,21 @@ function bindBackup(box) {
   }
   const ok = $('#st-bk-ok', box);
   if (ok) {
-    ok.onclick = () => {
+    ok.onclick = async () => {
       const p = bkPending;
       bkPending = null;
       if (!p) return;
+      /* les cartes d'abord : si elles ne rentrent pas, rien n'a change */
+      if (p.cartes) {
+        ok.disabled = no.disabled = true;
+        try { await window.JustDoCartes.restaurer(p.cartes); } catch (e) {
+          alert(L('Tes cartes de révision n\'ont pas pu être restaurées. ' +
+            'Rien n\'a été modifié.', 'Your flashcards could not be restored. ' +
+            'Nothing was changed.'));
+          renderSettings();
+          return;
+        }
+      }
       try {
         p.keys.forEach(k => localStorage.setItem(k, p.data[k]));
       } catch (e) {
@@ -1339,6 +1372,7 @@ function navLabel(v) {
   if (v === 'home') return t('home');
   if (v === 'pomo') return 'Pomodoro';
   if (v === 'meth') return t('study');
+  if (v === 'cartes') return L('Cartes', 'Cards');
   if (v === 'plan') return t(planIsList() ? 'planList' : 'plan');
   if (v === 'settings') return t('settings');
   if (TRACKERS[v]) return TRACKERS[v].name[lang];
@@ -1356,7 +1390,8 @@ function applyStatic() {
   });
   $$('#tabbar .pg svg').forEach(s => { s.innerHTML = NAV_ICO.prog; });
   $$('#focus-sw [data-fs]').forEach(b => {
-    b.textContent = b.dataset.fs === 'meth' ? t('tabMeth') : 'Pomodoro';
+    b.textContent = b.dataset.fs === 'pomo' ? 'Pomodoro' : navLabel(b.dataset.fs);
+    if (b.dataset.fs === 'meth') b.textContent = t('tabMeth');
   });
   const tabHomeSvg = $('#tabbar [data-go="home"] svg');
   if (tabHomeSvg) tabHomeSvg.innerHTML = NAV_ICO.home;
@@ -1539,7 +1574,7 @@ function setAmbient(v) {
 const TAB_ORDER = ['home', 'habit', 'pomo', 'prog'];
 /* Onglet du bas de chaque page : Methodes vit dans Focus, le
    classement et les rangs dans Progres */
-const TAB_OF = { meth: 'pomo', board: 'home', rank: 'prog', plan: 'home' };
+const TAB_OF = { meth: 'pomo', cartes: 'pomo', board: 'home', rank: 'prog', plan: 'home' };
 const tabOf = v => (TRACKERS[v] ? 'habit' : (TAB_OF[v] || v));
 window.justdoTabOf = tabOf;
 function enterDir(from, to) {
@@ -1609,7 +1644,7 @@ function setView(v) {
   });
   const fsw = $('#focus-sw');
   if (fsw) {
-    const inFocus = v === 'pomo' || v === 'meth';
+    const inFocus = tabOf(v) === 'pomo';
     fsw.classList.toggle('hidden', !inFocus);
     $$('#focus-sw [data-fs]').forEach(b => b.classList.toggle('on', b.dataset.fs === v));
   }

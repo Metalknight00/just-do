@@ -67,6 +67,7 @@ if(r.indexOf(':')>0&&d>0)b.firstElementChild.style.animationDelay=-d/1000+'s';}c
 <link rel="stylesheet" href="maj.css?v=1.11.0">
 <link rel="stylesheet" href="bilan.css?v=1.11.0">
 <link rel="stylesheet" href="classement.css?v=1.11.0">
+<link rel="stylesheet" href="cartes.css?v=1.11.0">
 <link rel="stylesheet" href="anim.css?v=1.11.0">
 <div id="amb" aria-hidden="true"><i class="on"></i><i></i></div>
 <div id="obs" aria-hidden="true"><i class="obs-ring"></i><div class="obs-push"><svg class="obs-fig" viewBox="0 0 140 140"><line x1="18" y1="116" x2="122" y2="62" stroke-width="3" stroke-linecap="round"/><g stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="52" cy="66" r="7.5" fill="#07070c"/><line x1="52" y1="74" x2="40" y2="94"/><path d="M48 78L66 64L72 56"/><path d="M46 82L68 72L76 62"/><path d="M40 94L56 90L58 100"/><path d="M40 94L26 112"/></g></svg><svg class="obs-rock" viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" fill="#0b0905" stroke-width="2.8"/><path d="M13 15L25 25L37 17M25 25L21 39" stroke-width="1.8" fill="none"/></svg></div></div>
@@ -124,6 +125,8 @@ if(r.indexOf(':')>0&&d>0)b.firstElementChild.style.animationDelay=-d/1000+'s';}c
         <div class="grp-body"><div class="grp-in">
           <button class="nav-item" id="nav-pomo"
             data-view="pomo"></button>
+          <button class="nav-item" id="nav-cartes"
+            data-view="cartes"></button>
           <button class="nav-item" id="nav-meth"
             data-view="meth"></button>
         </div></div>
@@ -149,6 +152,7 @@ if(r.indexOf(':')>0&&d>0)b.firstElementChild.style.animationDelay=-d/1000+'s';}c
 
     <div id="focus-sw" class="focus-sw hidden" role="tablist">
       <button type="button" data-fs="pomo"></button>
+      <button type="button" data-fs="cartes"></button>
       <button type="button" data-fs="meth"></button>
     </div>
 
@@ -172,6 +176,7 @@ if(r.indexOf(':')>0&&d>0)b.firstElementChild.style.animationDelay=-d/1000+'s';}c
     </section>
 
     <section id="pomo-view" class="hidden"></section>
+    <section id="cartes-view" class="hidden"></section>
     <section id="meth-view" class="hidden"></section>
     <section id="plan-view" class="hidden"></section>
     <section id="board-view" class="hidden"></section>
@@ -257,6 +262,9 @@ if(r.indexOf(':')>0&&d>0)b.firstElementChild.style.animationDelay=-d/1000+'s';}c
 <script src="pomodoro.js?v=1.11.0"></script>
 <script src="focus.js?v=1.11.0"></script>
 <script src="methodes.js?v=1.11.0"></script>
+<script src="cartes-memoire.js?v=1.11.0"></script>
+<script src="cartes-donnees.js?v=1.11.0"></script>
+<script src="cartes.js?v=1.11.0"></script>
 <script src="classement.js?v=1.11.0"></script>
 <script src="progres.js?v=1.11.0"></script>
 <script src="rangs.js?v=1.11.0"></script>

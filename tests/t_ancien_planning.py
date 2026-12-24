@@ -101,6 +101,10 @@ try:
     b.wait(1.0)
     r.check('journee affichee directement (pas l\'ecran de depart)',
             b.ev("!!document.querySelector('#plan-view .pl-sc-board')"))
+    # l'apres-midi, ce qui est passe est replie : on le deplie
+    b.ev("(function(){var e=document.querySelector('#plan-view [data-act=\"past\"]');"
+         "if(e) e.click();return true;})()")
+    b.wait(0.4)
     tx = b.ev("document.getElementById('plan-view').innerText")
     r.check('"Révision SVT" visible', 'Révision SVT' in tx)
     r.check('coucher 00:30 visible', '00:30' in tx)
