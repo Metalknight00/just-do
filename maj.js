@@ -18,6 +18,49 @@
 
   var NOTES = [
     {
+      v: '1.12.0',
+      hero: 'cartes',
+      fr: {
+        title: 'Tes cartes de révision : apprends une fois, retiens longtemps',
+        items: [
+          'Nouvel onglet « Cartes » dans Focus : la question d\'un côté, la ' +
+          'réponse de l\'autre. L\'app te remontre chaque carte au moment ' +
+          'où tu risques de l\'oublier.',
+          'Après chaque réponse, dis si c\'était raté, difficile, correct ' +
+          'ou facile. Mieux tu connais une carte, plus elle attend avant ' +
+          'de revenir.',
+          'Crée tes cartes une par une, ou colle toute une liste d\'un ' +
+          'coup, même venue d\'Excel, de Quizlet ou d\'Anki.',
+          'Un contrôle ? Relie-lui un paquet : l\'app répartit les cartes ' +
+          'pour que tu les voies toutes avant, et une dernière fois dans ' +
+          'les 3 derniers jours.',
+          'Réviser tes cartes compte pour ta série : 5 minutes, ou toutes ' +
+          'celles du jour en 2 minutes au moins.',
+          'Avec un compte, tes cartes te suivent sur ton téléphone et ton ' +
+          'ordinateur. Et tout marche sans Internet.'
+        ]
+      },
+      en: {
+        title: 'Your flashcards: learn once, remember for long',
+        items: [
+          'New "Cards" tab in Focus: the question on one side, the answer ' +
+          'on the other. The app shows you each card again when you are ' +
+          'about to forget it.',
+          'After each answer, tap "Again", "Hard", "Good" or "Easy". The ' +
+          'better you know a card, the longer it waits before coming back.',
+          'Create your cards one by one, or paste a whole list at once, ' +
+          'even from Excel, Quizlet or Anki.',
+          'Got a test? Link a deck to it: the app spreads the cards out so ' +
+          'that you see them all before, and one last time in the final 3 ' +
+          'days.',
+          'Reviewing your cards counts for your streak: 5 minutes, or all ' +
+          'of today\'s in at least 2 minutes.',
+          'With an account, your cards follow you on your phone and your ' +
+          'computer. And it all works without Internet.'
+        ]
+      }
+    },
+    {
       v: '1.11.0',
       hero: 'stress',
       fr: {
@@ -532,6 +575,19 @@
     }).join('') + '</div>';
   }
 
+  /* Annonce des cartes de revision (v1.12.0) : la carte se retourne, puis
+     on dit si on s'en souvenait. */
+  function cartesHero(L) {
+    var fr = L !== 'en';
+    return '<div class="mjc" aria-hidden="true"><div class="mjc-p"><i></i><i></i>' +
+      '<div class="mjc-c"><b>' + esc(fr ? 'Capitale du Japon ?' : 'Capital of Japan?') +
+      '</b><b class="a">Tokyo</b></div></div><div class="mjc-n">' +
+      [['#ff6b70', 'Raté', 'Again'], ['#f0b438', 'Difficile', 'Hard'],
+        ['#2dd47b', 'Correct', 'Good'], ['#6cc4ff', 'Facile', 'Easy']].map(function (x) {
+        return '<span style="--c:' + x[0] + '">' + esc(fr ? x[1] : x[2]) + '</span>';
+      }).join('') + '</div></div>';
+  }
+
   /* Annonce des tableaux « En nombre » (v1.10.0) : les scores montent
      jusqu'a passer l'objectif. */
   function scoreHero() {
@@ -713,6 +769,7 @@
       list[0].hero === 'exam' ? examHero(L) :
       list[0].hero === 'score' ? scoreHero() :
       list[0].hero === 'stress' ? stressHero(L) :
+      list[0].hero === 'cartes' ? cartesHero(L) :
       '<div class="maj-ico">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<circle cx="12" cy="12" r="9"/>' +

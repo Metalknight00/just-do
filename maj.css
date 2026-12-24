@@ -412,6 +412,39 @@ html.perf-mode .mjx::after, html.perf-mode .mjx-s i { animation: none; }
 html.perf-mode .mjs * { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mjs * { animation: none; } }
 
+/* ---------- Annonce v1.12.0 : une carte se retourne, puis on la note ---------- */
+.mjc { flex: none; width: min(300px, 100%); margin: 4px auto 16px; perspective: 800px; }
+.mjc-p { position: relative; width: 184px; height: 98px; margin: 0 auto 16px; }
+.mjc-p > i, .mjc-c, .mjc-c b { position: absolute; inset: 0; border-radius: 16px; }
+.mjc-p > i, .mjc-c b { border: 1px solid rgba(154, 164, 255, .32); background: #14141f; }
+.mjc-p > i { opacity: .5; transform: translate(-7px, 3px) rotate(-5deg); }
+.mjc-p > i + i { opacity: .75; transform: translate(7px, 2px) rotate(4deg); }
+.mjc-c { transform-style: preserve-3d; animation: mjcTurn 5.5s ease-in-out .6s infinite; }
+.mjc-c b {
+  display: grid; place-items: center; padding: 8px 14px; text-align: center;
+  font-size: 15.5px; font-weight: 700; -webkit-backface-visibility: hidden; backface-visibility: hidden;
+}
+.mjc-c .a { border-color: rgba(45, 212, 123, .5); color: #5ee09a; font-size: 23px; transform: rotateY(180deg); }
+.mjc-n { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.mjc-n span {
+  padding: 7px 2px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 11px;
+  background: color-mix(in srgb, var(--c) 12%, transparent); font-size: 12.5px; font-weight: 700; text-align: center;
+}
+.mjc-n span:nth-child(3) { animation: mjcOk 5.5s ease-in-out .6s infinite; }
+@keyframes mjcTurn {
+  0%, 24% { transform: none; }
+  36%, 80% { transform: rotateY(180deg); }
+  92%, 100% { transform: rotateY(360deg); }
+}
+@keyframes mjcOk {
+  0%, 54% { transform: none; }
+  60% { transform: scale(.92); }
+  67%, 76% { transform: scale(1.1); }
+  84%, 100% { transform: none; }
+}
+html.perf-mode .mjc * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mjc * { animation: none; } }
+
 /* ---------- « J'ai un examen » : veille de controle (v1.10) ----------
    Une boucle de 6 s : il se tient la tete, regarde l'heure, puis tombe le
    front sur sa feuille. Seulement transform et opacity. */

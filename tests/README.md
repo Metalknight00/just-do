@@ -12,7 +12,7 @@ Python : rien à installer en plus.
 - Google Chrome ou Microsoft Edge. Le chemin est trouvé tout seul ; sinon,
   indique-le dans la variable `CHROME`.
 - Git, pour les tests qui partent d'une ancienne version (ils récupèrent les
-  versions 1.3.0, 1.7.0, 1.9.0 et 1.10.0 dans l'historique du projet).
+  versions 1.3.0, 1.7.0, 1.9.0, 1.10.0 et 1.11.0 dans l'historique du projet).
 - Pour la synchro des cartes seulement : un PostgreSQL 17 portable (voir plus
   bas). Sans lui, ces tests sont sautés et le lanceur le dit.
 
@@ -54,6 +54,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_reprise_170.py` | un planning fait avec la 1.7.0 s'ouvre à l'identique ; rien de ce qui a été retiré ne revient quand la journée type change |
 | `t_reprise_190.py` | un tableau perso fait avec la 1.9.0 est repris sans rien perdre et devient un score ; un appareil encore en 1.9.0 lit les nouvelles données et ses changements reviennent sans rien abîmer |
 | `t_reprise_1100.py` | des semaines d'usage avec la 1.10.0 (notes, scores, planning, contrôle, vœu, Pomodoro) sont reprises sans rien perdre ; un appareil encore en 1.10.0 lit les nouvelles données et ses changements reviennent sans effacer les chapitres, l'oral, les comptes à rebours ni les succès |
+| `t_reprise_1110.py` | la vraie mise à jour depuis la 1.11.0 : une seule adresse, le même navigateur, son mode hors connexion et les consignes de cache de GitHub. Ce qui était noté est intact à la lettre près, les cartes arrivent et se relient à un contrôle déjà noté, un onglet resté en 1.11.0 marche encore, l'app s'ouvre sans réseau ; et si la 1.11.0 devait revenir en ligne, rien ne serait perdu |
 | `t_synchro.py` | fusion des copies entre deux appareils : planning, contrôles, tableaux perso, activités de sport, tâches du Pomodoro |
 | `t_deux_appareils.py` | deux appareils ouverts en même temps : les changements arrivent sans recharger la page, rien n'est touché pendant une saisie, avec un faux serveur |
 | `t_compte.py` | « Mot de passe oublié ? », lien reçu par e-mail, lien expiré, suppression du compte |
@@ -119,8 +120,8 @@ Copie un fichier `t_*.py` existant. Les outils communs sont dans
 `outils.py` (adresse du site, version, faux Supabase…), ceux des cartes de
 révision dans `outils_cartes.py` et le pilote de Chrome dans `cdp.py`. Un test se termine par `sys.exit(1)` s'il a vu une
 erreur. Sur la première ligne, `# @reseau` marque un test qui utilise
-Internet, `# @version-1.3.0`, `1.7.0`, `1.9.0` ou `1.10.0` un test qui a
-besoin de cette ancienne version, `# @postgres` un test qui a besoin d'un
+Internet, `# @version-1.3.0`, `1.7.0`, `1.9.0`, `1.10.0` ou `1.11.0` un test
+qui a besoin de cette ancienne version, `# @postgres` un test qui a besoin d'un
 PostgreSQL, et `# @seul` un test qui mesure des durées : il passe après les
 autres. Un test long peut être coupé avec `# @parties-3` :
 le lanceur fait passer ses trois parties en même temps (`if partie(1):`… dans

@@ -1,7 +1,7 @@
 'use strict';
 
 /* ==========================================================================
-   Just do - Accueil : ecran d'applications (v1.11.0)
+   Just do - Accueil : ecran d'applications (v1.12.0)
    Tuile Discord seulement si un lien est defini dans app.js.
    ========================================================================== */
 (function () {

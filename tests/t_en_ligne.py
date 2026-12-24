@@ -6,7 +6,7 @@ import json
 import sys
 from cdp import Browser, Report
 from outils import (LIVE_URL, OLD_URL, J, VERSION, CACHE_NAME, annonces,
-                    block_supabase, DEPART_FAIT, FETE_VUE)
+                    block_supabase, fill, DEPART_FAIT, FETE_VUE)
 
 r = Report()
 COL = "#pl-deck-stage .pl-day-col[data-pos=\"0\"]"
@@ -70,6 +70,10 @@ try:
             'discord' not in tiles, tiles)
     b.ev("document.getElementById('nav-plan').click();true")
     b.wait(1.0)
+    # l'apres-midi, ce qui est passe est replie : on le deplie
+    b.ev("(function(){var e=document.querySelector('#plan-view [data-act=\"past\"]');"
+         "if(e) e.click();return true;})()")
+    b.wait(0.4)
     tx = b.ev("document.getElementById('plan-view').innerText")
     r.check('PC : planning repris tel quel (Révision SVT, coucher 00:30)',
             b.ev("!!document.querySelector('#plan-view .pl-sc-board')") and
@@ -129,6 +133,31 @@ try:
     r.check('PC : les 4 raccourcis de l\'icone', b.ev(
         "(async function(){var m=await (await fetch('manifest.json',"
         "{cache:'no-store'})).json();return (m.shortcuts||[]).length;})()") == 4)
+    # 1.12.0 : cartes de revision, de la liste collee a la reponse gardee
+    b.ev("document.querySelector('#focus-sw [data-fs=\"cartes\"]').click();true")
+    r.check('PC : Focus > Cartes, vide', b.until(
+        "!!document.querySelector('#cartes-view .fc-start')", 8))
+    b.ev("document.querySelector('#cartes-view [data-a=\"import\"]').click();true")
+    b.wait(0.4)
+    fill(b, '.fc-imp [name="nom"]', 'Capitales')
+    fill(b, '.fc-imp [name="txt"]', 'Japon ; Tokyo\nItalie ; Rome')
+    b.wait(0.6)
+    b.ev("document.querySelector('dialog.fc-imp form').requestSubmit();true")
+    r.check('PC : une liste collee devient un paquet de 2 cartes', b.until(
+        "/Capitales/.test((document.querySelector('#cartes-view .fc-deck')||{}).innerText||'')", 8))
+    b.ev("document.querySelector('#cartes-view .fc-top [data-a=\"rev\"]').click();true")
+    b.wait(0.6)
+    b.key(' ', 'Space', 32)
+    b.wait(0.5)
+    b.shot('en-ligne-4-pc-cartes')
+    b.key('3', 'Digit3', 51)
+    b.wait(0.8)
+    b.ev("document.querySelectorAll('dialog[open]').forEach(function(d){d.close();});true")
+    b.reload()
+    b.wait(1.0)
+    n = b.ev("(async()=>{var e=await JustDoCartes.lire();return [e.decks.size,e.cards.size,"
+             "[...e.cards.values()].filter(c=>c.reps>0).length];})()")
+    r.check('PC : une carte notee, gardee apres rechargement', n == [1, 2, 1], n)
     b.ev("setView('settings');true")
     b.wait(0.4)
     r.check('PC : Parametres sans Discord, avec Sauvegarde', b.ev(
@@ -179,6 +208,8 @@ try:
     r.check('PC : confidentialite : planning des rappels, vacances, sonneries',
             '14 prochains jours' in ct and 'Vacances scolaires' in ct and
             'Sonneries' in ct)
+    r.check('PC : confidentialite : cartes de revision',
+            'le texte de tes cartes' in ct and 'Une carte supprimée' in ct)
     b.goto(LIVE + 'pub.html')
     b.wait(1.0)
     pub = b.ev("document.documentElement.outerHTML")

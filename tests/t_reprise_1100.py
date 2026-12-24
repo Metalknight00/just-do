@@ -163,7 +163,7 @@ try:
     neuf = n = Appareil(URL, avant)
     b = n.b
     r.check('version actuelle', b.ev('APP_VERSION') == VERSION)
-    r.check('la fenetre des nouveautes montre la 1.11.0, et elle seule', b.until(
+    r.check('la fenetre des nouveautes montre ce qui est sorti depuis', b.until(
         "!!document.getElementById('maj-ov')", 8) and b.ev(
         "Array.from(document.querySelectorAll('.maj-sec .maj-v')).map(function(e){"
         "return e.textContent;})") == annonces('1.10.0'), annonces('1.10.0'))
