@@ -214,10 +214,17 @@ class App(Page):
         """Attend la fin de la synchro : plus rien a envoyer. True si oui."""
         return self.b.until("(()=>{const e=JustDoCartesSynchro.etat();return !!e&&e.s==='ok'&&!e.n;})()", s)
 
-    def minute(self):
-        """Une minute passe (pour la synchro, qui ne demande pas plus souvent)."""
+    def passe(self, ms):
+        """Du temps passe (pour la synchro, qui ne demande pas trop souvent)."""
         self.b.ev("(()=>{const p=performance;if(!p.__f){p.__f=p.now;p.__n=0;p.now=()=>p.__f.call(p)+p.__n;}"
-                  "p.__n+=60000;})();true")
+                  "p.__n+=%d;})();true" % ms)
+
+    def minute(self):
+        self.passe(60000)
+
+    def revient(self):
+        """Ce que le navigateur dit quand la personne revient : deux signaux."""
+        self.b.ev("document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('focus'));true")
 
     def retour(self):
         """La personne revient sur l'app une minute plus tard."""

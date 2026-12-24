@@ -60,7 +60,8 @@
 .fc-acts { display: flex; gap: 8px; }
 .fc-acts > * { flex: 1; min-height: 46px; }
 .fc-acts .primary { flex: 1.6; }
-.fc-q { width: 100%; }
+/* .cfg-in s'étire : ici, il prenait toute la place d'un paquet peu rempli */
+.fc-page .fc-q { flex: none; }
 .fc-cards { gap: 6px; }
 .fc-cards button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 12px;
   text-align: left; border-radius: 12px; background: rgba(255, 255, 255, .025); }

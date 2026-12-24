@@ -116,6 +116,33 @@ if partie(1):
             r.check('... et elle s\'enregistre avec le reste', len(pc.cartes()['Capitales']) == 6 and memes(pc, tel),
                     pc.cartes())
 
+            print('[Revenir trop vite]')
+            CUBA = "(async()=>{const e=await JustDoCartes.lire();return [...e.cards.values()].find(c=>c.q==='Cuba').a===%s;})()"
+            tel.retour()
+            pc.js("await D.corriger(e,par('Cuba').id,'Cuba','vite 1');")
+            pc.calme()
+            n = len(pont.appels)
+            tel.passe(24000)             # il reste quelques secondes a attendre
+            tel.revient()
+            tel.b.wait(0.6)
+            x = [len(pont.appels) - n, tel.b.ev(CUBA % J('vite 1'))]
+            r.check('moins de 30 s apres un echange : pas de demande tout de suite', x == [0, False], x)
+            x = [tel.b.until(CUBA % J('vite 1'), 8), tel.calme(), len(pont.appels) - n]
+            r.check('... elle part a la fin des 30 s, une seule fois', x == [True, True, 1] and memes(pc, tel), x)
+            tel.b.wait(2.5)
+            r.check('... puis plus rien', len(pont.appels) - n == 1, len(pont.appels) - n)
+            # le telephone dort : l'heure avance, l'horloge de la page non
+            for nom, quoi, sec in (('le telephone a dormi 8 h', 'vite 2', 28800), ('heure reculee d\'une heure', 'vite 3', -3600)):
+                tel.retour()
+                pc.js("await D.corriger(e,par('Cuba').id,'Cuba',%s);" % J(quoi))
+                pc.calme()
+                n = len(pont.appels)
+                avance(tel.b, sec)
+                tel.revient()
+                x = [tel.b.until(CUBA % J(quoi), 1.5), tel.calme(), len(pont.appels) - n]
+                avance(tel.b, -sec)
+                r.check(nom + ' : la demande part des le retour', x == [True, True, 1] and memes(pc, tel), x)
+
             print('[Changement pendant une revision]')
             tel.js("await D.options(e,{neuves:20});")
             tel.clic('#cartes-view [data-a="rev"]', 0.5)

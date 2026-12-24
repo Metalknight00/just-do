@@ -23,6 +23,7 @@
   const LIGNES = 500, POIDS = 300000;          /* un envoi, au plus (octets) */
   const ADIEU = 50000;                          /* en quittant l'app : 64 Ko au plus */
   const PATIENCE = 45000;                       /* attente d'une réponse */
+  const PAUSE = 30000;                          /* entre deux retours sur l'app */
   const PAQUET = ['id', 'ts', 'del', 'cr', 'name', 'subj', 'chap', 'tx', 'ex'];
   const CARTE = ['id', 'ts', 'del', 'cr', 'k', 'n', 'q', 'a', 'tm'].concat(B.ETAT);
 
@@ -295,7 +296,7 @@
      refusees ; vu : un premier echange est termine, bien ou mal */
   let etat = { s: '', n: 0, refus: 0, vu: false };
   let pret = false, absent = false, sale = false, encore = false, encours = null;
-  let pose = null, quand = 0, dernier = -1e9, essais = 0, ecrits = 0;
+  let pose = null, quand = 0, dernier = -1e9, heure = 0, essais = 0, ecrits = 0;
   const noter = (x, fini) => {
     etat = Object.assign({}, etat, x);
     document.dispatchEvent(new CustomEvent('justdo:cartes-synchro', { detail: { fini: !!fini } }));
@@ -318,6 +319,7 @@
     pose = null;
     sale = false;
     dernier = performance.now();
+    heure = Date.now();
     noter({ s: 'cours' });
     encours = verrou(() => echanger(o)).then(() => 'ok', (e) => (e && e.code) || 'panne').then((s) => {
       const k = ecrits;
@@ -352,8 +354,15 @@
     }
     noter(x, true);
   }
-  /* de retour sur l'app : ce que les autres appareils ont fait entre-temps */
-  const retour = () => { if (!cache() && (sale || performance.now() - dernier > 30000)) lancer(); };
+  /* de retour sur l'app : ce que les autres appareils ont fait entre-temps.
+     Revenue avant la fin de la pause, la personne l'aura a la fin. Deux
+     mesures du temps passe : une horloge s'arrete quand l'appareil dort,
+     l'autre peut etre reglee entre-temps. */
+  const retour = () => {
+    if (cache()) return;
+    const reste = PAUSE - Math.max(performance.now() - dernier, Math.abs(Date.now() - heure));
+    if (sale || reste <= 0) lancer(); else bientot(reste);
+  };
 
   document.addEventListener('justdo:synced', () => { pret = true; lancer(); });
   D.apresEcrit(() => {

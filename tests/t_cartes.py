@@ -15,6 +15,9 @@ from outils import (DEPART_FAIT, FETE_VUE, J, URL, avance, fill, has, partie,
 from outils_cartes import C, FC, JOUR, Page, errs, nb, note, session
 
 r = Report()
+# hauteur du champ de recherche, puis vide entre lui et la premiere carte
+CHAMP = ("(()=>{const q=document.querySelector('.fc-q').getBoundingClientRect(),c=document.querySelector("
+         "'.fc-cards button').getBoundingClientRect();return [Math.round(q.height),Math.round(c.top-q.bottom)];})()")
 
 # ==========================================================================
 if partie(1):
@@ -129,11 +132,15 @@ if partie(2):
         b.ev("document.querySelector('.fc-form').close();true")
         b.wait(0.3)
         r.check('le paquet liste ses cartes', pg.t('.fc-cards').count('nouvelle') == 3, pg.t('.fc-cards'))
+        x = b.ev(CHAMP)
+        r.check('peu de cartes : le champ de recherche ne s\'etire pas', x[0] <= 48 and x[1] <= 14, x)
         b.shot('cartes-pc-paquet')
         fill(b, '.fc-q', 'tok')
         b.wait(0.2)
         r.check('recherche dans les reponses', b.ev("document.querySelectorAll('.fc-cards button').length")
                 == 1 and 'Japon' in pg.t('.fc-cards'))
+        x = b.ev(CHAMP)
+        r.check('... un seul resultat : le champ reste le meme', x[0] <= 48 and x[1] <= 14, x)
         fill(b, '.fc-q', '')
         pg.clic('dialog[open] [data-a="rev"]', 0.6)
         r.check('revision : la question seule', pg.t('.fc-qq') == 'France' and not has(b, '.fc-aa'))
@@ -351,6 +358,13 @@ if partie(3):
         r.check('le paquet n\'affiche que 50 cartes a la fois',
                 b.ev("document.querySelectorAll('.fc-cards button').length") == 50)
         b.shot('cartes-tel-paquet')
+        fill(b, '.fc-q', 'numéro 1999')
+        b.wait(0.2)
+        x = b.ev(CHAMP)
+        r.check('recherche sur telephone : un resultat, juste sous le champ', x[0] <= 48 and x[1] <= 14 and
+                b.ev("document.querySelectorAll('.fc-cards button').length") == 1, x)
+        fill(b, '.fc-q', '')
+        b.wait(0.2)
         r.check('le paquet prend tout l\'ecran', b.ev(
             "(function(){var x=document.querySelector('.fc-page').getBoundingClientRect();return x.width===innerWidth"
             "&&Math.abs(x.height-innerHeight)<2;})()"))
