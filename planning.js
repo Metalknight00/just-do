@@ -2158,28 +2158,37 @@
       '<span><b>' + t('Construire avec des blocs', 'Build it with blocks') + '</b><small>' +
       t('Touche tes heures de cours · 1 minute',
         'Tap your class hours · 1 minute') + '</small></span></button>' +
-      '<label class="pl-big">' + ICO.img + '<span><b>' +
-      t('Importer une image', 'Import an image') + '</b><small>' +
-      t('Capture, PDF converti...', 'Screenshot, scan...') + '</small></span>' +
-      '<input type="file" accept="image/*" data-in="photo" hidden></label>' +
-      '<label class="pl-big">' + ICO.file + '<span><b>' +
-      t('Fichier .ics', '.ics file') + '</b><small>' +
-      t('Export Pronote / ENT', 'School calendar export') + '</small></span>' +
-      '<input type="file" accept=".ics,text/calendar" data-in="ics" hidden>' +
+      '<label class="pl-big pl-big-file">' + ICO.file + '<span><b>' +
+      t('Importer un fichier', 'Import a file') + '</b><small>' +
+      t('PDF de Pronote, capture d\'écran ou .ics',
+        'PDF, screenshot or .ics calendar') + '</small></span>' + fileIn() +
       '</label></div>' +
       '<button type="button" class="pl-link" data-act="noclass">' +
       t("Je n'ai pas cours / passer cette étape",
         "I have no classes / skip this step") + '</button>' +
-      '<p class="pl-fine">' + t('La photo est lue sur ton téléphone : elle ' +
-        "n'est envoyée nulle part. Il faut juste une connexion la première " +
-        'fois.', 'The photo is read on your phone and never uploaded. ' +
-        'An internet connection is needed the first time.') + '</p>' +
+      '<p class="pl-fine">' + t('Tout est lu sur ton appareil : ton fichier ' +
+        "n'est envoyé nulle part. Il faut juste une connexion pour lire une " +
+        'photo ou un PDF.', 'Everything is read on your device: your file is ' +
+        'never uploaded. Reading a photo or a PDF just needs a connection.') + '</p>' +
       '</section>';
   }
+
+  /* image, PDF ou calendrier : edt.js reconnait le fichier a son contenu.
+     Pas de filtre « accept » : beaucoup de telephones grisent les .ics */
+  const fileIn = () => '<input type="file" data-in="file" hidden>';
 
   /* ---------- Lecture de la photo en cours ---------- */
   function scanHtml() {
     const s = ui.scan || { pct: 0, msg: '' };
+    if (s.pages) {
+      return headHtml(t('Quelle page ?', 'Which page?'),
+        t('Ton PDF en contient plusieurs. Touche celle de ton emploi du temps.',
+          'Your PDF has several. Tap the one with your timetable.'),
+        btn('restart', t('Annuler', 'Cancel'), '', '')) +
+        '<section class="pl-pages">' + s.pages.map((p, i) => '<button type="button" ' +
+          'data-act="pdfPage" data-i="' + i + '"><img alt="" src="' + p.url + '"><b>' +
+          t('Page ', 'Page ') + p.n + '</b></button>').join('') + '</section>';
+    }
     if (s.err) {
       return headHtml(t('Lecture impossible', 'Could not read it'), '', '') +
         '<section class="pl-hero pl-scan">' +
@@ -2187,7 +2196,9 @@
         '<div class="pl-row-act">' +
         btn('manual', t('Saisir à la main', 'Enter by hand'), ICO.pen,
           'pl-btn-primary') +
-        btn('restart', t('Réessayer', 'Try again'), ICO.cam, '') +
+        '<label class="pl-btn">' + ICO.file + '<span>' +
+        t('Autre fichier', 'Another file') + '</span>' + fileIn() + '</label>' +
+        btn('restart', t('Retour', 'Back'), '', '') +
         '</div></section>';
     }
     return headHtml(t('Lecture de ton emploi du temps', 'Reading your timetable'),
@@ -2216,8 +2227,11 @@
         'en pointillés sont incertains.', 'Read from your photo: check and fix it right ' +
         'in the grid. Dashed classes are uncertain.')
       : dr.source === 'ics'
-        ? t('Importé depuis ton fichier. Corrige si besoin.',
-          'Imported from your file. Fix anything if needed.')
+        ? t('Importé depuis ton calendrier. Corrige si besoin.',
+          'Imported from your calendar. Fix anything if needed.')
+      : dr.source === 'pdf'
+        ? t('Lu dans ton PDF. Vérifie, et corrige si besoin.',
+          'Read from your PDF. Check it, and fix anything if needed.')
         : t('Touche les cases de tes heures de cours. La matière est facultative.',
           'Tap the cells of your class hours. The subject is optional.');
   }
@@ -2233,10 +2247,8 @@
       '<div class="gr-foot"><b class="gr-count">' + nCours(n) + '</b>' +
       '<button type="button" class="pl-link gr-clear" data-act="clearDraft"' +
       (n ? '' : ' hidden') + '>' + t('Tout effacer', 'Clear all') + '</button>' +
-      '<label class="pl-link">' + t('Remplir avec une photo', 'Fill from a photo') +
-      '<input type="file" accept="image/*" data-in="photo" hidden></label>' +
-      '<label class="pl-link">' + t('Importer .ics', 'Import .ics') +
-      '<input type="file" accept=".ics,text/calendar" data-in="ics" hidden></label>' +
+      '<label class="pl-link">' + t('Importer une image, un PDF ou un .ics',
+        'Import an image, a PDF or an .ics') + fileIn() + '</label>' +
       '<button type="button" class="pl-link" data-act="gridView" data-v="list">' +
       t('Voir en liste', 'List view') + '</button></div>';
   }
@@ -2324,8 +2336,11 @@
         'sont incertaines.', 'Read from your photo: check every class. ' +
         'Dashed cards are uncertain.')
       : dr.source === 'ics'
-        ? t('Importé depuis ton fichier. Corrige si besoin.',
-          'Imported from your file. Fix anything if needed.')
+        ? t('Importé depuis ton calendrier. Corrige si besoin.',
+          'Imported from your calendar. Fix anything if needed.')
+      : dr.source === 'pdf'
+        ? t('Lu dans ton PDF. Vérifie, et corrige si besoin.',
+          'Read from your PDF. Check it, and fix anything if needed.')
         : t('Touche + sous un jour pour ajouter un cours.',
           'Tap + under a day to add a class.');
     return headHtml(t('Ton emploi du temps', 'Your timetable'), src,
@@ -2340,10 +2355,8 @@
       t('Reprendre en photo', 'Retake photo') + '</b>' +
       '<input type="file" accept="image/*" capture="environment" ' +
       'data-in="photo" hidden></label>' +
-      '<label class="pl-link">' + t('Importer une image', 'Import an image') +
-      '<input type="file" accept="image/*" data-in="photo" hidden></label>' +
-      '<label class="pl-link">' + t('Importer .ics', 'Import .ics') +
-      '<input type="file" accept=".ics,text/calendar" data-in="ics" hidden></label>' +
+      '<label class="pl-link">' + t('Importer une image, un PDF ou un .ics',
+        'Import an image, a PDF or an .ics') + fileIn() + '</label>' +
       '<button type="button" class="pl-link" data-act="gridView" data-v="grid">' +
       t('Voir en grille', 'Grid view') + '</button>' +
       '</div><div class="pl-rv" data-noswipe style="--cols:' + days + '">' +
@@ -2601,6 +2614,8 @@
         'temps en photo', 'Snap my timetable') + '">' + ICO.cam + '<span>' +
       t('Photo EDT', 'Snap timetable') + '</span><input type="file" ' +
       'accept="image/*" capture="environment" data-in="photo" hidden></label>' +
+      '<label class="pl-btn pl-btn-ghost">' + ICO.file + '<span>' +
+      t('Importer un EDT', 'Import timetable') + '</span>' + fileIn() + '</label>' +
       btn('ics', t('Ajouter à mon agenda', 'Add to my calendar'), ICO.calAdd,
         'pl-btn-ghost', ' title="' + t('Ton calendrier te prévient 10 min avant chaque créneau',
           'Your calendar alerts you 10 min before each slot') + '"') +
@@ -4969,14 +4984,29 @@
     window.scrollTo(0, 0);
   }
 
-  function onPhoto(file) {
+  /* une photo, une image, un PDF ou un .ics, par n'importe quel bouton */
+  function onFile(file) {
     if (!file) return;
-    ui.scan = { pct: 0, msg: t('Préparation de la photo...', 'Preparing the photo...') };
+    const run = {}; /* un autre fichier choisi entre-temps : on oublie celui-ci */
+    ui.scan = { pct: 0, msg: t('Ouverture du fichier...', 'Opening the file...'), run: run };
     ui.screen = 'scan';
     render();
     window.scrollTo(0, 0);
     let last = 0;
-    loadEDT().then((E) => E.fromImage(file, (pct, msg) => {
+    const alive = () => ui.scan && ui.scan.run === run;
+    const fail = (msg) => { ui.scan = { err: msg }; render(); };
+    const choose = (pages) => new Promise((res) => {
+      if (!alive()) return;
+      ui.scan = { pct: .4, msg: '', run: run, pages: pages, pick: (i) => {
+        ui.scan = { pct: .45, msg: '', run: run };
+        render();
+        res(i);
+      } };
+      render();
+      window.scrollTo(0, 0);
+    });
+    loadEDT().catch(() => { throw new Error('offline'); }).then((E) => E.fromFile(file, (pct, msg) => {
+      if (!alive()) return;
       ui.scan.pct = pct;
       ui.scan.msg = msg;
       const now = Date.now();
@@ -4986,47 +5016,78 @@
       const m = root() && root().querySelector('.pl-scan-msg');
       if (bar) bar.style.transform = 'scaleX(' + Math.max(.03, pct).toFixed(3) + ')';
       if (m) m.textContent = msg;
-    }, isEN() ? 'en' : 'fr')).then((res) => {
+    }, isEN() ? 'en' : 'fr', choose)).then((res) => {
+      if (!alive()) return;
       if (!res.classes.length) {
-        ui.scan = { err: t("Je n'ai trouvé aucun cours sur cette image. " +
-          'Essaie une photo bien droite, nette et bien éclairée, ou saisis ' +
-          'ton emploi du temps à la main.', 'No classes found on this ' +
-          'image. Try a straight, sharp, well-lit photo, or enter your ' +
-          'timetable by hand.') };
-        render();
+        fail(res.kind === 'ics'
+          ? t('Ton calendrier est lisible, mais il ne contient aucun cours. Vérifie ' +
+            'que tu as exporté ton emploi du temps, et pas seulement tes devoirs.',
+            'Your calendar can be read, but it has no classes. Check that you ' +
+            'exported your timetable, not just your homework.')
+          : res.kind === 'pdf'
+            ? t("Je n'ai trouvé aucun cours dans ce PDF. Il faut la page qui montre " +
+              'la semaine, avec les jours en haut et les heures à gauche.',
+              'No classes found in this PDF. It needs the page showing the week, ' +
+              'with days on top and times on the left.')
+            : t("Je n'ai trouvé aucun cours sur cette image. " +
+              'Essaie une image bien droite et nette, avec les jours et les heures ' +
+              'visibles, ou envoie le PDF.', 'No classes found on this image. Try a ' +
+              'straight, sharp one with days and times visible, or send the PDF.'));
         return;
       }
+      if (res.abEven) D.config.abEven = res.abEven;
       vib([12, 40, 12]);
-      startDraft(res.classes, 'photo');
+      startDraft(res.classes, res.kind);
     }).catch((err) => {
-      ui.scan = { err: err && err.message === 'offline'
-        ? t('Pas de connexion : la lecture de photo a besoin d\'internet ' +
-          'la première fois.', 'No connection: photo reading needs the ' +
-          'internet the first time.')
-        : t('La lecture a échoué. Réessaie avec une autre photo, ou saisis ' +
-          'tes cours à la main.', 'Reading failed. Try another photo, or ' +
-          'enter your classes by hand.') };
-      render();
+      if (!alive()) return;
+      const e = err && err.message;
+      fail(e === 'offline'
+        ? t('Pas de connexion : lire une photo ou un PDF demande Internet. Un ' +
+          'fichier .ics marche sans.', 'No connection: reading a photo or a PDF ' +
+          'needs the internet. An .ics file works without it.')
+        : e === 'password'
+          ? t('Ce PDF est protégé par un mot de passe. Ouvre-le, puis envoie une ' +
+            "capture d'écran.", 'This PDF is password protected. Open it, then ' +
+            'send a screenshot.')
+          : e === 'pdf'
+            ? t('Ce PDF est abîmé ou incomplet. Télécharge-le à nouveau, ou envoie ' +
+              "une capture d'écran.", 'This PDF is damaged or incomplete. Download ' +
+              'it again, or send a screenshot.')
+            : e === 'small'
+              ? t("Cette image est trop petite : les lettres sont illisibles. Envoie la " +
+                "capture d'origine (pas celle passée par une messagerie), ou le PDF.",
+                'This image is too small: the letters cannot be read. Send the ' +
+                'original screenshot (not one sent through a chat app), or the PDF.')
+            : e === 'ics'
+              ? t('Ce fichier .ics ne contient pas de calendrier. Exporte-le à nouveau ' +
+                'depuis Pronote ou ton ENT.', 'This .ics file has no calendar in it. ' +
+                'Export it again from your school website.')
+              : e === 'format'
+                ? t("Je ne sais pas lire ce type de fichier. Envoie une image (photo, " +
+                  "capture d'écran), un PDF ou un fichier .ics.", 'I cannot read this ' +
+                  'type of file. Send an image, a PDF or an .ics file.')
+                : t('La lecture a échoué. Essaie avec un autre fichier, ou saisis ' +
+                  'tes cours à la main.', 'Reading failed. Try another file, or ' +
+                  'enter your classes by hand.'));
     });
   }
 
-  function onICS(file) {
-    if (!file) return;
-    const rd = new FileReader();
-    rd.onload = () => {
-      const ld = loadEDT();
-      if (window.JustDoLoader) window.JustDoLoader.track(ld);
-      ld.then((E) => {
-        const res = E.fromICS(String(rd.result || ''));
-        if (!res.classes.length) {
-          toast(t('Aucun cours trouvé dans ce fichier.', 'No classes found in this file.'));
-          return;
-        }
-        if (res.abEven) D.config.abEven = res.abEven;
-        startDraft(res.classes, 'ics');
-      }).catch(() => toast(t('Fichier illisible.', 'Unreadable file.')));
-    };
-    rd.readAsText(file);
+  /* en vacances, les cours ne se voient pas : dire qu'ils sont bien la, et
+     quand ils reviennent. '' hors vacances. */
+  function pauseMsg() {
+    const L = hasTT() ? D.timetable.classes : [];
+    if (!L.length || !holidayOf(day0())) return '';
+    for (let i = 1; i < 120; i++) {
+      const d = addD(day0(), i);
+      const w = (d.getDay() + 6) % 7;
+      const wl = weekLetter(d);
+      if (holidayOf(d) || !L.some((c) => c.day === w && (!c.week || c.week === wl))) continue;
+      const n = L.length;
+      return t('C\'est les vacances : tes ' + n + ' cours sont bien enregistrés, ils ' +
+        'reviennent dans ton planning ' + fmtLong(d) + '.', 'It is the holidays: your ' +
+        n + ' classes are saved and come back to your plan on ' + fmtLong(d) + '.');
+    }
+    return '';
   }
 
   function saveReview() {
@@ -5035,6 +5096,7 @@
       room: c.room || '', color: c.color || subjectColor(c.subject),
       week: c.week || null, ifThen: c.ifThen || ''
     }));
+    const hadAB = hasTT() && D.timetable.classes.some((c) => c.week);
     D.timetable = classes.length
       ? { classes: classes, source: ui.draft.source || 'manual', updated: Date.now() }
       : null;
@@ -5042,16 +5104,19 @@
       D.timetable.periods = ui.draft.periods.map((x) => ({ s: x.s, e: x.e }));
     }
     const first = !hasRoutine();
+    /* semaines A et B lues sur une image : il faut dire laquelle est en cours */
+    const askAB = ui.draft.source !== 'ics' && !hadAB && classes.some((c) => c.week);
     ui.draft = null;
-    if (first) {
+    if (first || askAB) {
       ui.screen = 'rhythm';
     } else {
       /* les cours ont change : on replace les propositions autour */
       rebuildRoutine();
       placeLoose();
       ui.screen = null;
-      toast(t('Emploi du temps enregistré, ta semaine a été réajustée.',
-        'Timetable saved, your week was adjusted.'));
+      const pause = pauseMsg();
+      toast(pause || t('Emploi du temps enregistré, ta semaine a été réajustée.',
+        'Timetable saved, your week was adjusted.'), null, null, pause ? 9000 : 0);
     }
     save();
     render();
@@ -5279,11 +5344,16 @@
         render();
         toast(t('Plages de concentration replacées.', 'Focus blocks re-suggested.'));
         break;
-      case 'manual':
-        ui.grid.view = 'grid';
-        startDraft(ui.draft ? ui.draft.classes : [], 'manual',
-          ui.draft ? ui.draft.periods : null);
+      case 'pdfPage':
+        if (ui.scan && ui.scan.pick) ui.scan.pick(+el.getAttribute('data-i') || 0);
         break;
+      case 'manual': {
+        ui.grid.view = 'grid';
+        /* apres un import rate, on repart des cours deja enregistres */
+        const from = ui.draft || D.timetable || { classes: [] };
+        startDraft(from.classes, 'manual', from.periods);
+        break;
+      }
       case 'gridView':
         ui.grid.view = el.getAttribute('data-v') === 'list' ? 'list' : 'grid';
         render();
@@ -5294,9 +5364,9 @@
         render();
         break;
       case 'restart':
+        /* rien n'a ete lu : on revient ou on etait, sans toucher aux cours */
         ui.scan = null;
-        ui.screen = hasRoutine() ? 'review' : 'start';
-        if (!ui.draft) ui.draft = { source: 'manual', classes: [] };
+        ui.screen = ui.draft && ui.draft.classes.length ? 'review' : hasRoutine() ? null : 'start';
         render();
         break;
       case 'editClass': openClass(id); break;
@@ -5326,7 +5396,7 @@
         render();
         toast(D.config.holiZone === 'none'
           ? t('Compris : pas de vacances scolaires.', 'Got it: no school holidays.')
-          : t('Vacances activées : tes cours se mettent en pause pendant les ' +
+          : pauseMsg() || t('Vacances activées : tes cours se mettent en pause pendant les ' +
             'vacances.', 'Holidays on: your classes pause during school ' +
             'holidays.'));
         break;
@@ -5406,10 +5476,11 @@
           render();
           window.scrollTo(0, 0);
           vib([10, 50, 10]);
-          toast(first ? t('Ta semaine est prête. Touche un créneau pour le ' +
+          const pause = first ? pauseMsg() : '';
+          toast(pause || (first ? t('Ta semaine est prête. Touche un créneau pour le ' +
             'modifier.', 'Your week is ready. Tap a slot to edit it.')
             : t('Semaine refaite. Tes créneaux perso sont gardés.',
-              'Week rebuilt. Your own slots were kept.'));
+              'Week rebuilt. Your own slots were kept.')), null, null, pause ? 9000 : 0);
         };
         if (first) run();
         else if (el.classList.contains('is-warn')) run();
@@ -5449,8 +5520,7 @@
     if (!r.contains(el)) return;
     if (el.matches('input[type="file"][data-in]')) {
       const f = el.files && el.files[0];
-      if (el.getAttribute('data-in') === 'ics') onICS(f);
-      else onPhoto(f);
+      onFile(f);
       el.value = '';
       return;
     }

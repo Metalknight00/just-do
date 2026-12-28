@@ -34,7 +34,7 @@ D'autres façons de le lancer :
 | Commande | Effet |
 | --- | --- |
 | `python tests/run.py compte rappels` | seulement ces tests |
-| `python tests/run.py --reseau` | ajoute la lecture d'une photo (télécharge le lecteur depuis jsDelivr) |
+| `python tests/run.py --reseau` | ajoute la lecture d'une photo et d'un PDF (télécharge les lecteurs depuis jsDelivr) |
 | `python tests/run.py --en-ligne` | vérifie le site publié, **après** un push (compte environ une minute de mise en ligne) |
 | `python tests/run.py -v` | affiche le détail de chaque vérification |
 | `python tests/run.py -j 1` | un test à la fois (ordinateur lent) |
@@ -77,6 +77,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_amis.py` | classement entre amis : code ami, lien d'invitation (même sans compte), ajouter / retirer un ami, changer de code, téléphone, anglais, avec un faux serveur |
 | `t_classement_rappels.py` | classement (publier, badge Owner, retirer sa ligne, pseudo déjà pris) et rappels push (clé du serveur, abonnement, heure, désactivation), avec un faux serveur |
 | `t_photo.py` | emploi du temps lu depuis une photo (Internet : `--reseau`) |
+| `t_emploi_du_temps.py` | import de l'emploi du temps par n'importe quel bouton : PDF (dont plusieurs pages, protégé, abîmé), capture d'écran façon Pronote, `.ics` dans plusieurs encodages, messages clairs, retour sans perte, vacances ; tous les noms sont inventés (Internet : `--reseau`) |
 | `t_en_ligne.py` | le site publié sur GitHub Pages (Internet : `--en-ligne`) |
 
 ## Données et comptes

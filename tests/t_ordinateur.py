@@ -112,7 +112,7 @@ try:
     r.check('ecran de depart', has(b, '#plan-view .pl-sc-start'))
     r.check('bouton Tuto', has(b, '#plan-view a[href^="tuto.html"]'))
     b.ev("(function(txt){var inp=document.querySelector("
-         "'#plan-view input[data-in=\"ics\"]');var dt=new DataTransfer();"
+         "'#plan-view input[data-in=\"file\"]');var dt=new DataTransfer();"
          "dt.items.add(new File([txt],'edt.ics',{type:'text/calendar'}));"
          "inp.files=dt.files;inp.dispatchEvent(new Event('change',"
          "{bubbles:true}));return true;})(%s)" % J(ICS))

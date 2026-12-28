@@ -301,6 +301,11 @@
   transition: transform .35s var(--out);
 }
 .pl-scan-msg { color: var(--mut); min-height: 1.5em; }
+.pl-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.pl-pages button { display: grid; gap: 10px; padding: 10px; border-radius: 16px; cursor: pointer; color: inherit; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .1); font: inherit; }
+.pl-pages button:hover, .pl-pages button:focus-visible { border-color: rgba(212, 175, 90, .7); }
+.pl-pages img { width: 100%; border-radius: 8px; background: #fff; }
+.pl-big-file { grid-column: 1 / -1; }
 .pl-scan-err { max-width: 46ch; color: #ffd0d2; line-height: 1.55; }
 .pl-row-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 

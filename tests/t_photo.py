@@ -44,7 +44,7 @@ try:
       return true;})()""")
     b.ev("""(function(){
       fetch(window.__edt).then(function(r){return r.blob();}).then(function(bl){
-        var inp=document.querySelector('#plan-view input[data-in="photo"]');
+        var inp=document.querySelector('#plan-view input[data-in="file"]');
         var dt=new DataTransfer();
         dt.items.add(new File([bl],'edt.png',{type:'image/png'}));
         inp.files=dt.files;
