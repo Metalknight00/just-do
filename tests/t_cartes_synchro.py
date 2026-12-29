@@ -343,6 +343,8 @@ if partie(2):
     print('[Petit ecran]')
     for lang in ('fr', 'en'):
         with App(pont, 'bea', tel=(320, 640), lang=lang) as tel:
+            # l'ecran glisse encore en s'affichant : on mesure une fois arrive
+            tel.b.until("!document.getAnimations().some(a=>a.animationName==='viewIn'&&a.playState==='running')", 8)
             x = tel.b.ev(
                 "['cours','ok','net','panne','horloge','complet','appareil'].map(s=>{JustDoCartesSynchro.etat=()=>({s:s,n:"
                 "1234,refus:2,vu:true});document.dispatchEvent(new CustomEvent('justdo:cartes-synchro'));const b=document"

@@ -158,6 +158,19 @@ try:
     n = b.ev("(async()=>{var e=await JustDoCartes.lire();return [e.decks.size,e.cards.size,"
              "[...e.cards.values()].filter(c=>c.reps>0).length];})()")
     r.check('PC : une carte notee, gardee apres rechargement', n == [1, 2, 1], n)
+    # 1.13.0 : un seul bouton pour l'image, le PDF et le .ics ; ici un faux
+    # calendrier, lu sur place et jamais enregistre
+    b.ev("setView('plan');true")
+    b.wait(0.6)
+    b.ev("var m=document.querySelector('#plan-view [data-act=\"editTT\"]');if(m) m.click();true")
+    b.wait(0.6)
+    b.ev("(function(){var e=document.querySelector('#plan-view input[data-in=\"file\"]');"
+         "if(!e) return false;var dt=new DataTransfer();dt.items.add(new File(['BEGIN:VCALENDAR\\r\\n"
+         "BEGIN:VEVENT\\r\\nUID:1\\r\\nDTSTART:20270104T083000\\r\\nDTEND:20270104T092500\\r\\n"
+         "RRULE:FREQ=WEEKLY\\r\\nSUMMARY:ALLEMAND LV2\\r\\nEND:VEVENT\\r\\nEND:VCALENDAR\\r\\n'],"
+         "'e.ics'));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
+    r.check('PC : import d\'un emploi du temps par le bouton unique', b.until(
+        "document.querySelectorAll('#plan-view .gr-b').length===1", 10))
     b.ev("setView('settings');true")
     b.wait(0.4)
     r.check('PC : Parametres sans Discord, avec Sauvegarde', b.ev(

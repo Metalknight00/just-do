@@ -18,6 +18,39 @@
 
   var NOTES = [
     {
+      v: '1.13.0',
+      fr: {
+        title: 'Ton emploi du temps s\'importe beaucoup mieux',
+        items: [
+          'Le PDF de Pronote est accepté : l\'app lit directement son texte. ' +
+          'S\'il a plusieurs pages, tu choisis la bonne.',
+          'Les captures d\'écran sont bien mieux lues : les heures, les ' +
+          'salles, et les cours qui changent entre semaine A et semaine B.',
+          'Un seul bouton pour tout : image, PDF ou fichier .ics. L\'app ' +
+          'reconnaît le fichier toute seule.',
+          'Si un fichier ne marche pas, elle te dit pourquoi, et tes cours ' +
+          'déjà enregistrés restent en place.',
+          'Importé pendant les vacances ? L\'app te dit quand tes cours ' +
+          'reviennent dans ton planning.'
+        ]
+      },
+      en: {
+        title: 'Importing your timetable works much better',
+        items: [
+          'PDF timetables are accepted: the app reads their text directly. ' +
+          'If there are several pages, you pick the right one.',
+          'Screenshots are read much better: times, rooms, and classes that ' +
+          'change between week A and week B.',
+          'One button for everything: image, PDF or .ics file. The app ' +
+          'recognises the file by itself.',
+          'If a file does not work, it tells you why, and the classes you ' +
+          'already saved stay in place.',
+          'Imported during the holidays? The app tells you when your ' +
+          'classes come back to your plan.'
+        ]
+      }
+    },
+    {
       v: '1.12.0',
       hero: 'cartes',
       fr: {
