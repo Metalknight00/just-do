@@ -1095,11 +1095,13 @@
      Champs lus par le reste de l'appli : sessions, totalMinutes, byDay et
      history = sessions par jour (history est lu par la serie, le voeu et le
      classement), minByDay = minutes par jour, bySubj = minutes par jour et
-     par matiere (bilan de la semaine).
+     par matiere (bilan de la semaine), restByDay = minutes de pause par jour
+     (v1.14.0, a part : ni points, ni serie).
      v2 (v1.8.0) : avant, la synchro gardait le plus grand nombre de sessions
      de chaque jour, donc 3 Pomodoros sur le telephone et 2 sur l'ordinateur
      le meme jour donnaient 3 au lieu de 5. Maintenant chaque appareil a son
-     propre compte (dev[id] : h = sessions, m = minutes, s = matieres), et les
+     propre compte (dev[id] : h = sessions, m = minutes, s = matieres,
+     p = pauses, absent tant qu'il n'y en a pas), et les
      champs ci-dessus sont la somme : base (avant la v2) + appareils.
      Une copie ecrite par une ancienne version sert de plancher : le total ne
      descend jamais en dessous de ce qu'elle montre. */
@@ -1147,6 +1149,10 @@
       Object.keys(obj(a)).forEach(function (k) { o[k] = maxMap(a[k], o[k]); });
       return o;
     }
+    function withRest(d, p) {
+      if (Object.keys(p).length) d.p = p;
+      return d;
+    }
     function isV2(s) {
       return !!s && s.v === 2 && !!s.base && typeof s.base === "object";
     }
@@ -1169,7 +1175,7 @@
       var dev = {};
       Object.keys(obj(s.dev)).forEach(function (id) {
         var d = obj(s.dev[id]);
-        dev[id] = { h: nums(d.h), m: nums(d.m), s: subjs(d.s) };
+        dev[id] = withRest({ h: nums(d.h), m: nums(d.m), s: subjs(d.s) }, nums(d.p));
       });
       return {
         base: {
@@ -1187,6 +1193,7 @@
         byDay: Object.assign({}, b.n), minByDay: Object.assign({}, b.m),
         bySubj: subjs(b.s)
       };
+      var brk = {};
       Object.keys(c.dev).forEach(function (id) {
         var d = c.dev[id];
         Object.keys(d.h).forEach(function (k) {
@@ -1203,7 +1210,11 @@
             day[n] = (day[n] || 0) + d.s[k][n];
           });
         });
+        Object.keys(obj(d.p)).forEach(function (k) {
+          brk[k] = (brk[k] || 0) + d.p[k];
+        });
       });
+      if (Object.keys(brk).length) out.restByDay = brk;
       out.history = Object.assign({}, out.byDay);
       return out;
     }
@@ -1254,6 +1265,14 @@
       }
       return derive(c);
     }
+    function rest(s, day, min) {
+      var c = open(s);
+      var id = devId();
+      var d = c.dev[id] || (c.dev[id] = { h: {}, m: {}, s: {} });
+      if (!d.p) d.p = {};
+      d.p[day] = (d.p[day] || 0) + min;
+      return derive(c);
+    }
     function merge(a, b) {
       var A = isV2(a), B = isV2(b);
       var c;
@@ -1263,9 +1282,9 @@
         Object.keys(ca.dev).concat(Object.keys(cb.dev)).forEach(function (id) {
           var x = ca.dev[id] || { h: {}, m: {}, s: {} };
           var y = cb.dev[id] || { h: {}, m: {}, s: {} };
-          dev[id] = {
+          dev[id] = withRest({
             h: maxMap(x.h, y.h), m: maxMap(x.m, y.m), s: maxSubj(x.s, y.s)
-          };
+          }, maxMap(x.p, y.p));
         });
         c = {
           base: {
@@ -1284,7 +1303,7 @@
       floor(c, b);
       return derive(c);
     }
-    return { add: add, merge: merge };
+    return { add: add, rest: rest, merge: merge };
   })();
   /* lu par compte.js (fusion des appareils) */
   window.JustDoPomoStats = PS;
@@ -1295,16 +1314,25 @@
      day : le jour ou la session s'est vraiment finie. */
   window.rangsLogPomo = function (minutes, subj, n, day) {
     var min = Math.max(1, parseInt(minutes, 10) || 0);
-    var rec = PS.add(safeParse(K_POMO, null),
-      /^\d{4}-\d\d-\d\d$/.test(day || "") ? day : fmtDate(new Date()), min,
-      subj ? String(subj).slice(0, 80) : "", n === undefined ? 1 : n ? 1 : 0);
+    savePomo(PS.add(safeParse(K_POMO, null), dayOr(day), min,
+      subj ? String(subj).slice(0, 80) : "", n === undefined ? 1 : n ? 1 : 0));
+    updateTopChip();
+  };
+  /* minutes de pause : gardees a part, ni points ni serie */
+  window.rangsLogRest = function (minutes, day) {
+    var min = parseInt(minutes, 10) || 0;
+    if (min > 0) savePomo(PS.rest(safeParse(K_POMO, null), dayOr(day), min));
+  };
+  function dayOr(day) {
+    return /^\d{4}-\d\d-\d\d$/.test(day || "") ? day : fmtDate(new Date());
+  }
+  function savePomo(rec) {
     if (typeof store === "object" && store && store.set) {
       store.set(K_POMO, rec); // passe par la synchro Cloud
     } else {
       localStorage.setItem(K_POMO, JSON.stringify(rec));
     }
-    updateTopChip();
-  };
+  }
 
   /* Appele apres une synchro Cloud (compte.js) */
   window.rangsRefresh = function () {

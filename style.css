@@ -1674,13 +1674,30 @@ color: var(--c);
 background: color-mix(in srgb, var(--c) 14%, transparent);
 border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
 }
-.pomo-n {
-padding: 2px 8px;
-border: 1px solid var(--line2);
-border-radius: 99px;
-font-size: 12px;
+/* « Pomodoro 2 sur 4 » : un point par pomodoro avant la pause longue */
+.pomo-round {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: center;
+gap: 6px 10px;
+margin: -2px 0 14px;
+color: #c8c8d8;
+font-size: 13.5px;
 font-weight: 600;
-color: var(--acc);
+line-height: 1.35;
+}
+.pomo-dots { display: inline-flex; gap: 6px; }
+.pomo-dots i {
+width: 9px;
+height: 9px;
+border-radius: 50%;
+background: rgba(255, 255, 255, .13);
+}
+.pomo-dots i.on { background: var(--acc); }
+.pomo-dots i.now {
+background: transparent;
+box-shadow: inset 0 0 0 2px var(--acc);
 }
 .pomo-head {
 display: flex;

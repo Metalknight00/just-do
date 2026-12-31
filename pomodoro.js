@@ -67,7 +67,9 @@
       stTodayX: 'Auj.',
       stTbl: 'Voir le détail',
       stDay: 'Jour',
-      stTime: 'Temps',
+      stTime: 'Focus',
+      stRest: 'Pause',
+      stPlus: '+ {v} de pause',
       stEmpty: 'Termine un Pomodoro pour voir tes statistiques ici.',
       sEndF: 'Fin du focus', sEndB: 'Fin de la pause',
       mine: 'Ma musique', mineNew: 'Ma musique (importer)…', change: 'Changer de musique',
@@ -90,7 +92,18 @@
       endB: 'Pause finie.', goFoc: 'Lancer le focus',
       endM: '5 minutes de faites. Tu continues ?',
       lateF: 'Ton focus est allé au bout : {n} min comptées.',
+      shut: 'Focus mis en pause quand tu as fermé l\'appli. Encore {n} min.',
+      oldF: 'Ton focus était resté en pause : {n} min gardées pour ce jour-là.',
       today: 'Aujourd\'hui :', pomo1: 'pomodoro', pomoN: 'pomodoros',
+      dayF: 'de focus', dayB: 'de pause',
+      rnd: 'Pomodoro {n} sur {m}',
+      rndBrk: 'Encore {n} pomodoros avant la pause longue',
+      rndBrk1: 'Encore 1 pomodoro avant la pause longue',
+      rndDue: '{m} pomodoros faits : pause longue',
+      rndLong: 'Après une pause longue, la série repart à 1',
+      rndEach: 'Pause longue après chaque pomodoro',
+      rndB: '{f} min de focus, puis {p} min de pause',
+      rndBb: '{p} min de pause, puis {f} min de focus',
       cleared: 'Tâches effacées.', delOne: 'Tâche supprimée.', undo: 'Annuler'
     },
     en: {
@@ -141,7 +154,9 @@
       stTodayX: 'Today',
       stTbl: 'Show details',
       stDay: 'Day',
-      stTime: 'Time',
+      stTime: 'Focus',
+      stRest: 'Break',
+      stPlus: '+ {v} of break',
       stEmpty: 'Finish a Pomodoro to see your stats here.',
       sEndF: 'End of focus', sEndB: 'End of break',
       mine: 'My music', mineNew: 'My music (import)…', change: 'Change music',
@@ -164,7 +179,18 @@
       endB: 'Break\'s over.', goFoc: 'Start focus',
       endM: '5 minutes done. Keep going?',
       lateF: 'Your focus made it to the end: {n} min counted.',
+      shut: 'Focus paused when you closed the app. {n} min to go.',
+      oldF: 'Your focus was left on pause: {n} min saved for that day.',
       today: 'Today:', pomo1: 'pomodoro', pomoN: 'pomodoros',
+      dayF: 'of focus', dayB: 'of break',
+      rnd: 'Pomodoro {n} of {m}',
+      rndBrk: '{n} more pomodoros until the long break',
+      rndBrk1: '1 more pomodoro until the long break',
+      rndDue: '{m} pomodoros done: long break',
+      rndLong: 'After a long break, the count starts again at 1',
+      rndEach: 'Long break after every pomodoro',
+      rndB: '{f} min of focus, then a {p} min break',
+      rndBb: '{p} min break, then {f} min of focus',
       cleared: 'Tasks cleared.', delOne: 'Task deleted.', undo: 'Undo'
     }
   };
@@ -181,6 +207,13 @@
   var cfgP = loadS();
   var tasks = loadT();
   var st = loadSt();
+  /* Ordinateur : l'appli a ete fermee, minuteur en marche (presence.js). Le
+     focus est en pause depuis ce moment-la ; une pause, elle, s'ecoule. */
+  var seen = window.JustDoPresence || null;
+  var me = seen ? seen.id : '';
+  var shutAt = st.run && seen ? seen.fermee() : 0;
+  var shut = stopAt(shutAt);
+  if (shut) store.set(KST, st);
   var tickId = null;
   var editId = null;
   var menuOpen = false;
@@ -283,7 +316,9 @@
       restAt: Number.isFinite(r.restAt) ? r.restAt : 0,  /* depuis quand c'est en pause */
       run: !!r.run,
       endAt: Number.isFinite(r.endAt) ? r.endAt : null,
-      doneCount: num(r.doneCount, 0, 0, 9999),
+      doneCount: num(r.doneCount, 0, 0, 9999),  /* de la serie en cours */
+      doneAt: Number.isFinite(r.doneAt) ? r.doneAt : 0,  /* fin du dernier */
+      by: typeof r.by === 'string' ? r.by.slice(0, 20) : '',  /* fenetre qui le mene */
       activeId: typeof r.activeId === 'string' ? r.activeId : null,
       link: fixLink(r.link)
     };
@@ -293,11 +328,12 @@
   /* Fin prevue envoyee au serveur : la notification « Pause ! » ou
      « Au travail » arrive meme si l'app est fermee (rappels actives). */
   var lastTimer = null;
+  function timerSig() { return st.run && st.endAt ? st.endAt + '|' + st.mode : ''; }
   function pushTimer() {
     var N = window.JustDoNotif;
     if (!N || !N.timer) return;
     var on = !!(st.run && st.endAt);
-    var sig = on ? st.endAt + '|' + st.mode : '';
+    var sig = timerSig();
     if (sig === lastTimer) return;
     lastTimer = sig;
     try { N.timer(on ? st.endAt + 3000 : null, st.mode === 'focus' ? 'focus' : 'brk'); } catch (e) {}
@@ -402,9 +438,34 @@
     if (!st.run || !st.endAt) return;
     var left = (st.endAt - Date.now()) / 1000;
     /* retour dans l'app longtemps apres la fin : la notification a deja sonne */
-    if (left <= 0) { quiet = left < -20; complete(false); quiet = false; }
-    else st.rem = left;
+    if (left <= slack()) { quiet = left < -20; complete(false); quiet = false; }
+    else st.rem = Math.max(0, left);
   }
+
+  /* ---------- Plusieurs fenetres de l'appli ouvertes ----------
+     Avant la v1.14.0, chacune terminait le minuteur de son cote : un
+     pomodoro etait compte deux fois. Maintenant la derniere ouverte (ou
+     celle ou on l'a lance) le termine, les autres suivent. */
+  var lag = -1.5 - Math.random() * 1.5;
+  function slack() { return st.by === me ? 0 : lag; }
+  /* deja fini, arrete ou change dans une autre fenetre ? Alors on la suit. */
+  function elsewhere() {
+    var r = store.get(KST, null);
+    if (!r || (r.run && r.endAt === st.endAt)) return false;
+    follow();
+    return true;
+  }
+  function follow() {
+    st = loadSt();
+    lastTimer = timerSig();      /* l'autre fenetre l'a deja envoye */
+    if (st.run) startLoop(); else stopLoop();
+    var v = $('#pomo-view');
+    if (v && !v.classList.contains('hidden') && editId === null &&
+      !$('#pomo-dlg[open]')) render();
+  }
+  window.addEventListener('storage', function (e) {
+    if (e.key === KST && e.newValue) follow();
+  });
 
   // Le temps restant se voit partout pendant une session : dans le titre de
   // l'onglet, et sous l'icone Focus de la barre du bas
@@ -432,9 +493,10 @@
   function tick() {
     if (!st.run) return stopLoop();
     var left = (st.endAt - Date.now()) / 1000;
-    if (left <= 0) complete(false);
+    if (left <= slack()) complete(false);
     else {
-      st.rem = left;
+      st.rem = Math.max(0, left);
+      if (seen) seen.signe();
       if (!document.hidden) paintTime();
       paintTitle();
     }
@@ -488,15 +550,39 @@
     }, 0);
   }
   window.JustDoPomo = {
-    get: function () { return { run: !!st.run, mode: st.mode, endAt: st.endAt }; },
+    get: function () {
+      var tk = st.mode === 'focus' ? activeTask() : null;
+      return {
+        run: !!st.run, mode: st.mode, endAt: st.endAt, rem: st.rem,
+        /* focus commence puis mis en pause : l'accueil propose de le reprendre */
+        paused: !st.run && st.mode === 'focus' && begun(),
+        title: tk ? tk.txt : ''
+      };
+    },
     toggle: function () { toggleRun(); },
     mini: function () { if (!st.run) startMini(); }
   };
 
   var MINI = 300;                 /* « Juste 5 minutes » */
 
+  /* La serie : pomodoros finis depuis la derniere pause longue. Elle repart
+     a zero apres cette pause, et le lendemain (sauf si le dernier pomodoro a
+     moins de 4 h : une soiree qui passe minuit). Avant la v1.14.0, le
+     compteur ne repartait jamais : avec 3 pomodoros faits la veille, la
+     pause longue arrivait des le premier de la journee. */
+  function freshRound(at) {
+    var d = st.doneAt;
+    if (d && (at - d < 4 * 36e5 || dayKey(new Date(d)) === dayKey(new Date(at)))) return;
+    st.doneCount = 0;
+  }
+  /* pause longue prise (meme en partie), ou gagnee puis passee */
+  function roundOver() {
+    return st.mode === 'long' && (begun() || st.doneCount >= cfgP.every);
+  }
+
   /* nouvelle session, a sa pleine duree */
   function fresh(mode) {
+    if (mode !== 'long' && roundOver()) st.doneCount = 0;
     st.mode = mode;
     st.dur = st.rem = durSec(mode);
     st.cred = 0;
@@ -506,8 +592,20 @@
   }
   function go() {
     st.run = true;
+    st.by = me;
     st.endAt = Date.now() + st.rem * 1000;
+    if (seen) seen.signe(true);
     startLoop();
+  }
+  /* Le focus en marche s'est arrete a « at » : il est en pause depuis. Rend
+     false s'il n'y a rien a arreter (une pause, ou un focus deja fini). */
+  function stopAt(at) {
+    if (!at || !st.run || st.mode !== 'focus' || !st.endAt || at >= st.endAt) return false;
+    st.rem = Math.min(st.dur, Math.max(1, Math.ceil((st.endAt - at) / 1000)));
+    st.run = false;
+    st.endAt = null;
+    st.restAt = at;
+    return true;
   }
   function tickRem() {
     if (st.run && st.endAt) st.rem = Math.max(0, (st.endAt - Date.now()) / 1000);
@@ -516,13 +614,14 @@
   function begun() { return st.run || st.dur - st.rem >= 5; }
 
   /* Focus interrompu (Passer, Reinitialiser, autre mode) : les minutes
-     faites sont gardees. Seul un pomodoro entier donne ses points. */
+     faites sont gardees. Seul un pomodoro entier donne ses points. Une pause
+     ecourtee compte aussi, a part. Rend les minutes de focus gardees. */
   function bank(when) {
-    if (st.mode !== 'focus') return 0;
     var min = Math.floor((st.dur - st.rem) / 60) - st.cred;
     if (min < 1) return 0;
-    logTime(min, 0, when);
     st.cred += min;
+    if (st.mode !== 'focus') { logRest(min, when); return 0; }
+    logTime(min, 0, when);
     return min;
   }
 
@@ -551,10 +650,13 @@
      retombe sur un focus entier, pas sur la pause de la veille */
   function dropStale() {
     if (st.run || !st.restAt || Date.now() - st.restAt < 4 * 36e5) return;
-    bank(st.restAt);
+    var min = bank(st.restAt);
     if (begun() || st.mode !== 'focus') fresh('focus');
     st.restAt = 0;
     saveSt();
+    if (min) afterBoot(function () {
+      if (window.jdToast) window.jdToast(tr('oldF').replace('{n}', min));
+    });
   }
 
   function toggleRun() {
@@ -706,12 +808,25 @@
     }, 0);
   }
 
+  /* Temps de pause : range a cote du temps de focus, sans points et sans
+     compter pour la serie (il se merite, il ne se gagne pas) */
+  function logRest(min, when) {
+    if (min > 0 && typeof window.rangsLogRest === 'function') {
+      window.rangsLogRest(min, dayKey(new Date(when || Date.now())));
+    }
+  }
+
   /* silent : « Passer ». keepRunning : la phase suivante part toute seule si
      le demarrage automatique est active */
   function complete(silent, keepRunning) {
+    if (!silent && elsewhere()) return;
     stopLoop();
-    var canAuto = !silent || !!keepRunning;
+    /* finie pendant que l'appli etait fermee sur ordinateur : rien ne part
+       tout seul, on n'etait pas la */
+    var canAuto = (!silent || !!keepRunning) && !shutAt;
     var wasFocus = st.mode === 'focus';
+    /* fin reelle, pas l'heure ou l'app est rouverte */
+    var when = (!silent && st.endAt) || Date.now();
     if (wasFocus && !silent && st.mini === 1) { miniDone(); return; }
     if (!silent) beep(wasFocus);
     var got = 0, s = null, auto;
@@ -722,8 +837,10 @@
         got = bank();
         s = snap();
       } else {
-        logTime(Math.max(0, Math.round(st.dur / 60) - st.cred), 1, st.endAt);
+        logTime(Math.max(0, Math.round(st.dur / 60) - st.cred), 1, when);
+        freshRound(when);
         st.doneCount += 1;
+        st.doneAt = when;
         var tk = activeTask();
         if (tk) {
           tk.done += 1;
@@ -737,14 +854,16 @@
       }
       /* 50 / 15 : toujours 15 min de pause, comme c'est ecrit en haut */
       var isLong = st.preset === 'b' ||
-        (!silent && (st.doneCount % cfgP.every) === 0);
+        (!silent && st.doneCount >= cfgP.every);
       fresh(isLong ? 'long' : 'short');
       auto = cfgP.autoBreaks;
     } else {
+      if (silent) { tickRem(); bank(); }
+      else logRest(Math.round(st.dur / 60) - st.cred, when);
       fresh('focus');
       auto = cfgP.autoPomos;
     }
-    st.restAt = Date.now();
+    st.restAt = when;
     if (auto && canAuto) go();
     saveSt();
     if (!silent) notifyEnd(wasFocus);
@@ -827,17 +946,20 @@
     if (!s || typeof s !== 'object') s = {};
     var byDay = s.byDay && typeof s.byDay === 'object' ? s.byDay : {};
     var minBy = s.minByDay && typeof s.minByDay === 'object' ? s.minByDay : {};
+    var restBy = s.restByDay && typeof s.restByDay === 'object' ? s.restByDay : {};
     function cnt(k) { return parseInt(byDay[k], 10) || 0; }
+    function rest(k) { return parseInt(restBy[k], 10) || 0; }
     function mins(k) {
       if (minBy[k] != null) return Number(minBy[k]) || 0;
       return cnt(k) * 25; // jours enregistres avant la v1.1.0
     }
     function sum(from, n) {
-      var r = { min: 0, n: 0 };
+      var r = { min: 0, n: 0, rest: 0 };
       for (var i = 0; i < n; i++) {
         var k = iso(addDays(from, i));
         r.min += mins(k);
         r.n += cnt(k);
+        r.rest += rest(k);
       }
       return r;
     }
@@ -846,7 +968,7 @@
     var days = [];
     for (var i = 6; i >= 0; i--) {
       var d = addDays(t0, -i);
-      days.push({ d: d, min: mins(iso(d)), n: cnt(iso(d)), today: i === 0 });
+      days.push({ d: d, min: mins(iso(d)), n: cnt(iso(d)), rest: rest(iso(d)), today: i === 0 });
     }
     var week = sum(mon, diffDays(t0, mon) + 1);
     return {
@@ -884,9 +1006,11 @@
         '<div class="s-lab">' + lab + '</div>' +
         (sub ? '<div class="ps-sub">' + sub + '</div>' : '') + '</div>';
     }
+    function plus(x) { return x.rest ? tr('stPlus').replace('{v}', fmtMin(x.rest)) : ''; }
     var tiles = '<div class="stats ps-tiles">' +
-      tile(fmtMin(S.today.min), tr('stToday') + ' · ' + pomoWord(S.today.n)) +
+      tile(fmtMin(S.today.min), tr('stToday') + ' · ' + pomoWord(S.today.n), plus(S.today)) +
       tile(fmtMin(S.week.min), tr('stWeek') + ' · ' + pomoWord(S.week.n),
+        (S.week.rest ? plus(S.week) + '<br>' : '') +
         tr('stLastW').replace('{v}', fmtMin(S.lastWeek.min))) +
       tile(fmtMin(S.all.min), tr('stAll') + ' · ' + pomoWord(S.all.n)) +
       '</div>';
@@ -926,6 +1050,7 @@
       xs += '<span' + (x.today ? ' class="ps-today"' : '') + '>' +
         escHTML(dayLab) + '</span>';
       rows += '<tr><td>' + escHTML(full) + '</td><td class="ps-n">' + val +
+        '</td><td class="ps-n">' + fmtMin(x.rest) +
         '</td><td class="ps-n">' + x.n + '</td></tr>';
     });
 
@@ -942,6 +1067,7 @@
         '<summary>' + tr('stTbl') + '</summary>' +
         '<table><thead><tr><th>' + tr('stDay') + '</th>' +
           '<th class="ps-n">' + tr('stTime') + '</th>' +
+          '<th class="ps-n">' + tr('stRest') + '</th>' +
           '<th class="ps-n">Pomodoros</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table>' +
       '</details>' +
@@ -1032,6 +1158,7 @@
     if (!root) return;
     syncClock();
     if (st.run && !tickId) startLoop();
+    freshRound(Date.now());
 
     var curTk = activeTask();
     var curLabel = st.mode !== 'focus' ? tr(st.mode)
@@ -1100,6 +1227,7 @@
             '</svg>' +
             '<div class="pomo-time" id="pt">' + fmt(st.rem) + '</div>' +
           '</div>' +
+          roundHTML() +
 
           '<div class="pomo-bar"><i id="pb" style="transform:scaleX(0)"></i></div>' +
           (st.mini === 2 && !st.run ? '<div class="pomo-ask"><b>' + tr('miniQ') + '</b><span>' +
@@ -1122,7 +1250,6 @@
             tr('miniNo') + '</button>' : '') +
 
           '<div class="pomo-cur">' +
-            (st.mode === 'focus' ? '<span class="pomo-n">#' + (st.doneCount + 1) + '</span>' : '') +
             '<span>' + escHTML(curLabel) + '</span>' +
             (st.link && curTk && curTk.txt.toLowerCase() ===
               st.link.title.toLowerCase()
@@ -1248,22 +1375,49 @@
     bindStats(root);
   }
 
-  /* « Aujourd'hui : 1 h 15 · 3 pomodoros » : le travail fait se voit */
+  /* « Pomodoro 2 sur 4 », avec un point par pomodoro : on voit venir la
+     pause longue, et pourquoi elle arrive */
+  function roundHTML() {
+    var m = cfgP.every, n = Math.min(st.doneCount, m), foc = st.mode === 'focus';
+    function say(k) {
+      return tr(k).replace('{n}', foc ? Math.min(n + 1, m) : m - n).replace('{m}', m)
+        .replace('{f}', cfgP.b).replace('{p}', cfgP.long);
+    }
+    var dots = '', txt;
+    if (st.preset === 'b') txt = say(foc ? 'rndB' : 'rndBb');
+    else if (m === 1) txt = say('rndEach');
+    else {
+      txt = say(foc ? 'rnd' : st.mode === 'long' ? (n >= m ? 'rndDue' : 'rndLong')
+        : n >= m - 1 ? 'rndBrk1' : 'rndBrk');
+      for (var i = 0; i < m; i++) {
+        dots += '<i' + (i < n ? ' class="on"' : i === n && foc ? ' class="now"' : '') + '></i>';
+      }
+      dots = '<span class="pomo-dots" aria-hidden="true">' + dots + '</span>';
+    }
+    return '<div class="pomo-round">' + dots + '<span>' + txt + '</span></div>';
+  }
+
+  /* « Aujourd'hui : 1 h 15 de focus + 10 min de pause · 3 pomodoros » : le
+     travail fait se voit, et la pause n'est pas melangee avec */
   function dayHTML() {
     var d = statsData().today;
-    if (!d.min) return '';
+    if (!d.min && !d.rest) return '';
     return '<div class="pomo-day">' + tr('today') + ' <b>' + fmtMin(d.min) + '</b>' +
+      (d.rest ? ' ' + tr('dayF') + ' + <b>' + fmtMin(d.rest) + '</b> ' + tr('dayB') : '') +
       (d.n ? ' · ' + d.n + ' ' + tr(d.n > 1 ? 'pomoN' : 'pomo1') : '') + '</div>';
   }
 
   /* temps restant pour n pomodoros, pauses comprises */
   function leftSec(n) {
-    var foc = durSec('focus'), c = st.doneCount;
+    var foc = durSec('focus'), c = roundOver() ? 0 : st.doneCount, big;
     var sum = n && st.mode !== 'focus' ? st.rem : 0;
     for (var i = 0; i < n; i++) {
       sum += i === 0 && st.mode === 'focus' ? st.rem : foc;
       c += 1;
-      if (i < n - 1) sum += durSec(st.preset === 'b' || c % cfgP.every === 0 ? 'long' : 'short');
+      if (i === n - 1) break;
+      big = st.preset === 'b' || c >= cfgP.every;
+      sum += durSec(big ? 'long' : 'short');
+      if (big) c = 0;
     }
     return sum;
   }
@@ -1601,6 +1755,8 @@
     syncClock();
     if (!(st.run && st.mode === 'focus')) {
       if (st.mode !== 'focus') {
+        tickRem();
+        bank();
         stopLoop();
         fresh('focus');
       }
@@ -1617,19 +1773,60 @@
   // Un focus fini pendant l'absence est compte, et on le dit une fois
   // l'ecran de demarrage parti.
   function resumeIfRunning() {
+    if (seen) seen.suit({ tourne: function () { return st.run; }, parti: onLeave, revenu: onBack });
     dropStale();
     paintTitle();
-    if (!st.run) return;
+    if (shut) { pushTimer(); afterBoot(sayShut); }
+    if (!st.run) { shutAt = 0; return; }
     var was = st.mode, min = Math.round(st.dur / 60);
     var late = !!st.endAt && st.endAt <= Date.now();
     syncClock();
-    if (st.run && !tickId) startLoop();
+    shutAt = 0;
+    dropStale();                 /* fini la veille : pas la pause d'hier */
+    if (st.run) {
+      if (!tickId) startLoop();
+      st.by = me;
+      saveSt();                  /* rappel annule en partant (onLeave) : on le remet */
+    }
     if (!late || was !== 'focus') return;
-    var say = function () { if (window.jdToast) window.jdToast(tr('lateF').replace('{n}', min)); };
+    afterBoot(function () { if (window.jdToast) window.jdToast(tr('lateF').replace('{n}', min)); });
+  }
+  /* un message au retour : une fois l'ecran de demarrage parti */
+  function afterBoot(say) {
+    if (!document.getElementById('boot')) {
+      if (window.JustDoAfter) window.JustDoAfter(say, 900); else say();
+      return;
+    }
     setTimeout(function wait() {
       if (document.getElementById('boot')) { setTimeout(wait, 400); return; }
       if (window.JustDoAfter) window.JustDoAfter(say, 900); else say();
     }, 1500);
+  }
+
+  /* ---------- Fermer l'appli sur ordinateur (presence.js) ---------- */
+  function sayShut() {
+    if (!window.jdToast || st.run || st.mode !== 'focus' || !begun()) return;
+    window.jdToast(tr('shut').replace('{n}', Math.max(1, Math.round(st.rem / 60))), tr('resume'),
+      function () { if (!st.run) toggleRun(); }, 12000);
+  }
+  /* on ferme pendant un focus : le serveur n'a plus a annoncer sa fin. Une
+     pause continue : la fin de la pause, si. */
+  function onLeave() {
+    var N = window.JustDoNotif;
+    if (st.mode !== 'focus' || !N || !N.timer) return;
+    lastTimer = null;
+    try { N.timer(null, 'focus', true); } catch (e) {}
+  }
+  /* « Retour » du navigateur : la page revient telle qu'on l'avait quittee */
+  function onBack(at) {
+    if (stopAt(at)) {
+      stopLoop();
+      saveSt();
+      emit('pause');
+      var v = $('#pomo-view');
+      if (v && !v.classList.contains('hidden')) render();
+      sayShut();
+    } else pushTimer();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', resumeIfRunning);
@@ -1711,6 +1908,7 @@
     /* le meme focus, mis en pause : on le reprend ou il en etait */
     var same = st.mode === 'focus' && begun() && st.activeId === tk.id;
     if (!keep && !same) {
+      tickRem();
       bank();
       stopLoop();
       fresh('focus');

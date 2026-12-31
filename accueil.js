@@ -67,6 +67,7 @@
         exam: '{x} : 30 min par jour d\'ici là, ça fait {a}.',
         rank: 'Encore {n} points avant le rang {x}.'
       },
+      pmT: 'Focus en pause', pmS: 'encore {n} min', pmGo: 'Reprendre',
       actLog: 'Noter {x}', actMini: '5 min de focus', ifThen: 'Ton plan :', ifAdd: 'Un plan contre la flemme',
       what: { sleep: 'mon sommeil', gym: 'ma séance', prod: 'mon travail' }
     },
@@ -119,6 +120,7 @@
         exam: '{x}: 30 min a day until then adds up to {a}.',
         rank: '{n} points to go before {x}.'
       },
+      pmT: 'Focus paused', pmS: '{n} min to go', pmGo: 'Resume',
       actLog: 'Log {x}', actMini: '5 min of focus', ifThen: 'Your plan:', ifAdd: 'A plan for lazy moments',
       what: { sleep: 'my sleep', gym: 'my workout', prod: 'my work' }
     }
@@ -128,6 +130,7 @@
   const ICO_EXT = '<path d="M7 17L17 7M8 7h9v9"/>';
   const ICO_ARR = '<path d="M5 12h14M13 6l6 6-6 6"/>';
   const ICO_PLAY = '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>';
+  const ICO_PAUSE = '<path d="M9 6v12M15 6v12"/>';
   const ICO_BILAN = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
   const ICO_OK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
   const ESC = {
@@ -414,6 +417,18 @@
     if (!r.act.size) return '';
     return card('back', L.backT, L.backS + (r.best >= 3 ? L.backR.replace('{n}', r.best) : ''), true);
   }
+  /* Focus commence puis mis en pause (ou appli fermee sur ordinateur) : on
+     le reprend d'ici, la ou il en etait */
+  function pauseHTML(L) {
+    const p = window.JustDoPomo ? window.JustDoPomo.get() : null;
+    if (!p || !p.paused) return '';
+    const left = L.pmS.replace('{n}', Math.max(1, Math.round(p.rem / 60)));
+    return '<div class="hm-pm"><span class="hm-pm-i">' + svg(ICO_PAUSE) + '</span>' +
+      '<span class="hm-pm-tx"><b>' + esc(L.pmT) + '</b><small>' +
+      esc(p.title ? p.title + ' · ' + left : left[0].toUpperCase() + left.slice(1)) + '</small></span>' +
+      '<button type="button" class="hm-cd-b" data-pmgo>' + svg(ICO_PLAY) + '<span>' +
+      esc(L.pmGo) + '</span></button></div>';
+  }
   /* ---------- Suivi : une icone par tableau ----------
      L'icone ouvre le tableau (progression complete, export en image) ;
      dessous, le chiffre et les cases des 7 derniers jours. */
@@ -460,6 +475,7 @@
   let lastTop = '';
   let lastEx = '';
   let lastFc = '';
+  let lastPm = '';
   let lastFact = null;
   function paintLive(force) {
     const lang = app.lang() === 'en' ? 'en' : 'fr';
@@ -500,6 +516,14 @@
       if (force || h !== lastTop) {
         lastTop = h;
         tb.innerHTML = h;
+      }
+    }
+    const pb = sec.querySelector('#hm-pm-slot');
+    if (pb) {
+      const h = pauseHTML(L);
+      if (force || h !== lastPm) {
+        lastPm = h;
+        pb.innerHTML = h;
       }
     }
     const fb = sec.querySelector('#hm-fact');
@@ -639,6 +663,7 @@
       '<div id="hm-cd-slot" class="cd-row"></div>' +
       '</div>' +
       '<div id="hm-top-slot" class="hm-slot"></div>' +
+      '<div id="hm-pm-slot" class="hm-slot"></div>' +
       '<div id="hm-now-slot" class="hm-slot"></div>' +
       '<div id="hm-ex-slot" class="hm-slot"></div>' +
       '<div id="hm-fc-slot" class="hm-slot"></div>' +
@@ -733,6 +758,11 @@
       if (window.JustDoPomo) window.JustDoPomo.mini();
       return;
     }
+    if (e.target.closest('[data-pmgo]')) {
+      if (window.setView) window.setView('pomo');
+      if (window.JustDoPomo && !window.JustDoPomo.get().run) window.JustDoPomo.toggle();
+      return;
+    }
     const f = e.target.closest('[data-focus]');
     if (f) {
       if (typeof window.pomoFocus === 'function') {
@@ -788,6 +818,9 @@
   document.addEventListener('justdo:entry', onAct);
   document.addEventListener('justdo:exam', onAct);
   document.addEventListener('justdo:cartes', onAct);
+  document.addEventListener('justdo:pomo', onAct);
+  /* minuteur change dans une autre fenetre */
+  window.addEventListener('storage', e => { if (e.key === 'justdo-pomo-state') onAct(); });
 
   /* l'heure avance : la carte "En ce moment" suit */
   setInterval(() => {

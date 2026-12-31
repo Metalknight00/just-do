@@ -255,14 +255,15 @@
     pingT = setTimeout(() => sync().catch(() => { /* hors ligne : on reessaiera */ }), 1500);
   }
 
-  /* minuteur Pomodoro : fin prevue (ms) ou null quand il s'arrete */
-  function timer(endMs, kind) {
+  /* minuteur Pomodoro : fin prevue (ms) ou null quand il s'arrete.
+     leaving : la page se ferme, l'envoi doit partir quand meme */
+  function timer(endMs, kind, leaving) {
     if (!live()) return;
     rpc('push_timer', {
       p_endpoint: read().endpoint,
       p_end: endMs ? new Date(endMs).toISOString() : null,
       p_kind: kind === 'focus' ? 'focus' : 'brk'
-    }).catch(() => { /* hors ligne */ });
+    }, leaving ? { keepalive: true } : null).catch(() => { /* hors ligne */ });
   }
 
   /* ---------- Planning : ce qu'il y a a faire dans les 14 jours ----------

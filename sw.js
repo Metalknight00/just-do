@@ -27,6 +27,7 @@ const ASSETS = [
   './sonneries.js',
   './export.js',
   './courbe.js',
+  './presence.js',
   './pomodoro.js',
   './focus.js',
   './methodes.js',
