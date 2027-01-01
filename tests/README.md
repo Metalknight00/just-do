@@ -81,6 +81,7 @@ ignoré par git) : un bon moyen de voir le résultat sans ouvrir le site.
 | `t_lancement.py` | lancement avec un compte : un seul écran de chargement (le serpent), même quand la synchro recharge la page, Cloud lent, serveur injoignable, sans compte |
 | `t_amis.py` | classement entre amis : code ami, lien d'invitation (même sans compte), ajouter / retirer un ami, changer de code, téléphone, anglais, avec un faux serveur |
 | `t_amis_semaine.py` | la semaine entre amis : l'objectif commun en jours, plus petit la première semaine, ami absent, objectif atteint fêté une seule fois, « Motiver mes amis », quelqu'un de nouveau qui ouvre un lien d'invitation (carte d'accueil, compte, ami ajouté tout seul), déconnexion, serveur lent, absent ou pas à jour, téléphone, anglais |
+| `t_rappels_sql.py` | `supabase/rappels.sql` et `rappels-planning.sql` sur un vrai PostgreSQL : le serveur efface un appareil qui n'existe plus, et rien d'autre ; le planning du compte ne bouge pas |
 | `t_amis_sql.py` | `supabase/amis-semaine.sql` sur un vrai PostgreSQL : seuls les amis voient les jours, jamais un jour futur, droits, amis retirés, compte supprimé, relance du script |
 | `t_classement_rappels.py` | classement (publier, badge Owner, retirer sa ligne, pseudo déjà pris) et rappels push (clé du serveur, abonnement, heure, désactivation), avec un faux serveur |
 | `t_photo.py` | emploi du temps lu depuis une photo (Internet : `--reseau`) |
@@ -103,8 +104,8 @@ utilise un profil Chrome neuf, supprimé à la fin.
 
 ## Synchro des cartes : un PostgreSQL sur ton PC
 
-Les tests marqués `# @postgres` essaient `supabase/cartes.sql`, la synchro et
-`supabase/amis-semaine.sql` sur un vrai PostgreSQL, lancé puis effacé par le test, sans jamais toucher à
+Les tests marqués `# @postgres` essaient `supabase/cartes.sql`, la synchro,
+`supabase/amis-semaine.sql` et les rappels sur un vrai PostgreSQL, lancé puis effacé par le test, sans jamais toucher à
 la base en ligne. Il en faut un de la même version que Supabase (17), sans
 installation : `embedded-postgres-binaries-windows-amd64` 17.12.0 du projet
 Zonky, sur Maven Central (24 Mo). Un `.jar` s'ouvre comme un `.zip` ; dedans,

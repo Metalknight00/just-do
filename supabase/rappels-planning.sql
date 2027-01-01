@@ -336,3 +336,8 @@ grant execute on function public.push_due_list() to service_role;
 grant execute on function public.push_has_due() to service_role;
 grant execute on function public.push_due() to service_role;
 grant execute on function public.push_result(text, text, boolean) to service_role;
+
+-- push-rappels efface l'abonnement que le service de notifications ne connait
+-- plus (reponse 404 ou 410). C'est son seul droit sur cette table : ni lire
+-- les cles d'un appareil, ni modifier un abonnement.
+grant select (endpoint), delete on public.push_subs to service_role;
