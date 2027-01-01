@@ -110,10 +110,10 @@ try:
     b.ev("window.__share=null;window.__clip=null;true")
     click(b, '#board-view [data-lb="share"]')
     b.wait(0.4)
-    sh = b.ev("window.__share") or {}
-    r.check('partage : le lien ?ami=K7PMQ2XD', str(sh.get('url', '')).endswith(
-        '?ami=K7PMQ2XD'), sh)
-    r.check('partage : le code dans le message', 'K7PM-Q2XD' in str(sh.get('text', '')))
+    sh = b.ev("window.__clip") or ''
+    r.check('sur PC, le lien ?ami=K7PMQ2XD est copie, sans fenetre de partage', sh.endswith(
+        '?ami=K7PMQ2XD') and b.ev("window.__share") is None, sh)
+    r.check('le code est dans le message', 'K7PM-Q2XD' in sh)
     click(b, '#board-view [data-lb="copy"]')
     b.wait(0.4)
     r.check('copier le code', b.ev("window.__clip") == 'K7PM-Q2XD', b.ev("window.__clip"))

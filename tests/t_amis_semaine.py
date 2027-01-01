@@ -20,6 +20,10 @@ LUN, MAR, MER, JEU, VEN, SAM, DIM = (1 << i for i in range(7))
 # PC), c'est le presse-papiers qui sert.
 PARTAGE = """Object.defineProperty(navigator,'share',{configurable:true,
   value:function(d){window.__share=d;return Promise.resolve();}});"""
+REFUS = """Object.defineProperty(navigator,'share',{configurable:true,value:function(){
+  return Promise.reject(new DOMException('non',window.__ferme?'AbortError':'NotAllowedError'));}});
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+  writeText:function(t){window.__clip=t;return Promise.resolve();}}});"""
 COPIE = """Object.defineProperty(navigator,'share',{configurable:true,value:undefined});
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
   writeText:function(t){window.__clip=t;return Promise.resolve();}}});"""
@@ -379,18 +383,26 @@ if partie(5):
         r.check('sur téléphone : le partage s\'ouvre, à toi de choisir à qui', a.b.ev('window.__share.text') ==
                 'Objectif de la semaine atteint ensemble sur Just do : 10 jours !', a.b.ev('window.__share'))
 
-    print('[Retirer un ami, inviter, au clavier]')
+    print('[« + Inviter » fait toujours quelque chose]')
+    for nom, k in (('PC, petit écran', {}), ('PC, grand écran où tout tient', dict(w=2560, h=1300)), ('téléphone', dict(tel=True))):
+        with appli([LINA], S, faits=(4, 5), avant=(REFUS,), **k) as a:
+            a.clic('[data-lb="invite"]', 0.6)
+            r.check('%s, partage refusé : le lien est copié, et on le voit' % nom, (a.b.ev('window.__clip') or '').endswith(
+                '?ami=K7PMQ2XD') and a.b.ev(
+                "Array.from(document.querySelectorAll('.jd-toast,.lb-msg')).some(e=>{var q=e.getBoundingClientRect();"
+                "return /Lien copié/.test(e.innerText)&&q.top>=0&&q.bottom<=innerHeight})"), a.b.ev('window.__clip'))
+    with appli([LINA], S, faits=(4, 5), tel=True, avant=(REFUS, 'window.__ferme=1;')) as a:
+        a.clic('[data-lb="invite"]', 0.6)
+        r.check('partage fermé par la personne : rien n\'est copié ni affiché', a.b.ev('window.__clip') is None and
+                not has(a.b, '.lb-msg'))
+
+    print('[Retirer un ami, au clavier]')
     with appli([LINA, MAX], S, faits=(4, 5)) as a:
         a.b.ev("document.querySelector('#board-view [data-am=\"go5\"]').focus();true")
         a.b.ev("localStorage.setItem('__weeks',%s);JustDoAmis.sync(true);true" % J(J(dict(S, **{'u-max': {'days': 15}}))))
         a.b.wait(0.5)
         r.check('un ami avance : la carte suit, le clavier reste sur le même bouton', titre(a) == '10 jours sur 15, à trois' and
                 a.b.ev("document.activeElement.dataset.am") == 'go5', (titre(a), a.b.ev("document.activeElement.outerHTML")[:80]))
-        a.clic('[data-lb="invite"]', 1)
-        r.check('« + Inviter » amène au code, pas sous la barre du haut', a.b.ev(
-            "(function(){var t=document.querySelector('#fr-inv').getBoundingClientRect().top,"
-            "h=document.querySelector('.topbar').getBoundingClientRect().bottom;return t>=h-2&&t<innerHeight-120})()") and
-                a.b.ev("document.activeElement.dataset.lb") == 'share')
         a.b.ev("document.querySelector('#board-view [data-lb=\"unfriend\"][data-name=\"Max\"]').click();true")
         a.b.wait(0.4)
         a.clic('dialog[open] [data-go]', 1)

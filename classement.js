@@ -663,13 +663,16 @@
       else if (r !== 'shared') flash('err', L.frCopyFail.replace('{c}', fmt(fr.code)));
     });
   }
-  /* 'shared' | 'copied' | 'failed' */
+  /* 'shared' | 'copied' | 'failed'. Sur ordinateur, on copie : la fenetre de
+     partage n'y marche pas dans tous les navigateurs, et sans rien dire. */
+  const onPhone = () => /iphone|ipad|ipod|android/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function send(text, url) {
-    if (navigator.share) {
-      navigator.share({ title: 'Just do', text: text, url: url }).catch(() => {});
-      return Promise.resolve('shared');
-    }
-    return copyText(text + '\n' + url).then((ok) => (ok ? 'copied' : 'failed'));
+    const copy = () => copyText(text + '\n' + url).then((ok) => (ok ? 'copied' : 'failed'));
+    if (!navigator.share || !onPhone()) return copy();
+    /* partage ferme par la personne : rien a dire ; refuse : on copie */
+    return navigator.share({ title: 'Just do', text: text, url: url })
+      .then(() => 'shared', (e) => (e && e.name === 'AbortError' ? 'shared' : copy()));
   }
   function copyCode() {
     const L = T();
@@ -883,6 +886,8 @@
       if (!me() && localStorage.getItem(KPEND) && window.JustDoAmis) window.JustDoAmis.join();
       else if (window.justdoOpenAccount) window.justdoOpenAccount();
     } else if (a === 'invite') {
+      if (fr.code) { shareInvite(); return; }
+      /* code pas encore recu : on montre ou il va s'afficher */
       const box = document.getElementById('fr-inv');
       const go = box && box.querySelector('[data-lb="share"]');
       if (go) { go.focus({ preventScroll: true }); box.scrollIntoView({ behavior: glide(), block: 'start' }); }
