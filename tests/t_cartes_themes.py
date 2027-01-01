@@ -39,6 +39,9 @@ def bouton(pg):
 
 
 def deborde(b, ou):
+    # le glissement entre deux onglets est fini (long quand le PC est charge)
+    b.until("!document.getAnimations().some(a=>a.playState==='running'&&a.effect.target&&a.effect.target.contains("
+            "document.querySelector(%s)))" % J(ou), 5)
     return b.ev("(()=>{const R=Array.from(document.querySelectorAll(%s)).pop();return Array.from(R.querySelectorAll('*'))"
                 ".filter(e=>{const s=getComputedStyle(e),q=e.getBoundingClientRect();return q.width&&!e.closest('svg')&&"
                 "(q.right>innerWidth+1||q.left<-1||(s.textOverflow!=='ellipsis'&&s.display!=='inline'&&!/INPUT|SELECT/"

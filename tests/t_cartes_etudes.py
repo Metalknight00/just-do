@@ -495,8 +495,8 @@ if partie(3):
                 js(pg, LIENS)['Cellule'] == 'ex_svt', pg.t('.fc-deck'))
         pg.clic('.jd-toast button', 0.6)
         pg.va('cartes')
-        r.check('suppression annulee : le lien est de nouveau la', 'J-2' in pg.t('.fc-deck') and
-                js(pg, A_FAIRE) == avant, [pg.t('.fc-deck'), avant])
+        r.check('suppression annulee : le lien est de nouveau la', 'J-2' in pg.t('#cartes-view') and
+                js(pg, A_FAIRE) == avant, [pg.t('#cartes-view'), avant])
         x = js(pg, "const v = {}; for (const d of ['2027-01-05', '2027-01-08', '2027-01-30']) { const p = JSON.parse("
                    + PLAN + "); p.exams.find((x) => x.id === 'ex_svt').date = d; const o = window.JustDoExam.soon; "
                    "window.JustDoExam.soon = () => o().map((x) => (x.id === 'ex_svt' ? Object.assign(x, {date: d}) : x)); "
