@@ -5,7 +5,7 @@
 import json
 import re
 from cdp import Browser
-from outils import (BASE, DEPART_FAIT, FETE_VUE, J, PUSH_ABO, URL, click,
+from outils import (DEPART_FAIT, FETE_VUE, J, PUSH_ABO, URL, click,
                     mock_supabase, text)
 from outils_cartes import SANS_INTERNET
 from outils_synchro import nouvel_onglet
@@ -88,7 +88,7 @@ class Appli:
         d = '%d,%d,%d,%d,%d' % (depart[0], depart[1] - 1, depart[2], depart[3], depart[4])
         self.scripts = (HEURE.replace('__DEPART__', d), SONNE, PUSH_ABO) + tuple(avant)
         self.nav.call('Page.addScriptToEvaluateOnNewDocument', {'source': self.scripts[0]})
-        self.nav.goto(BASE + 'confidentialite.html')
+        self.nav.goto(self.url.split('?')[0].rsplit('/', 1)[0] + '/confidentialite.html')
         self.nav.ev("localStorage.setItem('justdo-lang',%s);localStorage.setItem("
                     "'justdo-seen-version','9.9.9');%s%s;true" % (
                         J(lang), DEPART_FAIT + FETE_VUE, extra or '0'))

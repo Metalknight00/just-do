@@ -18,6 +18,44 @@
 
   var NOTES = [
     {
+      v: '1.14.0',
+      hero: 'plage',
+      fr: {
+        title: 'Ton planning et ton Pomodoro avancent ensemble',
+        items: [
+          'Une plage de travail te dit quoi faire : un devoir, un contrôle ' +
+          'qui approche ou la matière du prochain cours. Lance le Pomodoro ' +
+          'de là : elle se coche quand tout est fait.',
+          'Ta semaine s\'affiche en grille, heure par heure, et tu la règles ' +
+          'en quelques questions, avec l\'aperçu en direct.',
+          'La pause longue arrive au bon moment : tous les 4 pomodoros, ou le ' +
+          'nombre que tu choisis. Le temps de pause est compté à part.',
+          'Sur ordinateur, fermer l\'app met ton focus en pause. Tu reprends ' +
+          'où tu en étais.',
+          'Avec tes amis : un objectif commun chaque semaine, où chaque jour ' +
+          'actif compte pour le groupe. Et ton lien d\'invitation marche du ' +
+          'premier coup, même pour quelqu\'un qui découvre l\'app.'
+        ]
+      },
+      en: {
+        title: 'Your plan and your Pomodoro now work together',
+        items: [
+          'A work block tells you what to do: homework, an upcoming test or ' +
+          'the subject of your next class. Start the Pomodoro from there: ' +
+          'it gets ticked when everything is done.',
+          'Your week shows as an hour-by-hour grid, and you set it up with ' +
+          'a few questions and a live preview.',
+          'The long break comes at the right time: every 4 pomodoros, or the ' +
+          'number you choose. Break time is counted separately.',
+          'On a computer, closing the app pauses your focus. You pick up ' +
+          'where you left off.',
+          'With your friends: one shared goal every week, where each active ' +
+          'day counts for the group. And your invite link works first time, ' +
+          'even for someone who is new to the app.'
+        ]
+      }
+    },
+    {
       v: '1.13.0',
       fr: {
         title: 'Ton emploi du temps s\'importe beaucoup mieux',
@@ -608,6 +646,17 @@
     }).join('') + '</div>';
   }
 
+  /* Annonce du planning utile (v1.14.0) : les deux pomodoros d'une plage se
+     font, elle se coche, et l'objectif des amis avance. */
+  function plageHero(L) {
+    var fr = L !== 'en';
+    return '<div class="mjp" aria-hidden="true"><div class="mjp-c"><span class="mjp-h"><b>17:30</b>18:30</span>' +
+      '<span class="mjp-t"><b>' + esc(fr ? 'Exercices de maths' : 'Maths exercises') + '</b><span class="mjp-d">' +
+      '<i></i><i></i>2 pomodoros</span></span><span class="mjp-k">' +
+      '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>' +
+      '<div class="mjp-g"><span>' + esc(fr ? 'Avec tes amis' : 'With your friends') + '</span><i><u></u></i></div></div>';
+  }
+
   /* Annonce des cartes de revision (v1.12.0) : la carte se retourne, puis
      on dit si on s'en souvenait. */
   function cartesHero(L) {
@@ -803,6 +852,7 @@
       list[0].hero === 'score' ? scoreHero() :
       list[0].hero === 'stress' ? stressHero(L) :
       list[0].hero === 'cartes' ? cartesHero(L) :
+      list[0].hero === 'plage' ? plageHero(L) :
       '<div class="maj-ico">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<circle cx="12" cy="12" r="9"/>' +

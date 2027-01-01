@@ -1,4 +1,4 @@
-/* Just do - planning.js v1.13.0
+/* Just do - planning.js v1.14.0
    Planifier la discipline : le prolongement de l'emploi du temps.
    - L'eleve donne son emploi du temps (photo, fichier .ics, ou a la main)
    - l'app en deduit ses cours et propose une journee du reveil au coucher
@@ -2461,14 +2461,14 @@
     const css = new Promise((res) => {
       const l = document.createElement('link');
       l.rel = 'stylesheet';
-      l.href = 'grille.css?v=1.13.0';
+      l.href = 'grille.css?v=1.14.0';
       l.onload = res;
       l.onerror = res;
       document.head.appendChild(l);
     });
     const js = new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'grille.js?v=1.13.0';
+      s.src = 'grille.js?v=1.14.0';
       s.onload = () => (window.JustDoGrille ? res(window.JustDoGrille) : rej(new Error('grille')));
       s.onerror = () => rej(new Error('grille'));
       document.head.appendChild(s);
@@ -2909,7 +2909,8 @@
     'Nice, Normandie, Orléans-Tours, Reims, Rennes, Strasbourg' +
     '<br><b>C</b> : Créteil, Montpellier, Paris, Toulouse, Versailles</p>';
   function holiAskHtml() {
-    if (D.config.holiZone || !hasTT() || ui.holiLater) return '';
+    /* une question a la fois : « Alléger ma semaine » passe d'abord */
+    if (D.config.holiZone || !hasTT() || ui.holiLater || lightHtml()) return '';
     const z = (v, label) => '<button type="button" class="pl-pill" ' +
       'data-act="holZone" data-v="' + esc(v) + '">' + label + '</button>';
     return '<section class="pl-holi-ask">' +
@@ -5082,7 +5083,7 @@
     if (edtLoading) return edtLoading;
     edtLoading = new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'edt.js?v=1.13.0';
+      s.src = 'edt.js?v=1.14.0';
       s.onload = () => (window.JustDoEDT ? res(window.JustDoEDT) : rej(new Error('edt')));
       s.onerror = () => { edtLoading = null; rej(new Error('edt')); };
       document.head.appendChild(s);

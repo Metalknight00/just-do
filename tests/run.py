@@ -38,6 +38,7 @@ ANCIENNES = {
     'version-1.10.0': ('1.10.0', 'ceea769', 'JUSTDO_V1100_URL'),
     'version-1.11.0': ('1.11.0', 'c102a5f', 'JUSTDO_V1110_URL'),
     'version-1.12.0': ('1.12.0', '636a669', 'JUSTDO_V1120_URL'),
+    'version-1.13.0': ('1.13.0', '6bc64ac', 'JUSTDO_V1130_URL'),
 }
 
 

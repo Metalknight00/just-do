@@ -445,6 +445,53 @@ html.perf-mode .mjs * { animation: none; }
 html.perf-mode .mjc * { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mjc * { animation: none; } }
 
+/* ---------- Annonce v1.14.0 : une plage se fait, se coche, et compte pour
+   le groupe. Une boucle de 6 s, seulement transform et opacity. ---------- */
+.mjp { flex: none; width: min(300px, 100%); margin: 4px auto 18px; }
+.mjp-c {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 13px 14px;
+  border: 1px solid rgba(154, 164, 255, .34); border-left: 3px solid #9aa4ff; border-radius: 14px;
+  background: #14141f;
+}
+.mjp-c::after {
+  content: ""; position: absolute; inset: -1px -1px -1px -3px; border: 1px solid #2dd47b;
+  border-left-width: 3px; border-radius: inherit; background: rgba(45, 212, 123, .1); opacity: 0;
+}
+.mjp-h { display: grid; color: #8c8c96; font-size: 11.5px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.mjp-h b { color: #fff; font-size: 13px; font-weight: 750; }
+.mjp-t { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.mjp-t > b { font-size: 14.5px; font-weight: 700; }
+.mjp-d { display: flex; align-items: center; gap: 5px; color: #b4b7c8; font-size: 11.5px; }
+.mjp-d i {
+  position: relative; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #9aa4ff;
+}
+.mjp-d i + i { margin-right: 3px; }
+.mjp-d i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #9aa4ff; }
+.mjp-k {
+  position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px;
+  border-radius: 50%; background: #2dd47b;
+}
+.mjp-k svg { width: 17px; height: 17px; fill: none; stroke: #06140c; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.mjp-g { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: #f3d48a; font-size: 12px; font-weight: 700; }
+.mjp-g > i { flex: 1; height: 7px; overflow: hidden; border-radius: 7px; background: rgba(255, 255, 255, .08); }
+.mjp-g u { display: block; height: 100%; border-radius: 7px; background: linear-gradient(90deg, #d4a12a, #ffd77a); transform: scaleX(.72); transform-origin: left center; }
+.mjp-c::after { animation: mjpFait 6s ease-in-out .5s infinite; }
+.mjp-d i:first-child::after { animation: mjpUn 6s ease-in-out .5s infinite both; }
+.mjp-d i:nth-child(2)::after { animation: mjpDeux 6s ease-in-out .5s infinite both; }
+.mjp-k { animation: mjpCoche 6s cubic-bezier(.2, .9, .25, 1.2) .5s infinite both; }
+.mjp-g u { animation: mjpAmis 6s ease-in-out .5s infinite both; }
+@keyframes mjpUn { 0%, 8% { transform: scale(0); } 22%, 93% { transform: none; } 100% { transform: scale(0); } }
+@keyframes mjpDeux { 0%, 26% { transform: scale(0); } 40%, 93% { transform: none; } 100% { transform: scale(0); } }
+@keyframes mjpFait { 0%, 42% { opacity: 0; } 50%, 93% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mjpCoche { 0%, 42% { opacity: 0; transform: scale(.4); } 52%, 93% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes mjpAmis { 0%, 54% { transform: scaleX(.58); } 68%, 93% { transform: scaleX(.72); } 100% { transform: scaleX(.58); } }
+html.perf-mode .mjp *, html.perf-mode .mjp-c::after, html.perf-mode .mjp-d i::after { animation: none; }
+html.perf-mode .mjp-c::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .mjp *, .mjp-c::after, .mjp-d i::after { animation: none; }
+  .mjp-c::after { opacity: 1; }
+}
+
 /* ---------- « J'ai un examen » : veille de controle (v1.10) ----------
    Une boucle de 6 s : il se tient la tete, regarde l'heure, puis tombe le
    front sur sa feuille. Seulement transform et opacity. */

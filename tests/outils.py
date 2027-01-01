@@ -33,6 +33,9 @@ V1110_URL = os.environ.get('JUSTDO_V1110_URL',
 # Copie de la version 1.12.0 (emploi du temps : ni PDF, ni bouton unique)
 V1120_URL = os.environ.get('JUSTDO_V1120_URL',
                            'http://127.0.0.1:8774/').rstrip('/') + '/index.html'
+# Copie de la version 1.13.0 (planning sans idees, pause longue mal comptee)
+V1130_URL = os.environ.get('JUSTDO_V1130_URL',
+                           'http://127.0.0.1:8775/').rstrip('/') + '/index.html'
 # Site publie (test apres publication)
 LIVE_URL = os.environ.get('JUSTDO_LIVE_URL',
                           'https://metalknight00.github.io/just-do/index.html')

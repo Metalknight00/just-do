@@ -114,6 +114,9 @@ try:
     b.wait(0.5)
     r.check('PC : Pomodoro affiche', b.ev(
         "document.querySelectorAll('#pomo-view .pomo-ring-glow').length") == 2)
+    # 1.14.0 : ou l'on en est avant la pause longue, le creneau du planning
+    r.check('PC : « Pomodoro 1 sur 4 »', 'Pomodoro 1 sur 4' in (b.ev(
+        "(document.querySelector('#pomo-view .pomo-round')||{}).innerText||''") or ''))
     # 1.11.0 : comptes a rebours, succes, ambiances, raccourcis de l'icone
     b.ev("setView('home');true")
     b.wait(0.6)
@@ -171,6 +174,17 @@ try:
          "'e.ics'));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
     r.check('PC : import d\'un emploi du temps par le bouton unique', b.until(
         "document.querySelectorAll('#plan-view .gr-b').length===1", 10))
+    # 1.14.0 : la semaine en grille (l'import est annule avant)
+    b.ev("var a=document.querySelector('#plan-view [data-act=\"cancelReview\"]');if(a) a.click();true")
+    b.wait(0.4)
+    b.ev("setView('home');setView('plan');true")
+    b.wait(0.5)
+    b.ev("var w=document.querySelector('#plan-view [data-act=\"view\"][data-v=\"week\"]');if(w) w.click();true")
+    b.wait(0.6)
+    r.check('PC : la semaine en grille', b.ev(
+        "document.querySelectorAll('#plan-view .pl-wcol').length===7 && "
+        "document.querySelectorAll('#plan-view .pl-wev').length>7"))
+    b.shot('en-ligne-5-pc-semaine')
     b.ev("setView('settings');true")
     b.wait(0.4)
     r.check('PC : Parametres sans Discord, avec Sauvegarde', b.ev(
@@ -184,6 +198,8 @@ try:
     r.check('PC : classement entre amis (onglet Amis, sans compte)', b.ev(
         "!!document.querySelector('#board-view .lb-tab.on[data-tab=\"friends\"]') && "
         "!!document.querySelector('#board-view [data-lb=\"acc\"]')"))
+    r.check('PC : l\'objectif entre amis, en exemple', b.ev(
+        "!!document.querySelector('#board-view .am-demo')"))
     b.ev("(function(){var e=document.querySelector('#board-view [data-tab=\"all\"]');"
          "if(e) e.click();return true;})()")
     b.ev("document.getElementById('acc-chip').click();true")
@@ -221,6 +237,8 @@ try:
     r.check('PC : confidentialite : planning des rappels, vacances, sonneries',
             '14 prochains jours' in ct and 'Vacances scolaires' in ct and
             'Sonneries' in ct)
+    r.check('PC : confidentialite : objectif de la semaine entre amis',
+            'Objectif de la semaine' in ct)
     r.check('PC : confidentialite : cartes de revision',
             'le texte de tes cartes' in ct and 'Une carte supprimée' in ct)
     b.goto(LIVE + 'pub.html')

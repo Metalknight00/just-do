@@ -7,99 +7,18 @@
 # connexion. Et si la 1.11.0 devait revenir en ligne, rien ne serait perdu.
 # Le lanceur (run.py) sert la 1.11.0 a part, tiree de l'historique git.
 # La page croit etre le lundi 4 janvier 2027 a 15:00.
-import hashlib
-import http.server
 import json
 import sys
-import threading
-import urllib.error
-import urllib.request
 from cdp import Browser, Report
-from outils import (AVANCE, BASE, CACHE_NAME, DEPART_FAIT, FETE_VUE, J, V1110_URL,
-                    VERSION, annonces, avance, fill, has, horloge_le, mock_supabase)
-from outils_cartes import ALERTES, SANS_INTERNET, Page, note
+from outils import (CACHE_NAME, DEPART_FAIT, FETE_VUE, J, V1110_URL, VERSION, annonces,
+                    avance, fill, has)
+from outils_cartes import SANS_INTERNET, note
+from outils_reprise import ACTUELLE, Onglet, Relais, dossier
 from outils_synchro import nouvel_onglet
 
 r = Report()
 P = '#plan-view '
-# par son numero : sous Windows, « localhost » fait attendre chaque fichier
-ANCIENNE = V1110_URL.rsplit('/', 1)[0].replace('localhost', '127.0.0.1') + '/'
-ACTUELLE = BASE.replace('localhost', '127.0.0.1')
-
-
-class Relais:
-    """Une seule adresse, comme celle du vrai site. cible : la version servie ;
-    None : plus de reseau. vus : [(fichier demande, reponse)].
-    GitHub laisse les navigateurs garder un fichier 10 minutes sans rien
-    redemander ; ici 5 secondes, car des jours passent entre deux versions."""
-
-    def __init__(self, cible):
-        self.cible, self.vus = cible, []
-        relais = self
-
-        class H(http.server.BaseHTTPRequestHandler):
-            protocol_version = 'HTTP/1.1'
-
-            def log_message(self, *a):
-                pass
-
-            def do_GET(self):
-                if not relais.cible:
-                    self.close_connection = True
-                    self.connection.close()
-                    return
-                try:
-                    with urllib.request.urlopen(relais.cible + self.path[1:], timeout=20) as q:
-                        code, genre, corps = 200, q.headers['Content-Type'], q.read()
-                except urllib.error.HTTPError as e:
-                    code, genre, corps = e.code, 'text/plain', b''
-                sceau = '"%s"' % hashlib.md5(corps).hexdigest()
-                if code == 200 and self.headers.get('If-None-Match') == sceau:
-                    code, corps = 304, b''
-                relais.vus.append((self.path, code))
-                self.send_response(code)
-                self.send_header('Content-Type', genre)
-                self.send_header('Cache-Control', 'max-age=5')
-                self.send_header('ETag', sceau)
-                self.send_header('Content-Length', str(len(corps)))
-                self.end_headers()
-                self.wfile.write(corps)
-
-        class S(http.server.ThreadingHTTPServer):
-            request_queue_size = 128
-
-            def handle_error(self, *a):
-                pass
-
-        self.http = S(('127.0.0.1', 0), H)
-        self.url = 'http://localhost:%d/' % self.http.server_address[1]
-        threading.Thread(target=self.http.serve_forever, daemon=True).start()
-
-
-class Onglet(Page):
-    """Un onglet du navigateur de cette personne."""
-
-    def __init__(self, b):
-        self.b = b
-        mock_supabase(b)
-        for src in (horloge_le('2027-01-04'), AVANCE, ALERTES):
-            b.call('Page.addScriptToEvaluateOnNewDocument', {'source': src})
-
-    def ouvre(self):
-        """Ouvre l'app normalement (reload() sauterait le service worker), dans
-        l'onglet de devant : cache, le navigateur retient ses animations."""
-        self.b.call('Page.bringToFront')
-        self.b.goto(relais.url)
-        self.pret()
-
-    def memoire(self):
-        return self.b.ev('Object.assign({},localStorage)')
-
-    def lit(self, k):
-        return self.b.ev("JSON.parse(localStorage.getItem(%s)||'null')" % J('justdo-' + k))
-
-    def version(self):
-        return self.b.ev('APP_VERSION')
+ANCIENNE = dossier(V1110_URL)
 
 
 def mn(h):
@@ -126,7 +45,7 @@ relais = Relais(ANCIENNE)
 b = Browser(1280, 900, extra=(SANS_INTERNET,))
 try:
     print('[Des jours d\'usage, avec la vraie 1.11.0]')
-    pg = Onglet(b)
+    pg = Onglet(b, relais)
     b.goto(relais.url)
     b.ev("localStorage.setItem('justdo-lang','fr');localStorage.setItem('justdo-seen-version','1.11.0');"
          + DEPART_FAIT + FETE_VUE + "localStorage.setItem('justdo-discipline-plan',%s);true" % J(J(planning())))
@@ -171,9 +90,8 @@ try:
     avance(b, 1501)
     r.check('un Pomodoro de 25 minutes', b.until(
         "JSON.parse(localStorage.getItem('justdo-pomo-stats')||'{}').totalMinutes===25", 8))
-    b.wait(4.0)
     # un onglet oublie, toujours ouvert pendant la mise a jour
-    vieux = Onglet(nouvel_onglet(b))
+    vieux = Onglet(nouvel_onglet(b), relais)
     vieux.ouvre()
     vieux.va('plan')
     pg.va('home')
@@ -188,7 +106,7 @@ try:
     r.check('aucune erreur avant la mise a jour', not b.errors, b.errors)
 
     print('[Le site passe a la version actuelle]')
-    relais.cible, relais.vus = ACTUELLE, []
+    relais.passe_a(ACTUELLE)
     pg.ouvre()
     r.check('nouvelle version des la premiere ouverture', pg.version() == VERSION, pg.version())
     rates = [x for x in relais.vus if x[1] not in (200, 304)]
@@ -250,7 +168,7 @@ try:
             '2026-12-29' in pg.lit('data')['sleep'] and len(pg.base()['logs']) == n, list(pg.lit('data')['sleep']))
 
     print('[Hors connexion]')
-    relais.cible = None
+    relais.passe_a(None)
     pg.ouvre()
     r.check('l\'app s\'ouvre, dans sa nouvelle version', pg.version() == VERSION, pg.version())
     pg.va('cartes')
@@ -269,15 +187,16 @@ try:
     b.errors = []
 
     print('[Si la 1.11.0 devait revenir en ligne]')
-    relais.cible = ANCIENNE
+    relais.passe_a(ANCIENNE)
     pg.ouvre()
     r.check('elle s\'ouvre avec toutes les notes', pg.version() == '1.11.0' and
             pg.lit('discipline-plan')['exams'] == plan0['exams'] and pg.lit('voeu') == json.loads(avant['justdo-voeu']))
-    relais.cible = ACTUELLE
+    relais.passe_a(ACTUELLE)
     pg.ouvre()
     pg.va('cartes')
     r.check('puis la version actuelle retrouve les cartes et les reponses', pg.version() == VERSION and
-            'Capitales' in pg.t('.fc-deck') and len(pg.base()['logs']) == n)
+            'Capitales' in pg.t('.fc-deck') and len(pg.base()['logs']) == n,
+            [pg.version(), pg.t('#cartes-view')[:120], len(pg.base()['logs'])])
 finally:
     z = r.end(b)
     b.close()
