@@ -300,6 +300,24 @@ def fill(b, sel, value):
                 "{bubbles:true}));return true;})()" % (J(sel), J(value)))
 
 
+def regle(b, question=None):
+    """« Régler ma semaine » (1.14.0), puis la ligne d'un reglage : heures,
+    sport, loisirs, revisions, vacances, ab, cours."""
+    click(b, '#plan-view [data-act="rhythm"]')
+    b.wait(0.4)
+    if question:
+        click(b, '#rg-l-' + question)
+        b.wait(0.4)
+
+
+def regle_fini(b):
+    """« Terminé », puis retour au planning."""
+    click(b, '.rg-acts [data-act="rgDone"]')
+    b.wait(0.3)
+    click(b, '#plan-view [data-act="back"]')
+    b.wait(0.4)
+
+
 def plan(b):
     """Planning enregistre sur l'appareil."""
     return b.ev("JSON.parse(localStorage.getItem('justdo-discipline-plan')"

@@ -1,0 +1,241 @@
+/* ==========================================================================
+   Just do - plan-reglages.css (v1.14.0) : regler sa semaine type
+   1. Mise en page : la question, et la semaine en direct
+   2. La question et ses choix
+   3. La liste des reglages
+   Prefixe rg-. L'apercu lui-meme est la semaine « mini » de plan-semaine.css.
+   ========================================================================== */
+
+/* ---------- 1. Mise en page ---------- */
+.rg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 32px; align-items: start; }
+.rg-l, .rg-b { min-width: 0; }
+.rg-r { min-width: 0; }
+.rg-r h4 { font-size: 14px; font-weight: 720; }
+.rg-sum { min-height: 20px; margin: 2px 0 8px; color: var(--mut); font-size: 13px; line-height: 1.5; }
+.rg-sum b { color: var(--txt); font-weight: 680; font-variant-numeric: tabular-nums; }
+.rg-prev .pl-wev { transition: opacity .25s; }
+.rg-prev .is-dim { opacity: .26; }
+.rg-prev .is-on:not(.t-school) { border-style: solid; border-color: var(--c); background: color-mix(in srgb, var(--c) 42%, #0b0b13); }
+.rg-prev .is-on b { color: #fff; }
+
+@media (min-width: 900px) {
+  .rg { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); grid-template-rows: auto 1fr; }
+  .rg-l { grid-area: 1 / 1; }
+  .rg-b { grid-area: 2 / 1; }
+  .rg-r { position: sticky; top: 92px; grid-area: 1 / 2 / span 2; }
+  .rg-prev .is-mini { --hh: clamp(17px, calc((100dvh - 250px) / ((var(--t1) - var(--t0)) / 60)), 32px); }
+}
+
+/* telephone : la semaine reste visible pendant qu'on regle */
+@media (max-width: 899px) {
+  .rg.is-q > .rg-r {
+    position: sticky;
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    z-index: 6;
+    margin: 0 -14px;
+    padding: 8px 14px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .rg.is-q .rg-r h4 { display: none; }
+  .rg.is-q .rg-sum { margin: 0 0 6px; font-size: 12.5px; }
+  .rg-prev .is-mini { --hh: calc(150px / ((var(--t1) - var(--t0)) / 60)); }
+  .rg-prev .is-mini .pl-wev b { display: none; }
+  .rg.is-list .is-mini { --hh: calc(260px / ((var(--t1) - var(--t0)) / 60)); }
+}
+
+
+/* ---------- 2. La question ---------- */
+.rg-n { color: #f3dca0; font-size: 12.5px; font-weight: 700; }
+.rg-bar { display: flex; gap: 5px; margin: 8px 0 18px; }
+.rg-bar i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); transition: background .3s; }
+.rg-bar i.on { background: var(--pg); }
+.rg-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: -6px 0 4px;
+  padding-right: 12px;
+  color: var(--mut);
+  font-size: 13.5px;
+  font-weight: 620;
+}
+.rg-back svg, .rg-add svg, .rg-plus summary svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rg-q { outline: none; font-size: clamp(21px, 2.6vw, 26px); font-weight: 770; letter-spacing: -.015em; line-height: 1.2; text-wrap: balance; }
+.rg-sub { max-width: 54ch; margin-top: 6px; color: var(--mut); font-size: 14px; line-height: 1.5; }
+.rg-body { display: grid; gap: 18px; }
+.rg-f { min-width: 0; border: 0; }
+.rg-f legend { margin-bottom: 8px; padding: 0; color: #d0d0dc; font-size: 13.5px; font-weight: 620; }
+
+.rg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rg-chip { position: relative; display: block; cursor: pointer; }
+.rg-chip input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.rg-chip > input + span {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-width: 46px;
+  min-height: 44px;
+  padding: 6px 11px;
+  border: 1px solid var(--line2);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .025);
+  color: #d0d0dc;
+  font-size: 14px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  transition: background .2s, border-color .2s, color .2s, transform .2s var(--spring);
+}
+.rg-chip > input:checked + span { border-color: var(--pg); background: rgba(212, 175, 90, .2); color: #f8e6b6; }
+.rg-chip > input:focus-visible + span { outline: 2px solid var(--pg); outline-offset: 2px; }
+.rg-chip > input:active + span { transform: scale(.95); }
+.rg-days { flex-wrap: nowrap; gap: 6px; }
+.rg-days .rg-chip { flex: 1 1 0; max-width: 56px; }
+.rg-days .rg-chip > input + span { min-width: 0; padding: 6px 0; }
+.rg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* deux grands choix : semaine A ou B, qui choisit les jours */
+.rg-two, .rg-ab { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rg-two button, .rg-ab .rg-chip > input + span {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 3px;
+  min-height: 68px;
+  padding: 12px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .025);
+  text-align: left;
+  transition: background .2s, border-color .2s, transform .2s var(--spring);
+}
+.rg-two b, .rg-ab b { color: var(--txt); font-size: 15px; font-weight: 700; }
+.rg-two small, .rg-ab small { color: var(--mut); font-size: 12.5px; font-weight: 500; line-height: 1.35; }
+.rg-two [aria-pressed="true"], .rg-ab .rg-chip > input:checked + span { border-color: var(--pg); background: rgba(212, 175, 90, .16); }
+.rg-two button:active { transform: scale(.98); }
+
+/* les heures : - , l'heure, + */
+.rg-rows { display: grid; }
+.rg-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 8px 0; }
+.rg-row + .rg-row { border-top: 1px solid var(--line); }
+.rg-row > span { color: #d8d8e2; font-size: 15px; font-weight: 600; }
+.rg-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rg-pair > span { color: var(--mut); font-size: 13.5px; }
+.rg-time { display: inline-flex; align-items: center; border: 1px solid var(--line2); border-radius: 14px; background: var(--panel2); }
+.rg-time:focus-within { border-color: var(--pg); }
+.rg-time button { width: 44px; height: 44px; border-radius: 13px; color: #f3dca0; font-size: 20px; font-weight: 600; line-height: 1; }
+.rg-time button:active { transform: scale(.9); }
+.rg-time input {
+  width: 74px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--txt);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+}
+.rg-time input::-webkit-calendar-picker-indicator { display: none; }
+.rg-time input::-webkit-datetime-edit { padding: 0; }
+.rg-time input::-webkit-date-and-time-value { text-align: center; }
+
+/* un loisir */
+.rg-hob { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--pl-card); }
+.rg-hob-t { display: flex; align-items: center; gap: 8px; }
+.rg-hob-t .pl-input { flex: 1; min-width: 0; min-height: 44px; font-weight: 640; }
+.rg-hob-t .pl-icon-btn { width: 44px; height: 44px; }
+.rg-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.rg-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px dashed var(--line2);
+  border-radius: 13px;
+  color: #c9cbd8;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: border-color .2s, color .2s;
+}
+
+/* vacances */
+.rg-far { min-height: 44px; margin-top: 10px; }
+.rg-body .pl-holi-help, .rg-body .pl-holi-list { margin: 0; }
+.rg-body .pl-holi-help summary { min-height: 32px; line-height: 32px; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .2); text-underline-offset: 3px; }
+.rg-plus { border-top: 1px solid var(--line); }
+.rg-plus summary { display: flex; align-items: center; gap: 8px; min-height: 48px; color: #c9cbd8; font-size: 13.5px; font-weight: 620; list-style: none; cursor: pointer; }
+.rg-plus summary::-webkit-details-marker { display: none; }
+.rg-hol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-bottom: 6px; }
+.rg-hol > input, .rg-hol > .pl-btn { grid-column: 1 / -1; min-height: 44px; }
+.rg-hol label { display: grid; gap: 5px; min-width: 0; color: var(--mut); font-size: 12.5px; }
+.rg-hol label .pl-input { min-width: 0; width: 100%; min-height: 44px; }
+
+/* ce que ca donne, en mots */
+.rg-note { margin-top: 16px; color: #c9cbd8; font-size: 13.5px; line-height: 1.5; }
+.rg-note:empty { display: none; }
+.rg-note b { color: #f3dca0; font-weight: 720; }
+.rg-note em { color: #ffb86b; font-style: normal; }
+
+.rg-acts { display: flex; gap: 10px; margin-top: 20px; }
+.rg-acts .pl-btn { min-height: 48px; font-size: 15px; }
+.rg-acts .pl-btn-primary { flex: 1; max-width: 320px; }
+.rg-skip { min-height: 44px; margin-top: 6px; }
+@media (max-width: 899px) {
+  /* toujours sous le pouce, au-dessus de la barre du bas */
+  .rg-acts {
+    position: sticky;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    z-index: 6;
+    margin-inline: -14px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .rg-acts .pl-btn-primary { max-width: none; }
+  .rg-hob .rg-pair { justify-content: space-between; }
+  .rg-hob .rg-time input { width: 62px; font-size: 16px; }
+  .rg-hob .rg-time button { width: 38px; }
+}
+
+
+/* ---------- 3. La liste des reglages ---------- */
+.rg-list { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--pl-card); }
+.rg-line { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 10px 14px; text-align: left; transition: background .2s; }
+.rg-line + .rg-line, .rg-imp + .rg-line { border-top: 1px solid var(--line); }
+.rg-line > i { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--pg-d); color: #f3dca0; }
+.rg-line svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rg-line > svg { flex: none; width: 16px; height: 16px; color: var(--mut); }
+.rg-line > span { flex: 1; min-width: 0; }
+.rg-line b { display: block; font-size: 15px; font-weight: 690; }
+.rg-line small { display: block; margin-top: 2px; color: var(--mut); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.rg-line:focus-visible { outline-offset: -2px; }
+.rg-imp { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px 66px; }
+.rg-imp .pl-btn { min-height: 40px; font-size: 13px; }
+.rg-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.rg-fine { max-width: 60ch; margin-top: 10px; color: var(--mut); font-size: 12.5px; line-height: 1.5; }
+@media (pointer: fine) { .rg-cam { display: none; } }
+
+@media (hover: hover) {
+  .rg-chip:hover > input:not(:checked) + span, .rg-two button:hover { border-color: #46465a; background: rgba(255, 255, 255, .06); color: var(--txt); }
+  .rg-two [aria-pressed="true"]:hover { border-color: var(--pg); background: rgba(212, 175, 90, .2); }
+  .rg-time button:hover { background: rgba(212, 175, 90, .14); }
+  .rg-line:hover { background: rgba(255, 255, 255, .04); }
+  .rg-line:hover > svg { color: #f3dca0; }
+  .rg-add:hover { border-color: var(--pg); color: #f3dca0; }
+  .rg-back:hover, .rg-plus summary:hover { color: var(--txt); }
+}

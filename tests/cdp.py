@@ -256,6 +256,12 @@ class Browser:
             'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 '
             '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36')})
 
+    def bureau(self):
+        """Fin de mobile() : on revient a l'ordinateur."""
+        self.call('Emulation.setTouchEmulationEnabled', {'enabled': False})
+        self.call('Emulation.setUserAgentOverride', {'userAgent': ''})
+        self.call('Emulation.clearDeviceMetricsOverride')
+
     def swipe(self, x1, y1, x2, y2, steps=6, dur=0.18):
         self.call('Input.dispatchTouchEvent', {
             'type': 'touchStart', 'touchPoints': [{'x': x1, 'y': y1}]})

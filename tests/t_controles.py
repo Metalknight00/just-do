@@ -11,7 +11,7 @@ import sys
 from cdp import Browser, Report
 from outils import (URL, J, DEPART_FAIT, FETE_VUE, PUSH_ABO, SB_URL, click,
                     fill, has, horloge_le, mock_supabase, partie, plan,
-                    sb_calls, text)
+                    regle, sb_calls, text)
 
 P = '#plan-view '
 r = Report()
@@ -654,6 +654,7 @@ if partie(3):
                                       ('01-16', 'Examen : Bac blanc', None)], ec)
 
         print('[Agenda du telephone (.ics) et image]')
+        regle(b)
         click(b, P + '[data-act="ics"]')
         b.until("!!window.__ics", 4)
         ics = (b.ev("window.__ics") or '').replace('\r\n ', '')
@@ -663,6 +664,8 @@ if partie(3):
             ics.count('SUMMARY:Contrôle de Mathématiques') == 1, ics[:200])
         r.check('.ics : examen du samedi, rappel la veille', 'Bac blanc' in ics and
                 '-PT1440M' in ics)
+        click(b, P + '[data-act="back"]')
+        b.wait(0.3)
         pg.jour('2027-01-14')
         b.ev("window.JustDoExport.day=function(o){window.__jour=o;};true")
         click(b, P + '[data-act="export"]')

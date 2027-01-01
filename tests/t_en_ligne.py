@@ -162,7 +162,7 @@ try:
     # calendrier, lu sur place et jamais enregistre
     b.ev("setView('plan');true")
     b.wait(0.6)
-    b.ev("var m=document.querySelector('#plan-view [data-act=\"editTT\"]');if(m) m.click();true")
+    b.ev("var m=document.querySelector('#plan-view [data-act=\"rhythm\"]');if(m) m.click();true")
     b.wait(0.6)
     b.ev("(function(){var e=document.querySelector('#plan-view input[data-in=\"file\"]');"
          "if(!e) return false;var dt=new DataTransfer();dt.items.add(new File(['BEGIN:VCALENDAR\\r\\n"

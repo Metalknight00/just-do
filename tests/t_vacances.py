@@ -7,8 +7,8 @@ import json
 import sys
 from cdp import Browser, Report
 from outils import (URL, J, DEPART_FAIT, FETE_VUE, PUSH_ABO, block_supabase,
-                    click, fill, has, horloge_le, mock_supabase, plan, sb_calls,
-                    text)
+                    click, fill, has, horloge_le, mock_supabase, plan, regle,
+                    regle_fini, sb_calls, text)
 
 b = Browser(1280, 900)
 r = Report()
@@ -110,19 +110,18 @@ try:
     r.check('cours toujours la', 'Physique' in jour())
 
     print('[Zone B : vacances d\'hiver, hors ligne]')
-    click(b, P + '[data-act="rhythm"]')
-    b.wait(0.4)
-    fill(b, P + '[data-cfg="holiZone"]', 'Zone B')
+    regle(b, 'vacances')
+    click(b, '#rg-zone-Zone_B')
     b.wait(0.4)
     lst = text(b, P + '.pl-holi-list')
-    r.check('prochaines vacances dans la journee type', all(x in lst for x in (
+    r.check('prochaines vacances dans les reglages', all(x in lst for x in (
         'Vacances d\'Hiver', 'Vacances de Printemps', 'Pont de l\'Ascension')), lst)
     urls = b.ev("JSON.parse(sessionStorage.getItem('__eduUrls')||'[]')") or []
     r.check('la demande au calendrier officiel ne contient que la zone et une date',
             urls and 'Zone%20B' in urls[-1] and 'zones' in urls[-1] and
             len(urls[-1]) < 420, urls[-1:])
     b.shot('vacances-2-reglage')
-    click(b, P + '[data-act="back"]')
+    regle_fini(b)
     b.wait(0.4)
     tx = jour()
     r.check('cours et trajet caches', 'Physique' not in tx and 'Trajet' not in tx)
@@ -151,8 +150,8 @@ try:
     print('[Periode ajoutee a la main]')
     click(b, P + '[data-act="view"][data-v="week"]')
     b.wait(0.3)
-    click(b, P + '[data-act="rhythm"]')
-    b.wait(0.3)
+    regle(b, 'vacances')
+    b.ev("document.querySelector('.rg-plus').open=true;true")
     fill(b, P + '[data-hol="title"]', 'Stage <b>x</b>')
     fill(b, P + '[data-hol="s"]', '2027-03-12')
     fill(b, P + '[data-hol="e"]', '2027-03-10')   # dates inversees
@@ -163,7 +162,7 @@ try:
             [('2027-03-10', '2027-03-12')], hc)
     r.check('titre affiche en texte', 'Stage <b>x</b>' in
             text(b, P + '.pl-holi-list'))
-    click(b, P + '[data-act="back"]')
+    regle_fini(b)
     b.wait(0.4)
     r.check('stage : 2 jours de cours sur 5',
             text(b, P + '.pl-week').count('Physique') == 2,
@@ -205,11 +204,10 @@ try:
 
     print('[Hors de France]')
     montre()
-    click(b, P + '[data-act="rhythm"]')
+    regle(b, 'vacances')
+    click(b, '#rg-zone-none')
     b.wait(0.3)
-    fill(b, P + '[data-cfg="holiZone"]', 'none')
-    b.wait(0.3)
-    click(b, P + '[data-act="back"]')
+    regle_fini(b)
     b.wait(0.4)
     r.check('aucune zone : cours affiches, plus de question', 'Physique' in jour()
             and not has(b, P + '.pl-holi-ask'))

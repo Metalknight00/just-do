@@ -337,6 +337,12 @@ if partie(3):
         a.clic('.hm-now-go', 0.7)
         r.check('« Lancer le focus » prend la plage', a.etat['run'] and
                 a.lit('discipline-plan')['agenda'][LUNDI][0]['start'] == mn('16:00'), a.etat)
+    with planning(plan, vue='pomo') as a:
+        a.clic('#pomo-view [data-pr="b"]')
+        a.va('home')
+        a.clic('.hm-now-go', 0.7)
+        r.check('en 50/10, l\'accueil compte comme le planning : 1 pomodoro pour 1 h 30', a.b.ev(
+            "JSON.parse(localStorage.getItem('justdo-pomo-tasks')).map(t=>t.est)") == [1], a.lit('pomo-tasks'))
 
 
 # ==========================================================================

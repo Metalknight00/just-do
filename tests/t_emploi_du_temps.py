@@ -8,7 +8,7 @@ import base64
 import sys
 from cdp import Browser, Report
 from outils import (AVANCE, DEPART_FAIT, FETE_VUE, J, URL,
-                    block_supabase, click, has, horloge_le)
+                    block_supabase, click, has, horloge_le, regle)
 
 b = Browser(1280, 900)
 r = Report()
@@ -197,9 +197,9 @@ try:
 
     print('[PDF]')
     neuf()
-    r.check('ecran de depart : une photo, et un seul bouton pour les fichiers', b.ev(
+    r.check('ecran de depart, sur PC : un seul bouton pour les fichiers', b.ev(
         "[...document.querySelectorAll('#plan-view input[type=file]')].map(e=>e.dataset.in)"
-        ".join()") == 'photo,file')
+        ".join()") == 'file')
     r.check('aucun type de fichier grise sur telephone', b.ev(
         "document.querySelector('#plan-view input[data-in=\"file\"]').accept") == '')
     envoie(pdf, 'edt.pdf', 'application/pdf')
@@ -270,22 +270,29 @@ try:
         r.check('.ics en %s : cours et accents' % nom, len(vu) == 2 and
                 vu[0] == '0 08:30-10:25 Mathématiques 55' and 'conomie' in vu[1] and
                 'É' in vu[1], vu)
+    b.mobile()
     neuf()
+    r.check('ecran de depart, sur telephone : la photo et les fichiers', b.ev(
+        "[...document.querySelectorAll('#plan-view input[type=file]')].map(e=>e.dataset.in)"
+        ".join()") == 'photo,file')
     envoie(b64(ICS), 'edt.ics', 'text/calendar', 'photo')
     fini(10)
     r.check('.ics envoye par le bouton photo : lu quand meme', b.ev(
         "document.querySelectorAll('#plan-view .gr-b').length") == 2, erreur())
+    b.bureau()
 
     print('[Import par-dessus un planning, puis erreur]')
     cours()
-    click(b, '#plan-view .pl-btn-primary')
+    click(b, '#plan-view [data-act="generate"]')
     b.wait(0.6)
     avant = b.ev("localStorage.getItem('justdo-discipline-plan')")
+    regle(b)
     envoie(b64('bonjour'), 'x.txt', 'text/plain')
     fini(10)
     click(b, '#plan-view [data-act="restart"]')
     b.wait(0.4)
-    r.check('import rate puis Retour : les cours sont toujours la', b.ev(
+    r.check('import rate puis Retour : on revient aux reglages', has(b, '#plan-view .rg-list'))
+    r.check('... les cours sont toujours la', b.ev(
         "JSON.stringify(JSON.parse(localStorage.getItem('justdo-discipline-plan')).timetable)") ==
         b.ev("JSON.stringify(JSON.parse(%s).timetable)" % J(avant)) and
         not has(b, '#plan-view .pl-sc-review'))
@@ -316,7 +323,7 @@ try:
     envoie(b64(ICS), 'edt.ics')
     fini(10)
     cours()
-    click(b, '#plan-view .pl-btn-primary')
+    click(b, '#plan-view [data-act="generate"]')
     b.wait(0.6)
     r.check('planning affiche', not has(b, '#plan-view .pl-sc-rhythm'))
     click(b, '#plan-view [data-act="holZone"][data-v="Zone C"]')
@@ -324,8 +331,8 @@ try:
     t = toast()
     r.check('zone choisie en vacances : les cours sont la, et leur date de retour',
             'tes 2 cours' in t and 'lundi 4 janvier' in t, t)
-    click(b, '#plan-view [data-act="editTT"]')
-    b.wait(0.6)
+    regle(b, 'cours')
+    b.wait(0.3)
     click(b, '#plan-view [data-act="saveReview"]')
     b.wait(0.4)
     t = toast()

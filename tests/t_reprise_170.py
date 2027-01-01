@@ -9,7 +9,7 @@ import json
 import sys
 from cdp import Browser, Report
 from outils import (URL, V170_URL, J, block_supabase, click, fill, has, plan,
-                    DEPART_FAIT, FETE_VUE)
+                    regle, regle_fini, DEPART_FAIT, FETE_VUE)
 
 r = Report()
 b = Browser(1280, 900)
@@ -224,8 +224,7 @@ try:
         print('[Puis elle change l\'heure du diner dans sa journee type]')
         b.ev("setView('plan');true")
         b.wait(0.5)
-        click(b, '#plan-view [data-act="rhythm"]')
-        b.wait(0.5)
+        regle(b, 'heures')
         fill(b, '#plan-view [data-cfg="dinner"]', '20:30')
         b.wait(0.6)
         s2 = semaine(plan(b))
@@ -261,8 +260,7 @@ try:
             ecart(auto, semaine(plan(b))))
     b.ev("setView('plan');true")
     b.wait(0.4)
-    click(b, '#plan-view [data-act="rhythm"]')
-    b.wait(0.4)
+    regle(b, 'heures')
     fill(b, '#plan-view [data-cfg="dinner"]', '20:00')
     b.wait(0.5)
     w = semaine(plan(b))
@@ -270,8 +268,7 @@ try:
             len(sport(w)) == 2 and sp[0] not in sport(w) and
             all((1200, 1245) in [s[2:] for s in w[d]] for d in range(7)),
             (sp, sport(w)))
-    b.ev("document.querySelector('#plan-view [data-act=\"back\"]').click();true")
-    b.wait(0.4)
+    regle_fini(b)
     d1 = sport(w)[0]
     ouvre(d1, 'Sport')
     click(b, 'dialog[open] input[name="scope"][value="week"]')
@@ -281,11 +278,12 @@ try:
     r.check('une seance retiree dans cette version : il en reste une',
             len(sport(w)) == 1, sport(w))
     aujourdhui()
-    click(b, '#plan-view [data-act="rhythm"]')
-    b.wait(0.4)
+    regle(b, 'sport')
     r.check('la journee type dit : 1 seance par semaine', b.ev(
-        "(document.querySelector('#plan-view [data-cfg=\"sportCount\"]')||{})"
+        "(document.querySelector('#plan-view [data-cfg=\"sportCount\"]:checked')||{})"
         ".value") == '1')
+    regle_fini(b)
+    regle(b, 'heures')
     fill(b, '#plan-view [data-cfg="wake"]', '07:00')
     b.wait(0.5)
     w = semaine(plan(b))

@@ -226,13 +226,13 @@
 /* apercu (reglages) : la meme semaine, en tout petit */
 .pl-week.is-mini { --hh: 20px; --top: 24px; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); margin: 0; border: 1px solid var(--line); border-radius: 14px; }
 .is-mini .pl-waxis > * { right: 4px; font-size: 9.5px; }
-.is-mini .pl-waxis > :nth-child(even) { visibility: hidden; }
+.is-mini .pl-waxis > :is(:nth-child(even), .end) { visibility: hidden; }
 .is-mini .pl-wcol-head { display: grid; place-items: center; height: 24px; padding: 0; }
 .is-mini .pl-wcol-head span { font-size: 10px; letter-spacing: 0; }
 .is-mini .pl-wev { left: calc(1px + (100% - 2px) / var(--n, 1) * var(--l, 0)); width: calc((100% - 2px) / var(--n, 1)); height: calc(var(--m) / 60 * var(--hh) - 1px); padding: 1px 3px; border-radius: 4px; }
 .is-mini .pl-wev.t-school { border-left-width: 2px; }
 .is-mini .pl-wev b { font-size: 9.5px; line-height: 1.15; }
-.is-mini .pl-wev:is(.h-xs, .h-sm) b { display: none; }
+.is-mini .pl-wev.h-xs b { display: none; }
 
 
 /* ---------- 2. Idees et temps fait ---------- */

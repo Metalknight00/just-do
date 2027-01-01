@@ -24,15 +24,12 @@
   };
   const SUBJECT_COLS = ['#6fa8ff', '#ff8f6b', '#4fd1a1', '#c58bff',
     '#f0b438', '#ff6b9a', '#4cc3e8', '#a3d955', '#ffb86b', '#8f95ff'];
+  /* loisirs a ajouter d'un toucher : nom|jour|debut|fin, [francais, anglais] */
   const PRESETS = [
-    ['Gaming / Détente|5|16:00|18:30', '+ Gaming (Sam)', '+ Gaming (Sat)',
-      'Gaming / Chill|5|16:00|18:30'],
-    ['Sortie Amis|5|20:30|22:30', '+ Sortie (Sam soir)',
-      '+ Night out (Sat)', 'Night out with friends|5|20:30|22:30'],
-    ['Temps libre / Famille|6|14:00|17:00', '+ Famille (Dim)',
-      '+ Family (Sun)', 'Free time / Family|6|14:00|17:00'],
-    ['Lecture / Passion|6|17:30|19:00', '+ Passion (Dim)',
-      '+ Passion (Sun)', 'Reading / Passion|6|17:30|19:00']
+    ['Gaming / Détente|5|16:00|18:30', 'Gaming / Chill|5|16:00|18:30'],
+    ['Sortie entre amis|5|20:30|22:30', 'Night out with friends|5|20:30|22:30'],
+    ['Temps libre / Famille|6|14:00|17:00', 'Free time / Family|6|14:00|17:00'],
+    ['Lecture / Passion|6|17:30|19:00', 'Reading / Passion|6|17:30|19:00']
   ];
 
   /* ---------- Icones (SVG, jamais d'emoji) ---------- */
@@ -638,8 +635,57 @@
     if (D.mode === 'list') return 'list';
     /* nouveau venu (rien de commence) : liste ou planning ? */
     if (!D.mode && !hasRoutine() && !Object.keys(D.agenda).length) return 'choose';
-    if (!hasRoutine()) return 'start';
+    /* cours deja donnes, semaine pas encore creee : on reprend aux questions */
+    if (!hasRoutine()) return hasTT() ? 'rhythm' : 'start';
     return 'board';
+  }
+
+  /* ---------- Semaine type : une question a la fois (plan-reglages.js) ---------- */
+  let reg = null;
+  function regl() {
+    if (!reg) {
+      reg = window.JustDoReglages.create({
+        t: t, esc: esc, en: isEN, ico: ICO, root: root, toast: toast,
+        head: headHtml, btn: btn, tuto: tutoBtn,
+        data: () => D, names: daysList, min: toMin, hhmm: toHHMM, dur: fmtDur, color: colOf,
+        day: (k) => fmtShort(fromKey(k)), letter: () => weekLetter(day0()),
+        presets: PRESETS, zones: HOLI_ZONES, zoneHelp: zoneHelp(),
+        holi: () => holiList().filter((h) => h.e >= todayKey()),
+        holiSeen: () => { ui.holiLater = true; },      /* ne pas le redemander aussitot */
+        first: () => !hasRoutine(), warn: () => genWarn, week: typeWeek,
+        gone: () => Object.keys(D.removed).some((k) => k.split('|')[1] === 'prod'),
+        snap: () => JSON.stringify(D),
+        restore: (was) => { D = normalize(JSON.parse(was)); save(); render(); },
+        show: (sc) => { ui.screen = sc; render(); window.scrollTo(0, 0); },
+        cours: () => { if (hasTT()) editTT(); else { ui.screen = 'start'; render(); window.scrollTo(0, 0); } }
+      });
+    }
+    return reg;
+  }
+  /* la semaine type avec ses cours : celle qu'on a, ou celle qu'on aurait */
+  function typeWeek() {
+    const cls = D.timetable ? D.timetable.classes : [];
+    const l = weekLetter(day0());
+    return (D.routine || generateRoutine(D.config, cls, null, {})).map((list, d) =>
+      classesOfDow(d).filter((c) => !c.week || c.week === l).map((c) => ({
+        type: 'school', title: c.subject || t('Cours', 'Class'), start: c.start, end: c.end,
+        color: c.color || subjectColor(c.subject), week: c.week
+      })).concat(list));
+  }
+  function editTT() {
+    ui.fromReg = ui.screen === 'rhythm' && hasRoutine();
+    ui.draft = {
+      source: D.timetable ? D.timetable.source : 'manual',
+      classes: D.timetable ? D.timetable.classes.map((c) => Object.assign({}, c)) : []
+    };
+    if (D.timetable && D.timetable.periods) {
+      ui.draft.periods = D.timetable.periods.map((x) => ({ s: x.s, e: x.e }));
+    }
+    ui.grid.hist = [];
+    ui.grid.brush = null;
+    ui.screen = 'review';
+    render();
+    window.scrollTo(0, 0);
   }
 
 
@@ -874,11 +920,9 @@
 
     const maxN = Math.min(4, Math.max(0, parseInt(cfg.focusMax, 10) || 0));
     for (let pd = 0; pd < 7; pd++) {
-      /* une plage retiree a la main ne revient pas un peu plus loin */
-      const off = Object.keys(gone).map((x) => x.split('|'))
-        .filter((x) => +x[0] === pd && x[1] === 'prod').map((x) => +x[3]);
+      const no = refused(gone, pd);
       proposeBlocks(busy[pd], cfg, maxN, classesOfDow(pd, classes)).forEach((b) => {
-        if (off.some((s) => Math.abs(s - b.start) < 60)) return;
+        if (no(b)) return;
         add(pd, 'prod', focusTitle(), b.start, b.end, { items: [], auto: true });
       });
       week[pd].sort(byStart);
@@ -1013,27 +1057,15 @@
 
   /* Journee type modifiee : la semaine suit tout de suite (avant, il
      fallait « Refaire ma semaine » et le sport ou les loisirs changes
-     n'etaient meme pas enregistres). */
-  let rhythmToastT = 0;
+     n'etaient meme pas enregistres). L'apercu a cote des reglages la
+     montre, et dit ce qui n'a pas trouve de place. */
   function applyRhythm(kind) {
     if (kind) {
       Object.keys(D.removed).forEach((k) => {
         if (k.split('|')[1] === kind) delete D.removed[k];
       });
     }
-    if (D.routine) {
-      rebuildRoutine(false);
-      clearTimeout(rhythmToastT);
-      rhythmToastT = setTimeout(() => {
-        if (genWarn.length) {
-          toast(t('Pas de place pour : ', 'No room for: ') + genWarn.join(', ') +
-            t('. Change l\'heure ou ton créneau du jour.',
-              '. Change the time or that day\'s slot.'));
-        } else {
-          toast(t('Ta semaine est à jour.', 'Your week is up to date.'));
-        }
-      }, 350);
-    }
+    if (D.routine) rebuildRoutine(false);
     save();
   }
 
@@ -1105,6 +1137,13 @@
     return moved;
   }
 
+  /* une plage retiree a la main ne revient pas, meme un peu plus loin */
+  function refused(gone, d) {
+    const off = Object.keys(gone).map((x) => x.split('|'))
+      .filter((x) => +x[0] === d && x[1] === 'prod').map((x) => +x[3]);
+    return (b) => off.some((s) => Math.abs(s - b.start) < 60);
+  }
+
   /* ne refait que les plages de concentration proposees */
   function reproposeFocus() {
     if (!D.routine) return;
@@ -1113,7 +1152,9 @@
       const old = D.routine[d].filter((s) => s.auto && !s.user);
       const busy = kept.concat(classesOfDow(d));
       const maxN = Math.min(4, Math.max(0, parseInt(D.config.focusMax, 10) || 0));
+      const no = refused(D.removed, d);
       proposeBlocks(busy, D.config, maxN, classesOfDow(d)).forEach((b) => {
+        if (no(b)) return;
         const had = old.find((s) => s.start === b.start);
         kept.push({
           id: had ? had.id : uid(), type: 'prod', title: focusTitle(), start: b.start,
@@ -2236,7 +2277,7 @@
     else if (sc === 'choose') h = chooseHtml();
     else if (sc === 'scan') h = scanHtml();
     else if (sc === 'review') h = reviewHtml();
-    else if (sc === 'rhythm') h = rhythmHtml();
+    else if (sc === 'rhythm') h = regl().html();
     else h = boardHtml();
     /* bascule Liste / Planning en haut du planning */
     if (sc === 'start') {
@@ -2256,7 +2297,7 @@
     ui.focusQuick = false;
     ui.said = '';
     ui.fresh = null;
-    if (sc === 'rhythm') bindRhythm(r);
+    if (sc === 'rhythm') regl().bind();
     if (sc === 'review' && ui.grid.view !== 'list') mountGrid(r);
     if (sc === 'board') afterBoard(r);
     ui.lastView = sc === 'board' ? D.view : sc;
@@ -2275,8 +2316,13 @@
     (isEN() ? 'en' : 'fr') + '">' + ICO.play + '<span>' +
     t('Tuto', 'Tutorial') + '</span></a>';
 
-  /* ---------- Ecran d'accueil : donner son emploi du temps ---------- */
+  /* ---------- Ecran d'accueil : donner son emploi du temps ----------
+     En grand, ce qui va le plus vite : la photo sur un telephone, le fichier
+     (PDF de Pronote, capture) sur un ordinateur. */
   function startHtml() {
+    const pc = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const big = (ico, title, sub, inp) => '<label class="pl-shoot"><span class="pl-shoot-ico">' + ico +
+      '</span><span class="pl-shoot-txt"><b>' + title + '</b><small>' + sub + '</small></span>' + inp + '</label>';
     return headHtml(t('Planifier la discipline', 'Plan your discipline'),
       t('Ton emploi du temps devient un vrai plan : de ton réveil à ton ' +
         'coucher, avec tes cours, ton sport et tes révisions.',
@@ -2286,27 +2332,25 @@
       '<div class="pl-hero-glow" aria-hidden="true"></div>' +
       '<div class="pl-hero-ico">' + ICO.cal + '</div>' +
       '<h3>' + t('Donne ton emploi du temps', 'Give us your timetable') + '</h3>' +
-      '<p>' + t("Prends-le en photo, ou construis-le en touchant les cases. " +
-        "Tu vérifies, et c'est parti.", 'Snap a photo, or build it by tapping ' +
-        'the cells. You check it, and you are set.') + '</p>' +
+      '<p>' + t("D'abord tes cours, puis quelques questions rapides : " +
+        'ta semaine se construit sous tes yeux.', 'First your classes, then a few ' +
+        'quick questions: your week builds up as you go.') + '</p>' +
       '<div class="pl-hero-acts">' +
-      '<label class="pl-shoot"><span class="pl-shoot-ico">' + ICO.cam +
-      '</span><span class="pl-shoot-txt"><b>' +
-      t('Prendre mon emploi du temps en photo', 'Snap my timetable') +
-      '</b><small>' + t("L'app repère tes cours toute seule",
-        'The app finds your classes by itself') + '</small></span>' +
-      '<input type="file" accept="image/*" capture="environment" ' +
-      'data-in="photo" hidden></label>' +
+      (pc ? big(ICO.file, t('Importer mon emploi du temps', 'Import my timetable'),
+        t('PDF de Pronote, capture d\'écran ou .ics', 'PDF, screenshot or .ics calendar'), fileIn())
+        : big(ICO.cam, t('Prendre mon emploi du temps en photo', 'Snap my timetable'),
+          t("L'app repère tes cours toute seule", 'The app finds your classes by itself'),
+          '<input type="file" accept="image/*" capture="environment" data-in="photo" hidden>')) +
       '<p class="pl-or">' + t('ou', 'or') + '</p>' +
       '<button type="button" class="pl-big pl-big-grid" data-act="manual">' + ICO.grid +
       '<span><b>' + t('Construire avec des blocs', 'Build it with blocks') + '</b><small>' +
       t('Touche tes heures de cours · 1 minute',
         'Tap your class hours · 1 minute') + '</small></span></button>' +
-      '<label class="pl-big pl-big-file">' + ICO.file + '<span><b>' +
+      (pc ? '' : '<label class="pl-big pl-big-file">' + ICO.file + '<span><b>' +
       t('Importer un fichier', 'Import a file') + '</b><small>' +
       t('PDF de Pronote, capture d\'écran ou .ics',
         'PDF, screenshot or .ics calendar') + '</small></span>' + fileIn() +
-      '</label></div>' +
+      '</label>') + '</div>' +
       '<button type="button" class="pl-link" data-act="noclass">' +
       t("Je n'ai pas cours / passer cette étape",
         "I have no classes / skip this step") + '</button>' +
@@ -2507,165 +2551,11 @@
       cols + '</div>';
   }
 
-  /* ---------- Rythme : reveil, repas, sport, loisirs, concentration ---- */
+  /* ---------- Champs des fenetres ---------- */
   const opt = (v, label, sel) => '<option value="' + v + '"' +
     (sel ? ' selected' : '') + '>' + label + '</option>';
   const timeIn = (attrs, v) => '<input type="time" class="pl-input" ' +
     attrs + ' value="' + esc(v) + '">';
-  const row = (label, inner) => '<div class="pl-field"><label>' + label +
-    '</label>' + inner + '</div>';
-  const card = (n, title, sub, body) => '<section class="pl-card">' +
-    '<h3><span class="pl-num">' + n + '</span>' + title + '</h3>' +
-    (sub ? '<p class="pl-card-sub">' + sub + '</p>' : '') + body + '</section>';
-
-  function sportHtml(cfg, names) {
-    const durs = [45, 60, 90, 120];
-    cfg.fixedSport.forEach((fs) => {
-      const m = Number(fs.duration);
-      if (fs.enabled && m > 0 && durs.indexOf(m) < 0) durs.push(m);
-    });
-    durs.sort((a, b) => a - b);
-    if (cfg.sportMode !== 'fixed') {
-      return row(t('Séances par semaine', 'Workouts per week'),
-        '<select class="pl-input" data-cfg="sportCount" data-num>' +
-        [0, 1, 2, 3, 4, 5, 6, 7].map((n) => opt(n, String(n),
-          Number(cfg.sportCount) === n)).join('') + '</select>') +
-        row(t("Durée d'une séance", 'Workout length'),
-          '<select class="pl-input" data-cfg="sportDur" data-num>' +
-          durs.map((m) => opt(m, m + ' min', Number(cfg.sportDur) === m))
-            .join('') + '</select>');
-    }
-    let h = '<div class="pl-fixed">';
-    for (let s = 0; s < 7; s++) {
-      const fs = cfg.fixedSport[s];
-      h += '<div class="pl-fixed-row"><label class="pl-check"><input ' +
-        'type="checkbox" data-fs="' + s + '" data-f="enabled"' +
-        (fs.enabled ? ' checked' : '') + '><span>' + names[s].slice(0, 3) +
-        '</span></label>' + (fs.enabled
-        ? timeIn('data-fs="' + s + '" data-f="start"', fs.start) +
-          '<select class="pl-input" data-fs="' + s + '" data-f="duration">' +
-          durs.map((m) => opt(m, m + ' min', Number(fs.duration) === m))
-            .join('') + '</select>'
-        : '<span class="pl-mut">' + t('Repos', 'Rest') + '</span>') + '</div>';
-    }
-    return h + '</div>';
-  }
-
-  function rhythmHtml() {
-    const cfg = D.config;
-    const names = daysList();
-    const hob = cfg.hobbies.map((hb, i) => '<div class="pl-hob">' +
-      '<select class="pl-input" data-hb="' + i + '" data-f="day">' +
-      names.map((nm, d) => opt(d, nm.slice(0, 3), Number(hb.day) === d))
-        .join('') + '</select><input type="text" class="pl-input pl-grow" ' +
-      'maxlength="60" data-hb="' + i + '" data-f="title" value="' +
-      esc(hb.title) + '">' + timeIn('data-hb="' + i + '" data-f="start"', hb.start) +
-      timeIn('data-hb="' + i + '" data-f="end"', hb.end) +
-      '<button type="button" class="pl-icon-btn" data-act="hbDel" data-i="' + i +
-      '" aria-label="' + t('Retirer', 'Remove') + '">' + ICO.trash + '</button></div>')
-      .join('');
-    const presets = PRESETS.map((p) => '<button type="button" class="pl-pill" ' +
-      'data-act="hbPreset" data-p="' + esc(t(p[0], p[3])) + '">' +
-      t(p[1], p[2]) + '</button>').join('');
-    const hasAB = hasTT() && D.timetable.classes.some((c) => c.week);
-    const curWk = weekLetter(day0());
-
-    const c1 = card(1, t('Ton rythme', 'Your rhythm'),
-      t('Les heures changent tout de suite sur toute ta semaine. Ton sommeil ' +
-        'est protégé : rien ne se place dans la dernière heure avant le coucher.',
-        'Times change right away for your whole week. Your sleep is protected: ' +
-        'nothing is placed in the last hour before bedtime.'),
-      row(t('Réveil', 'Wake up'), timeIn('data-cfg="wake"', cfg.wake)) +
-      row(t('Dîner', 'Dinner'), timeIn('data-cfg="dinner"', cfg.dinner)) +
-      row(t('Coucher', 'Bedtime'), timeIn('data-cfg="sleep"', cfg.sleep)) +
-      row(t('Trajet maison ↔ cours', 'Commute to school'),
-        '<select class="pl-input" data-cfg="travel" data-num>' +
-        [0, 10, 15, 20, 30, 45, 60].map((m) => opt(m, m ? m + ' min' :
-          t('Aucun', 'None'), Number(cfg.travel) === m)).join('') +
-        '</select>') +
-      (hasAB ? row(t('Cette semaine est une semaine', 'This week is week'),
-        '<select class="pl-input" data-act-change="abNow">' +
-        opt('A', 'A', curWk === 'A') + opt('B', 'B', curWk === 'B') +
-        '</select>') : ''));
-    const c2 = card(2, t('Sport', 'Workouts'),
-      t("Placé automatiquement les jours où tu as le moins cours, ou à " +
-        'heures fixes.', 'Placed on your lightest days, or at fixed times.'),
-      '<div class="pl-seg2"><button type="button" data-act="sportMode" ' +
-      'data-v="auto" class="' + (cfg.sportMode !== 'fixed' ? 'on' : '') + '">' +
-      t('Automatique', 'Automatic') + '</button><button type="button" ' +
-      'data-act="sportMode" data-v="fixed" class="' +
-      (cfg.sportMode === 'fixed' ? 'on' : '') + '">' +
-      t('Heures fixes', 'Fixed times') + '</button></div>' +
-      sportHtml(cfg, names));
-    const c3 = card(3, t('Loisirs', 'Free time'),
-      t('Tes moments à toi sont bloqués : rien ne les écrase.',
-        'Your own time is locked: nothing overrides it.'),
-      '<div class="pl-pills">' + presets + '</div>' + hob +
-      btn('hbAdd', t('Ajouter un loisir', 'Add free time'), ICO.plus,
-        'pl-btn-ghost pl-wide'));
-    const c4 = card(4, t('Révisions et travail perso', 'Study blocks'),
-      t("L'app propose des plages dans tes trous. Tu écris ensuite ce que " +
-        'tu y fais.', 'The app suggests blocks in your free gaps. Then you ' +
-        'write what you do in them.'),
-      row(t('Plages par jour (max)', 'Blocks per day (max)'),
-        '<select class="pl-input" data-cfg="focusMax" data-num>' +
-        [0, 1, 2, 3, 4].map((n) => opt(n, String(n),
-          Number(cfg.focusMax) === n)).join('') + '</select>') +
-      row(t('Durée', 'Length'), '<select class="pl-input" data-cfg="focusDur" ' +
-        'data-num>' + [0, 45, 60, 90].map((m) => opt(m, m ? m + ' min' :
-        'Auto', Number(cfg.focusDur) === m)).join('') + '</select>'));
-
-    const today = todayKey();
-    const next = holiList().filter((h) => h.e >= today);
-    const zones = [['', t('Choisir…', 'Choose…')]].concat(HOLI_ZONES.map((z) =>
-      [z, z]), [['none', t('Aucune (hors France)', 'None (not in France)')]]);
-    const c5 = '<section class="pl-card" id="pl-holi-card">' +
-      '<h3><span class="pl-num">5</span>' + t('Vacances', 'Holidays') + '</h3>' +
-      '<p class="pl-card-sub">' + t('Pendant les vacances, tes cours et tes ' +
-        "trajets disparaissent. Le reste de ta journée type est gardé.",
-        'During holidays, your classes and commutes disappear. The rest of ' +
-        'your typical day stays.') + '</p>' +
-      row(t('Zone scolaire', 'School zone'), '<select class="pl-input" ' +
-        'data-cfg="holiZone">' + zones.map((z) => opt(esc(z[0]), esc(z[1]),
-        D.config.holiZone === z[0])).join('') + '</select>') +
-      (next.length ? '<ul class="pl-holi-list">' + next.slice(0, 6).map((h) =>
-        '<li><b>' + esc(h.title) + '</b><span>' + esc(fmtShort(fromKey(h.s))) +
-        (h.e !== h.s ? ' – ' + esc(fmtShort(fromKey(h.e))) : '') + '</span>' +
-        (h.id ? '<button type="button" class="pl-icon-btn" data-act="holDel" ' +
-          'data-id="' + esc(h.id) + '" aria-label="' + t('Retirer', 'Remove') +
-          '">' + ICO.trash + '</button>' : '') + '</li>').join('') + '</ul>'
-        : '') +
-      '<div class="pl-holi-add"><input type="text" class="pl-input pl-grow" ' +
-      'maxlength="60" data-hol="title" placeholder="' +
-      t('Autres vacances (stage, voyage…)', 'Other break (trip, internship…)') +
-      '"><input type="date" class="pl-input" data-hol="s" aria-label="' +
-      t('Du', 'From') + '"><input type="date" class="pl-input" data-hol="e" ' +
-      'aria-label="' + t('Au', 'To') + '"></div>' +
-      btn('holAdd', t('Ajouter ces vacances', 'Add this break'), ICO.plus,
-        'pl-btn-ghost pl-wide') + '</section>';
-
-    /* premiere fois : quatre heures a verifier, et sa semaine est la. Le
-       reste est deja regle, a changer si on veut. */
-    if (!hasRoutine()) {
-      return headHtml(t('Ta journée type', 'Your typical day'),
-        t('Vérifie ces heures, l\'app construit ta semaine autour.',
-          'Check these times, the app builds your week around them.'), '') +
-        '<div class="pl-cards pl-one">' + c1 + '</div>' +
-        btn('generate', t('Créer ma semaine', 'Build my week'), ICO.spark,
-          'pl-btn-primary pl-go') +
-        '<details class="pl-more"' + (ui.more ? ' open' : '') + '><summary>' + ICO.tune +
-        '<span><b>' + t('Sport, loisirs, révisions, vacances', 'Workouts, free time, study, ' +
-          'holidays') + '</b><small>' + t('Déjà réglés. Change-les maintenant ou plus tard.',
-          'Already set. Change them now or later.') + '</small></span></summary>' +
-        '<div class="pl-cards">' + c2 + c3 + c4 + c5 + '</div></details>';
-    }
-    return headHtml(t('Ta journée type', 'Your typical day'),
-      t("Quelques réglages, et l'app construit ta semaine autour de tes cours.",
-        'A few settings, and the app builds your week around your classes.'),
-      btn('back', t('Retour', 'Back'), '', '') +
-      btn('generate', t('Refaire ma semaine', 'Rebuild my week'), ICO.spark, 'pl-btn-primary')) +
-      '<div class="pl-cards">' + c1 + c2 + c3 + c4 + c5 + '</div>';
-  }
 
   /* ---------- Tableau : barre + vue ---------- */
   function navLabel() {
@@ -2750,22 +2640,7 @@
         'pl-btn-primary') + btn('exAdd', t('J\'ai un contrôle', 'I have a test'),
         ICO.exam, 'pl-btn-ghost')) + remindBtn() +
       btn('export', t('Exporter ma journée', 'Export my day'), ICO.share, 'pl-btn-ghost') +
-      '<details class="pl-set"' + (ui.tools ? ' open' : '') + '><summary>' + ICO.tune +
-      '<span>' + t('Réglages du planning', 'Schedule settings') + '</span>' + ICO.right +
-      '</summary><div class="pl-set-g">' +
-      btn('rhythm', t('Ma journée type', 'My typical day'), ICO.tune, 'pl-btn-ghost') +
-      btn('editTT', t('Emploi du temps', 'Timetable'), ICO.cal, 'pl-btn-ghost') +
-      '<label class="pl-btn pl-btn-ghost" title="' + t('Prendre mon emploi du ' +
-        'temps en photo', 'Snap my timetable') + '">' + ICO.cam + '<span>' +
-      t('Photo EDT', 'Snap timetable') + '</span><input type="file" ' +
-      'accept="image/*" capture="environment" data-in="photo" hidden></label>' +
-      '<label class="pl-btn pl-btn-ghost">' + ICO.file + '<span>' +
-      t('Importer un EDT', 'Import timetable') + '</span>' + fileIn() + '</label>' +
-      btn('ics', t('Ajouter à mon agenda', 'Add to my calendar'), ICO.calAdd,
-        'pl-btn-ghost', ' title="' + t('Ton calendrier te prévient 10 min avant chaque créneau',
-          'Your calendar alerts you 10 min before each slot') + '"') +
-      btn('repropose', t('Re-proposer les plages', 'Re-suggest blocks'),
-        ICO.spark, 'pl-btn-ghost') + tutoBtn() + '</div></details></div>';
+      btn('rhythm', t('Régler ma semaine', 'Set up my week'), ICO.tune, 'pl-btn-ghost') + '</div>';
   }
 
   /* ---------- Vue Jour ----------
@@ -3028,6 +2903,11 @@
   }
   /* une seule fois : la zone, pour que les cours s'arretent pendant les
      vacances (sinon on les affichait comme si de rien n'etait) */
+  const zoneHelp = () => '<p><b>A</b> : Besançon, ' +
+    'Bordeaux, Clermont-Ferrand, Dijon, Grenoble, Limoges, Lyon, Poitiers' +
+    '<br><b>B</b> : Aix-Marseille, Amiens, Lille, Nancy-Metz, Nantes, ' +
+    'Nice, Normandie, Orléans-Tours, Reims, Rennes, Strasbourg' +
+    '<br><b>C</b> : Créteil, Montpellier, Paris, Toulouse, Versailles</p>';
   function holiAskHtml() {
     if (D.config.holiZone || !hasTT() || ui.holiLater) return '';
     const z = (v, label) => '<button type="button" class="pl-pill" ' +
@@ -3043,11 +2923,7 @@
       t('Autre / outre-mer', 'Other') + '</button>' +
       z('none', t('Pas en France', 'Not in France')) + '</div>' +
       '<details class="pl-holi-help"><summary>' + t('Je ne connais pas ma zone',
-        "I don't know my zone") + '</summary><p><b>A</b> : Besançon, ' +
-      'Bordeaux, Clermont-Ferrand, Dijon, Grenoble, Limoges, Lyon, Poitiers' +
-      '<br><b>B</b> : Aix-Marseille, Amiens, Lille, Nancy-Metz, Nantes, ' +
-      'Nice, Normandie, Orléans-Tours, Reims, Rennes, Strasbourg' +
-      '<br><b>C</b> : Créteil, Montpellier, Paris, Toulouse, Versailles</p>' +
+        "I don't know my zone") + '</summary>' + zoneHelp() +
       '</details><button type="button" class="pl-link" data-act="holLater">' +
       t('Plus tard', 'Later') + '</button></section>';
   }
@@ -3320,8 +3196,6 @@
   function afterBoard(r) {
     /* cocher une case ne rejoue plus l'entree de toute la journee */
     ui.dir = 'n';
-    const set = r.querySelector('.pl-set');
-    if (set) set.addEventListener('toggle', () => { ui.tools = set.open; });
     if (D.view === 'week') {
       const td = r.querySelector('.pl-wcol.is-today');
       const box = r.querySelector('.pl-week');
@@ -5235,6 +5109,9 @@
   /* une photo, une image, un PDF ou un .ics, par n'importe quel bouton */
   function onFile(file) {
     if (!file) return;
+    /* parti des reglages : « Retour » et « Annuler » y reviennent */
+    if (ui.screen === 'rhythm') ui.fromReg = hasRoutine();
+    else if (ui.screen === 'start') ui.fromReg = false;
     const run = {}; /* un autre fichier choisi entre-temps : on oublie celui-ci */
     ui.scan = { pct: 0, msg: t('Ouverture du fichier...', 'Opening the file...'), run: run };
     ui.screen = 'scan';
@@ -5355,12 +5232,14 @@
     /* semaines A et B lues sur une image : il faut dire laquelle est en cours */
     const askAB = ui.draft.source !== 'ics' && !hadAB && classes.some((c) => c.week);
     ui.draft = null;
-    if (first || askAB) {
-      ui.screen = 'rhythm';
-    } else {
-      /* les cours ont change : on replace les propositions autour */
+    /* les cours ont change : on replace les propositions autour */
+    if (!first) {
       rebuildRoutine();
       placeLoose();
+    }
+    if (first || askAB) {
+      regl().open(first ? '' : 'ab', 'board');
+    } else {
       ui.screen = null;
       const pause = pauseMsg();
       toast(pause || t('Emploi du temps enregistré, ta semaine a été réajustée.',
@@ -5568,24 +5447,10 @@
         break;
       }
       case 'ics': exportICS(); break;
-      case 'editTT':
-        ui.draft = {
-          source: D.timetable ? D.timetable.source : 'manual',
-          classes: D.timetable ? D.timetable.classes.map((c) => Object.assign({}, c)) : []
-        };
-        if (D.timetable && D.timetable.periods) {
-          ui.draft.periods = D.timetable.periods.map((x) => ({ s: x.s, e: x.e }));
-        }
-        ui.grid.hist = [];
-        ui.grid.brush = null;
-        ui.screen = 'review';
-        render();
-        window.scrollTo(0, 0);
-        break;
-      case 'rhythm':
-        ui.screen = 'rhythm';
-        render();
-        window.scrollTo(0, 0);
+      case 'editTT': editTT(); break;
+      case 'rhythm': regl().open(); break;
+      case 'rgGo': case 'rgDone': case 'rgNext': case 'rgPrev': case 'rgStep':
+        regl().act(a.slice(2), el);
         break;
       case 'light': lighten(); break;
       case 'lightNo':
@@ -5594,10 +5459,9 @@
         render();
         break;
       case 'repropose':
-        reproposeFocus();
-        save();
-        render();
-        toast(t('Plages de concentration replacées.', 'Focus blocks re-suggested.'));
+        applyRhythm('prod');
+        regl().refresh(true);
+        toast(t('Les plages retirées sont de retour.', 'The blocks you removed are back.'));
         break;
       case 'pdfPage':
         if (ui.scan && ui.scan.pick) ui.scan.pick(+el.getAttribute('data-i') || 0);
@@ -5615,12 +5479,12 @@
         break;
       case 'noclass':
         D.timetable = null;
-        ui.screen = 'rhythm';
-        render();
+        regl().open('', 'board');
         break;
       case 'restart':
         /* rien n'a ete lu : on revient ou on etait, sans toucher aux cours */
         ui.scan = null;
+        if (ui.fromReg && !(ui.draft && ui.draft.classes.length)) { regl().open(); break; }
         ui.screen = ui.draft && ui.draft.classes.length ? 'review' : hasRoutine() ? null : 'start';
         render();
         break;
@@ -5637,6 +5501,7 @@
       case 'saveReview': saveReview(); break;
       case 'cancelReview':
         ui.draft = null;
+        if (ui.fromReg) { regl().open(); break; }
         ui.screen = null;
         render();
         break;
@@ -5659,16 +5524,9 @@
         ui.holiLater = true;
         render();
         break;
-      case 'holSettings':
-        ui.screen = 'rhythm';
-        render();
-        setTimeout(() => {
-          const c = document.getElementById('pl-holi-card');
-          if (c) c.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
-        }, 60);
-        break;
+      case 'holSettings': regl().open('vacances', 'board'); break;
       case 'holAdd': {
-        const card = el.closest('.pl-card');
+        const card = el.closest('.rg-hol');
         const v = (n) => (card.querySelector('[data-hol="' + n + '"]') || {}).value || '';
         const hs = v('s');
         const he = v('e') || hs;
@@ -5681,7 +5539,7 @@
           title: v('title').trim().slice(0, 60)
         });
         save();
-        render();
+        regl().refresh(true);
         toast(t('Vacances ajoutées : pas de cours ces jours-là.',
           'Break added: no classes on those days.'));
         break;
@@ -5689,25 +5547,25 @@
       case 'holDel':
         D.config.holiCustom = D.config.holiCustom.filter((h) => h.id !== id);
         save();
-        render();
+        regl().refresh(true);
         break;
       case 'sportMode':
         if (D.config.sportMode === el.getAttribute('data-v')) return;
         D.config.sportMode = el.getAttribute('data-v');
         applyRhythm('sport');
-        render();
+        regl().refresh(true);
         break;
       case 'hbDel':
         D.config.hobbies.splice(parseInt(el.getAttribute('data-i'), 10), 1);
         applyRhythm();
-        render();
+        regl().refresh(true);
         break;
       case 'hbAdd':
         D.config.hobbies.push({
           day: 5, title: t('Loisir', 'Free time'), start: '15:00', end: '17:00'
         });
         applyRhythm('hobby');
-        render();
+        regl().refresh(true);
         break;
       case 'hbPreset': {
         const p = el.getAttribute('data-p').split('|');
@@ -5715,7 +5573,7 @@
           title: p[0], day: parseInt(p[1], 10), start: p[2], end: p[3]
         });
         applyRhythm('hobby');
-        render();
+        regl().refresh(true);
         break;
       }
       case 'generate': {
@@ -5784,7 +5642,7 @@
       D.config.holiZone = el.value;
       save();
       refreshHolidays(true);
-      render();
+      regl().refresh(true);
       return;
     }
     if (el.hasAttribute('data-cfg')) {
@@ -5798,12 +5656,14 @@
       if (String(old) === String(D.config[key])) return;
       if (el.type === 'time') applyTime(key, old, el.value);
       applyRhythm(key === 'sportCount' || key === 'sportDur' ? 'sport' : '');
+      regl().refresh();
       return;
     }
     if (el.getAttribute('data-act-change') === 'abNow') {
       const even = weekNo(day0()) % 2 === 0;
       D.config.abEven = (el.value === 'A') === even ? 'A' : 'B';
       save();
+      regl().refresh();
       return;
     }
     if (el.hasAttribute('data-fs')) {
@@ -5814,7 +5674,7 @@
       if (el.type === 'checkbox') {
         fs[f] = el.checked;
         applyRhythm('sport');
-        render();
+        regl().refresh(true);
         return;
       }
       if (el.type === 'time' && !/^\d{2}:\d{2}$/.test(el.value)) {
@@ -5823,6 +5683,7 @@
       }
       fs[f] = f === 'duration' ? parseInt(el.value, 10) : el.value;
       applyRhythm('sport');
+      regl().refresh();
       return;
     }
     if (el.hasAttribute('data-hb')) {
@@ -5838,14 +5699,17 @@
         el.value = hb.title;
         return;
       }
+      /* le debut change : la fin suit, la duree reste */
+      const len = toMin(hb.end) - toMin(hb.start);
       hb[f] = f === 'day' ? parseInt(el.value, 10) : (f === 'title' ? el.value.trim() : el.value);
+      if (f === 'start' && len > 0) {
+        hb.end = toHHMM(Math.min(1439, toMin(hb.start) + len));
+        const e2 = r.querySelector('[data-hb="' + i + '"][data-f="end"]');
+        if (e2) e2.value = hb.end;
+      }
       applyRhythm('hobby');
+      regl().refresh();
     }
-  }
-  /* tout passe par onChange / onClick ; ici, juste les reglages deplies */
-  function bindRhythm(r) {
-    const d = r.querySelector('.pl-more');
-    if (d) d.addEventListener('toggle', () => { ui.more = d.open; });
   }
 
   /* glisser gauche / droite sur la vue : jour / semaine / mois suivant */
@@ -6676,7 +6540,9 @@
     const r = root();
     if (!r) return;
     r.style.display = '';
-    /* nouvelle visite : on revient sur aujourd'hui */
+    /* nouvelle visite : on revient sur aujourd'hui, pas dans les reglages
+       (ils sont enregistres au fur et a mesure) */
+    if (ui.screen === 'rhythm' && hasRoutine()) ui.screen = null;
     if (!ui.screen) ui.cursor = day0();
     ui.dir = 'u';
     ui.past = '';
@@ -6775,6 +6641,8 @@
       }
       if (hasRoutine()) openTask(todayKey(), null);
     },
+    /* combien de pomodoros dans un creneau de n minutes (accueil) */
+    pomos: function (mins) { return estOf(mins); },
     /* Focus : tache finie la-bas, cochee ici (ref = « date|id ») */
     checkRef: function (ref) {
       const p = String(ref || '').split('|');

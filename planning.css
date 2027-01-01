@@ -378,49 +378,8 @@
 .pl-rv-add:active { transform: scale(.94); }
 
 
-/* ---------- 6. Journee type (reglages) ---------- */
-.pl-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 14px;
-  align-items: start;
-}
-.pl-card {
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-top-color: var(--spec);
-  border-radius: var(--rad);
-  background: var(--pl-card);
-  box-shadow: 0 16px 40px -22px rgba(0, 0, 0, .9);
-}
-.pl-card h3 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 16px;
-  font-weight: 720;
-}
-.pl-num {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--pg-d);
-  border: 1px solid var(--pg-l);
-  color: #f3dca0;
-  font-size: 12px;
-  font-weight: 800;
-}
-.pl-card-sub { margin: 6px 0 12px; color: var(--mut); font-size: 12.5px; line-height: 1.5; }
-.pl-field {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 7px 0;
-}
-.pl-field label { color: #d0d0dc; font-size: 13.5px; }
+/* ---------- 6. Champs ---------- */
+
 .pl-input {
   min-height: 40px;
   padding: 8px 10px;
@@ -453,15 +412,6 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
   transition: background .2s, color .2s;
 }
 .pl-seg2 button.on { background: var(--pg-d); color: #f3dca0; box-shadow: inset 0 0 0 1px var(--pg-l); }
-.pl-fixed { display: grid; gap: 6px; }
-.pl-fixed-row, .pl-hob {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.pl-hob { padding: 8px 0; border-top: 1px solid var(--line); }
-.pl-fixed-row .pl-check { width: 70px; }
 .pl-check {
   display: inline-flex;
   align-items: center;
@@ -578,25 +528,6 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
   font-weight: 560;
 }
 .pl-tools .pl-btn-ghost svg { width: 15px; height: 15px; opacity: .8; }
-.pl-set { flex: 1 1 100%; border: 1px solid var(--line); border-radius: 14px; }
-.pl-set summary {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 42px;
-  padding: 6px 14px;
-  color: #c9cbd8;
-  font-size: 13px;
-  font-weight: 560;
-  cursor: pointer;
-  list-style: none;
-}
-.pl-set summary::-webkit-details-marker { display: none; }
-.pl-set summary span { flex: 1; }
-.pl-set summary svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
-.pl-set[open] summary svg:last-child { transform: rotate(90deg); }
-.pl-set-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 2px 10px 12px; }
-.pl-set-g .pl-btn { width: 100%; }
 
 /* la semaine en 7 touches */
 .pl-strip { display: grid; grid-template-columns: 26px repeat(7, 1fr) 26px; align-items: stretch; gap: 2px; touch-action: pan-y; }
@@ -1134,7 +1065,6 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
   .pl-nav { flex: 1 1 100%; justify-content: space-between; }
   .pl-nav-lab { flex: 1; }
   .pl-rv { margin: 0 -14px; padding: 0 14px 8px; scroll-padding: 0 14px; grid-template-columns: repeat(var(--cols, 6), minmax(44%, 1fr)); }
-  .pl-cards { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
   .pl-hero { padding: 26px 14px 20px; }
@@ -1252,8 +1182,7 @@ html.perf-mode .pl-hero-glow { display: none; }
 html.perf-mode .pl-shoot::after,
 html.perf-mode .pl-live::after { display: none; }
 html.perf-mode .pl-shoot,
-html.perf-mode .pl-hero,
-html.perf-mode .pl-card {
+html.perf-mode .pl-hero {
   box-shadow: none;
 }
 html.perf-mode .pl-seg3-ind,
@@ -1422,32 +1351,6 @@ html.perf-mode .pl-task-t { transition: none; }
 }
 .pl-task .pl-focus.mini { --c: #e7a35c; }
 
-/* premiere fois : l'essentiel d'abord */
-.pl-go { width: 100%; min-height: 50px; font-size: 16px; }
-.pl-more { border: 1px solid var(--line); border-radius: var(--rad); }
-.pl-more summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 60px;
-  padding: 10px 16px;
-  cursor: pointer;
-  list-style: none;
-}
-.pl-more summary::-webkit-details-marker { display: none; }
-.pl-more summary svg {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: var(--pg);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-}
-.pl-more .pl-num, .pl-one .pl-num { display: none; }
-.pl-more summary b { display: block; font-size: 14.5px; font-weight: 680; }
-.pl-more summary small { color: var(--mut); font-size: 12.5px; }
-.pl-more .pl-cards { padding: 0 10px 12px; }
 
 /* le titre est deja dans la barre du haut : garde pour les lecteurs d'ecran */
 .pl-sc-list .pl-head-tx, .pl-sc-board .pl-head-tx,
@@ -1535,7 +1438,6 @@ html.perf-mode .pl-task-t { transition: none; }
 }
 .pl-holi-list b { flex: 1; font-weight: 640; }
 .pl-holi-list span { color: var(--mut); }
-.pl-holi-add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .pl-mcell.is-holi:not(.is-today) {
   background: rgba(79, 209, 161, .07);
   border-color: rgba(79, 209, 161, .2);

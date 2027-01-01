@@ -84,11 +84,11 @@
   }
 
   /* W : { days, now (minutes, -1 si une autre semaine), t, esc, hhmm, en,
-     plus (icone), mini (apercu : rien a toucher) } */
+     plus (icone), mini (apercu : rien a toucher), r ([debut, fin] voulus) } */
   function html(W) {
     const t = W.t;
     const esc = W.esc;
-    const R = bornes(W.days);
+    const R = W.r || bornes(W.days);
     const chips = W.mini ? 0 : W.days.reduce((n, d) => Math.max(n, d.chips.length), 0);
     let axe = '';
     for (let h = R[0]; h <= R[1]; h += 60) {

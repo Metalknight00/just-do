@@ -767,9 +767,10 @@
     if (f) {
       if (typeof window.pomoFocus === 'function') {
         const m = +f.dataset.m || 0;
+        const P = window.JustDoPlan;
         morph(f.closest('.hm-now'), () => window.pomoFocus({
           title: f.dataset.focus, color: f.dataset.c, ref: f.dataset.ref || '',
-          est: m ? Math.max(1, Math.round(m / 30)) : 1
+          est: m && P && P.pomos ? P.pomos(m) : 1
         }));
       }
       return;
