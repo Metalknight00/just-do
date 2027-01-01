@@ -4514,8 +4514,8 @@
         x.end : (timed ? x.start + 60 : 18 * 60))) + '</div>' +
       '<label class="pl-check pl-weekly"' + (cur ? ' hidden' : '') + '>' +
       '<input type="checkbox" name="weekly"><span>' + t('Chaque semaine ' +
-        '(ajoute un créneau à ta journée type)', 'Every week (adds a slot to ' +
-        'your typical day)') + '</span></label>' +
+        '(ajoute un créneau à ta semaine type)', 'Every week (adds a slot to ' +
+        'your typical week)') + '</span></label>' +
       (cur ? '' : '<label class="pl-check pl-daily"><input type="checkbox" ' +
         'name="daily"><span>' + t("Tous les jours, jusqu'au…", 'Every day, until…') +
         '</span></label><div class="pl-until" hidden><input class="pl-input ' +

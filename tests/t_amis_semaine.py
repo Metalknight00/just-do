@@ -321,6 +321,15 @@ if partie(4):
     with inconnu(tel=False) as a:
         a.b.until("!!document.querySelector('#am-ov.show')", 8)
         r.check('le clavier part du bouton principal', a.b.ev("document.activeElement.hasAttribute('data-go')"))
+        tour = []
+        for i in range(3):
+            a.b.key('Tab', vk=9)
+            tour.append(a.b.ev("document.activeElement.innerText"))
+        r.check('... et reste dans la fenêtre', tour == ['Découvrir d\'abord', 'Rejoindre mon ami', 'Découvrir d\'abord'], tour)
+        a.b.key('f', vk=70)
+        a.b.wait(0.4)
+        r.check('... les raccourcis ne bougent pas la page derrière', a.b.ev(
+            "!document.querySelector('#home-view').classList.contains('hidden')"))
         a.b.key('Escape', vk=27)
         a.b.wait(0.9)
         r.check('Échap : on découvre d\'abord', fenetres(a) == 'voeu-ov', fenetres(a))

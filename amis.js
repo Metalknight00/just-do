@@ -355,7 +355,14 @@
       setTimeout(() => o.remove(), 400);
     };
     const no = () => { shut(); next(); };
-    const onKey = (e) => { if (e.key === 'Escape') no(); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') no();
+      else if (e.key === 'Tab') {        /* le clavier reste dans la fenetre */
+        const l = Array.from(o.querySelectorAll('button'));
+        e.preventDefault();
+        l[(l.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus();
+      }
+    };
     document.addEventListener('keydown', onKey);
     o.querySelector('[data-no]').onclick = no;
     o.querySelector('[data-go]').onclick = () => {

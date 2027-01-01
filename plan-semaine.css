@@ -95,6 +95,12 @@
   color: var(--mut);
 }
 .pl-wadd svg { width: 15px; height: 15px; }
+/* au doigt, la zone touchee est plus grande que le dessin */
+@media (pointer: coarse) {
+  .pl-wadd::after { content: ""; position: absolute; inset: -8px; }
+  .pl-focus { position: relative; }
+  .pl-focus::after { content: ""; position: absolute; inset: -7px -4px; }
+}
 .pl-wchips { display: grid; align-content: start; gap: 4px; height: calc(var(--chips, 0) * 32px); padding: 0 4px; }
 .pl-wexam, .pl-wtasks {
   display: flex;
@@ -180,7 +186,7 @@
 /* en cours : le trait de l'heure passe sous le texte */
 .pl-wev.is-now { z-index: auto; border-style: solid; box-shadow: 0 0 0 1.5px var(--c), 0 8px 20px -12px var(--c); }
 .pl-wev.is-now :is(b, span) { position: relative; z-index: 4; }
-.pl-wev.is-past, .pl-wcol.is-past .pl-wev { opacity: .5; }
+.pl-wev.is-past, .pl-wcol.is-past .pl-wev { opacity: .64; }
 .pl-wfree {
   left: 3px;
   right: 3px;

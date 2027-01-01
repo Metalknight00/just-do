@@ -72,7 +72,8 @@
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const tg = e.target;
     if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName))) return;
-    if (!appOn() || document.querySelector('dialog[open]')) return;
+    /* une fenetre est ouverte : la page derriere ne bouge pas */
+    if (!appOn() || document.querySelector('dialog[open], .voeu-ov')) return;
     const k = e.key;
     if (k >= '1' && k <= '4') { tab(TABS[Number(k) - 1]); e.preventDefault(); return; }
     if (k === ' ' || k === 'Spacebar') {

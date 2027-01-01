@@ -334,8 +334,8 @@
       }
       return L.map((s) => '<p>' + s + '</p>').join('');
     };
-    const vue = () => '<section class="rg-r" aria-label="' + t('Aperçu de ta semaine', 'Preview of your week') + '"><h4>' +
-      t('Ta semaine, en direct', 'Your week, live') + '</h4><p class="rg-sum">' + bilan() + '</p><div class="rg-prev">' +
+    const vue = () => '<section class="rg-r" aria-label="' + t('Aperçu de ta semaine', 'Preview of your week') + '"><h3>' +
+      t('Ta semaine, en direct', 'Your week, live') + '</h3><p class="rg-sum">' + bilan() + '</p><div class="rg-prev">' +
       apercu() + '</div></section>';
 
     /* ---------- Les ecrans ---------- */

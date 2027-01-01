@@ -9,6 +9,7 @@
   background:
     radial-gradient(120% 130% at 0% 0%, rgba(240, 194, 90, .14), transparent 58%),
     var(--panel);
+  transition: border-color .25s, box-shadow .28s;
 }
 .am-w.won { border-color: rgba(240, 194, 90, .75); }
 .am-k {
@@ -132,12 +133,20 @@
   background:
     radial-gradient(120% 160% at 0% 0%, rgba(240, 194, 90, .12), transparent 60%),
     var(--panel);
-  transition: border-color .2s, transform .2s;
+  transition: transform .28s var(--ease), border-color .25s, box-shadow .28s;
 }
 .am-home.won { border-color: rgba(240, 194, 90, .7); }
 .am-home .am-bar { height: 7px; }
+/* a la souris, comme ailleurs : ce qu'on peut toucher se souleve, le reste s'eclaire */
 @media (hover: hover) {
-  .am-home:hover { border-color: rgba(240, 194, 90, .7); transform: translateY(-2px); }
+  .am-home:hover {
+    border-color: rgba(240, 194, 90, .7);
+    transform: translateY(-4px);
+    box-shadow: 0 18px 44px -16px rgba(240, 194, 90, .4), 0 14px 36px -18px rgba(0, 0, 0, .85);
+  }
+  .am-home:active { transform: scale(.985); }
+  .am-w:hover { border-color: rgba(240, 194, 90, .6); box-shadow: 0 14px 40px -20px rgba(240, 194, 90, .4); }
+  .am-w.won:hover { border-color: #f0c25a; }
 }
 .am-inv {
   display: flex;
@@ -156,4 +165,8 @@
 .am-inv-t span { font-size: 14px; line-height: 1.45; color: #c8c8d8; }
 .am-inv .am-acts { margin: 0; }
 html.perf-mode .am-home { transition: none; }
-@media (prefers-reduced-motion: reduce) { .am-home { transition: none; } }
+html.perf-mode :is(.am-home, .am-w):hover { transform: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .am-home { transition: none; }
+  .am-home:hover { transform: none; }
+}
