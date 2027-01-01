@@ -40,6 +40,33 @@
 .fc-sync[hidden] { display: none; }
 .fc-vide { padding: 28px 16px; text-align: center; color: var(--mut); }
 
+/* ---------- Thèmes (cartes-themes.js) ---------- */
+.fct { display: grid; gap: 8px; }
+.fct + .fct { margin-top: 4px; }
+.fct header { display: flex; align-items: center; gap: 6px; min-height: 48px; }
+.fct h4 { flex: 1; min-width: 0; font-size: 15px; }
+.fct h4 button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 2px 4px;
+  text-align: left; border-radius: 12px; }
+.fct h4 button:hover { background: rgba(255, 255, 255, .04); }
+.fct h4 svg { width: 16px; height: 16px; color: var(--mut); transition: transform .15s; }
+.fct [aria-expanded="true"] svg { transform: rotate(90deg); }
+.fct h4 span { min-width: 0; display: grid; }
+.fct h4 b, .fct h4 small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fct h4 b { font-weight: 680; }
+.fct h4 small { color: var(--mut); font-size: 13px; font-weight: 400; }
+.fct header .ghost { flex: none; min-height: 44px; padding: 0 14px; font-size: 14px; }
+.fct em { font-style: normal; font-weight: 700; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.fct-dlg fieldset { border: 0; min-width: 0; }
+.fct-dlg fieldset .fc-maj { min-height: 46px; }
+.fct-dlg fieldset .fc-maj + .fc-maj { padding-left: 30px; }
+.fct-dlg fieldset .fc-maj + .fc-maj b { font-weight: 450; }
+.fct-dlg .fcx-l { max-height: 38vh; }
+.fct-puces { display: flex; flex-wrap: wrap; gap: 8px; max-height: 104px; overflow-y: auto; margin-bottom: 14px; }
+.fct-puces button { min-height: 44px; max-width: 100%; padding: 0 14px; border: 1px solid var(--line2); border-radius: 22px;
+  font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fct-puces [aria-pressed="true"] { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 16%, transparent); }
+.fc-nom + .fc-nom { margin-top: 8px; }
+
 .fc-start { display: grid; justify-items: center; gap: 12px; padding: 34px 22px; text-align: center; margin: 0; }
 .fc-start p { color: var(--mut); max-width: 380px; margin-bottom: 6px; }
 .fc-start button { width: min(100%, 300px); min-height: 46px; }
@@ -167,6 +194,10 @@
   .fc-page .fc-in { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
   .fc-bar .fc-ic:first-child { margin-left: -8px; }
   .fc-dlg .cfg-in { font-size: 16px; }
+  /* trois boutons : le titre passe au-dessus */
+  .fc-h { flex-wrap: wrap; }
+  .fc-h h3 { flex-basis: 100%; }
+  .fc-h .ghost { flex: 1 1 auto; min-height: 44px; padding-inline: 10px; }
 }
 /* tres petit telephone : « Supprimer », « Annuler » et « Enregistrer » tiennent cote a cote */
 .fc-form .dlg-actions { flex-wrap: wrap; }
@@ -175,4 +206,4 @@
   .fc-form .dlg-actions button { padding-inline: 10px; font-size: 14px; }
   .fc-acts > * { padding-inline: 8px; }
 }
-@media (prefers-reduced-motion: reduce) { .fc-prog i, .fc-dlg summary::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fc-prog i, .fc-dlg summary::before, .fct h4 svg { transition: none; } }

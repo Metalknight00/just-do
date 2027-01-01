@@ -18,6 +18,27 @@
 
   var NOTES = [
     {
+      v: '1.15.0',
+      fr: {
+        title: 'Tes cartes de révision se rangent par thème',
+        items: [
+          'Donne un thème à tes paquets (SVT, Histoire…) : ils se regroupent ' +
+          'tout seuls dans la liste.',
+          '« Ranger » change le thème de plusieurs paquets d\'un coup.',
+          'Révise un seul thème, ou replie ceux dont tu n\'as pas besoin.'
+        ]
+      },
+      en: {
+        title: 'Sort your flashcards by topic',
+        items: [
+          'Give your decks a topic (Biology, History…) and they group ' +
+          'themselves in the list.',
+          '"Sort" changes the topic of several decks at once.',
+          'Review a single topic, or fold the ones you don\'t need.'
+        ]
+      }
+    },
+    {
       v: '1.14.0',
       hero: 'plage',
       fr: {

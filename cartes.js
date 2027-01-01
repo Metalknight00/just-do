@@ -2,7 +2,7 @@
    Just do - cartes.js : les écrans des cartes de révision
    Onglet Focus > Cartes : paquets, liste d'un paquet, ajout, import d'une
    liste, révision. Les données sont dans cartes-donnees.js, le calcul des
-   dates dans cartes-memoire.js, le lien avec les contrôles et l'accueil dans
+   dates dans cartes-memoire.js, les thèmes dans cartes-themes.js, le lien avec les contrôles et l'accueil dans
    cartes-etudes.js, l'échange avec le compte dans cartes-synchro.js.
    Paquet et révision s'ouvrent en fenêtre (plein écran sur téléphone) : le
    retour Android et Échap les ferment, comme partout dans l'app.
@@ -25,6 +25,7 @@
     undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
     crayon: svg('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/>'),
     regl: svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+    dossier: svg('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>'),
     fleche: svg('<path d="M9 6l6 6-6 6"/>')
   };
   const NOTES = () => [t('Raté', 'Again'), t('Difficile', 'Hard'), t('Correct', 'Good'), t('Facile', 'Easy')];
@@ -183,17 +184,18 @@
         Math.round(j.ok / j.n * 100) + ' % réussies, ' + minutes(j.ms), 'Today: ' + nf(j.n) +
         (j.n === 1 ? ' answer, ' : ' answers, ') + Math.round(j.ok / j.n * 100) + '% correct, ' + minutes(j.ms))) + '</p>';
     }
-    h += '<div class="fc-h"><h3>' + t('Mes paquets', 'My decks') + '</h3><button type="button" class="ghost sm" ' +
+    h += '<div class="fc-h"><h3>' + t('Mes paquets', 'My decks') + '</h3>' + (L.length > 1 ? '<button type="button" ' +
+      'class="ghost sm" data-th="ranger">' + I.dossier + t('Ranger', 'Sort') + '</button>' : '') + '<button type="button" class="ghost sm" ' +
       'data-a="import">' + I.liste + t('Coller une liste', 'Paste a list') + '</button><button type="button" ' +
-      'class="ghost sm" data-a="nouveau">' + I.plus + t('Paquet', 'Deck') + '</button></div><ul class="fc-decks">';
-    h += L.map((p) => {
+      'class="ghost sm" data-a="nouveau">' + I.plus + t('Paquet', 'Deck') + '</button></div>';
+    h += window.JustDoThemes.liste(L, c, (p) => {
       const x = c.par.get(p.id);
       return '<li><button type="button" class="fc-deck" data-deck="' + esc(p.id) + '" style="--c:' + coul(p) +
-        '"><i></i><span><b>' + esc(p.name) + '</b><small>' + esc([ctl.has(p.id) && ctl.get(p.id).jj, p.subj,
+        '"><i></i><span><b>' + esc(p.name) + '</b><small>' + esc([ctl.has(p.id) && ctl.get(p.id).jj,
         p.chap, cartes(x.n)].filter(Boolean).join(' · ')) + '</small></span><em>' + (aFaire(x) ? nf(aFaire(x)) : '') + '</em>' +
         I.fleche + '</button></li>';
-    }).join('');
-    h += '</ul><button type="button" class="fc-regl" data-a="regl">' + I.regl +
+    });
+    h += '<button type="button" class="fc-regl" data-a="regl">' + I.regl +
       t('Réglages des cartes', 'Card settings') + '</button>' + ligneSynchro() + '</div>';
     v.innerHTML = h;
   }
@@ -334,29 +336,30 @@
     t('Supprimer', 'Delete') + '</button>' : '') + '<span class="sp"></span><button type="button" class="ghost" data-close>' +
     t('Annuler', 'Cancel') + '</button><button class="primary">' + t('Enregistrer', 'Save') + '</button></div>';
 
+  const listeThemes = () => '<datalist id="fc-subj">' + window.JustDoThemes.themes().map((g) => '<option value="' + esc(g.nom) +
+    '">').join('') + '</datalist>';
   /* debut : ce qui est deja rempli pour un nouveau paquet */
   function formPaquet(id, apres, debut) {
     const p = id ? E.decks.get(id) : Object.assign({ name: '', subj: '', chap: '', ex: '' }, debut);
-    const subj = Array.from(new Set(lesPaquets().map((x) => x.subj).filter(Boolean)));
     const champ = (k, lab, ph, max, plus) => '<label class="fc-f"><span>' + lab + '</span><input class="cfg-in" name="' + k +
       '" maxlength="' + max + '" value="' + esc(p[k]) + '" placeholder="' + ph + '" autocomplete="off"' + (plus || '') + '></label>';
     fenetre('fc-form', '<form class="dlg-in"><div class="dlg-head"><h3>' + (id ? t('Modifier le paquet', 'Edit deck')
       : t('Nouveau paquet', 'New deck')) + '</h3></div>' +
       champ('name', t('Nom', 'Name'), t('Ex : Dérivées', 'E.g. Derivatives'), 80, ' required') +
-      champ('subj', t('Matière (facultatif)', 'Subject (optional)'), t('Ex : Maths', 'E.g. Maths'), 60, ' list="fc-subj"') +
+      champ('subj', t('Thème (facultatif)', 'Topic (optional)'), t('Ex : SVT', 'E.g. Biology'), 60, ' list="fc-subj"') +
       champ('chap', t('Chapitre (facultatif)', 'Chapter (optional)'), t('Ex : Chapitre 4', 'E.g. Chapter 4'), 60) +
-      '<datalist id="fc-subj">' + subj.map((s) => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
+      listeThemes() +
       window.JustDoEtudes.champ(p.ex) +
       pied(!!id) + '</form>', (d) => {
       const f = d.querySelector('form');
       f.onsubmit = (e) => {
         e.preventDefault();
-        const x = { name: f.elements.name.value, subj: f.elements.subj.value, chap: f.elements.chap.value };
+        const x = { name: f.elements.name.value, subj: window.JustDoThemes.nom(f.elements.subj.value, id ? [id] : []), chap: f.elements.chap.value };
         if (!x.name.trim()) { f.elements.name.focus(); return; }
         if (id) x.id = id;
         /* sans contrôle a venir, le choix n'est pas montre : rien ne change */
         if (f.elements.ex) x.ex = f.elements.ex.value;
-        D.paquet(E, x).then((r) => { d.close(); majTout(); if (apres) apres(r.id); }, rate);
+        D.paquet(E, x).then((r) => { d.close(); window.JustDoThemes.ouvrir(r.subj); majTout(); if (apres) apres(r.id); }, rate);
       };
       d.addEventListener('click', (e) => {
         if (!e.target.closest('[data-a="del"]')) return;
@@ -441,7 +444,8 @@
   /* ---------- Coller une liste ---------- */
   function importer(k) {
     let txt = '', res = null, tri = null, pose = 0, occupe = false;
-    const L = lesPaquets();
+    const G = window.JustDoThemes.groupes(lesPaquets());
+    const option = (p) => '<option value="' + esc(p.id) + '"' + (p.id === k ? ' selected' : '') + '>' + esc(p.name) + '</option>';
     fenetre('fc-form fc-imp', '<form class="dlg-in"><div class="dlg-head"><h3>' + t('Coller une liste', 'Paste a list') +
       '</h3></div><p class="fc-aide">' + t('Une carte par ligne : la question, un point-virgule, la réponse. ' +
         'Les listes d\'Anki, d\'Excel et de Quizlet marchent aussi.', 'One card per line: the question, a semicolon, ' +
@@ -454,10 +458,12 @@
       '<option value=";">' + t('Point-virgule', 'Semicolon') + ' ;</option><option value="&#9;">' + t('Tabulation', 'Tab') +
       '</option><option value="::">::</option><option value="|">|</option><option value=",">' + t('Virgule', 'Comma') +
       ' ,</option></select></div><label class="fc-f"><span>' + t('Dans le paquet', 'Into deck') + '</span>' +
-      '<select class="cfg-in" name="k">' + L.map((p) => '<option value="' + esc(p.id) + '"' + (p.id === k ? ' selected' : '') +
-        '>' + esc(p.name) + '</option>').join('') + '<option value=""' + (k ? '' : ' selected') + '>' +
+      '<select class="cfg-in" name="k">' + G.map((g) => (G.length === 1 && !g.k ? g.L.map(option).join('')
+        : '<optgroup label="' + esc(g.nom) + '">' + g.L.map(option).join('') + '</optgroup>')).join('') + '<option value=""' + (k ? '' : ' selected') + '>' +
       t('+ Nouveau paquet', '+ New deck') + '</option></select></label><input class="cfg-in fc-nom" name="nom" maxlength="80" ' +
-      'placeholder="' + t('Nom du paquet', 'Deck name') + '" autocomplete="off"><div class="fc-res" role="status"></div>' +
+      'placeholder="' + t('Nom du paquet', 'Deck name') + '" aria-label="' + t('Nom du paquet', 'Deck name') + '" autocomplete="off">' +
+      '<input class="cfg-in fc-nom" name="th" maxlength="60" placeholder="' + t('Thème (facultatif)', 'Topic (optional)') +
+      '" aria-label="' + t('Thème (facultatif)', 'Topic (optional)') + '" autocomplete="off" list="fc-subj">' + listeThemes() + '<div class="fc-res" role="status"></div>' +
       '<label class="fc-maj" hidden><input type="checkbox" name="maj"><span></span></label>' +
       '<div class="dlg-actions"><span class="sp"></span><button type="button" class="ghost" data-close>' + t('Annuler', 'Cancel') +
       '</button><button class="primary" disabled>' + t('Ajouter', 'Add') + '</button></div></form>', (d) => {
@@ -467,7 +473,7 @@
         max: t('au-delà de ' + nf(D.MAX.cartes) + ' cartes', 'over ' + nf(D.MAX.cartes) + ' cards') };
       const montrer = () => {
         const box = d.querySelector('.fc-res'), maj = d.querySelector('.fc-maj');
-        el.nom.hidden = !!el.k.value;
+        el.nom.hidden = el.th.hidden = !!el.k.value;
         res = txt.trim() ? D.analyser(txt, el.sep.value) : null;
         tri = res && D.trier(E, el.k.value, res.L);
         maj.hidden = !(tri && tri.autres.length);
@@ -526,9 +532,10 @@
         occupe = true;
         go.disabled = true;
         const L2 = tri.neuves, maj = el.maj.checked ? tri.autres : [];
-        (el.k.value ? Promise.resolve({ id: el.k.value }) : D.paquet(E, { name: el.nom.value })).then((p) => {
+        (el.k.value ? Promise.resolve({ id: el.k.value }) : D.paquet(E, { name: el.nom.value, subj: window.JustDoThemes.nom(el.th.value) })).then((p) => {
           /* le paquet existe : si la suite echoue, un nouvel essai ne le recree pas */
-          if (!el.k.value) { el.k.add(new Option(p.name, p.id, true, true), 0); el.k.value = p.id; el.nom.hidden = true; }
+          if (!el.k.value) { el.k.add(new Option(p.name, p.id, true, true), 0); el.k.value = p.id; el.nom.hidden = el.th.hidden = true; }
+          window.JustDoThemes.ouvrir((E.decks.get(p.id) || p).subj);
           return D.ajouter(E, p.id, L2, maj);
         }).then((r) => {
           d.close();
@@ -729,7 +736,7 @@
   if (v0) {
     v0.addEventListener('click', (e) => {
       verifierCompte();
-      if (!E) return;
+      if (!E || window.JustDoThemes.clic(e)) return;
       const p = e.target.closest('[data-deck]');
       if (p) { paquet(p.dataset.deck); return; }
       const b = e.target.closest('[data-a]');
@@ -761,12 +768,12 @@
     else if (E) relire();
   });
 
-  /* pour cartes-etudes.js */
+  /* pour cartes-themes.js et cartes-etudes.js */
   window.JustDoCartesUI = {
     /* les cartes du compte en cours, ou null (pas encore lues) */
     lues: () => (E && E.o === D.espace() ? E : null),
     lire: relire, paquets: lesPaquets, paquet: paquet, formPaquet: formPaquet, reviser: reviser,
-    fenetre: fenetre, rate: rate, maj: majTout, aFaire: aFaire, phrase: phrase, cartes: cartes,
+    fenetre: fenetre, dire: dire, rate: rate, maj: majTout, aFaire: aFaire, phrase: phrase, cartes: cartes,
     t: t, nf: nf, esc: esc, svg: svg
   };
 

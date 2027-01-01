@@ -327,6 +327,11 @@
     });
     return M.size ? changer(e, 'decks', M) : Promise.resolve([]);
   }
+  /* M : paquet -> son theme (cartes-themes.js). Le reste du paquet ne bouge pas. */
+  function ranger(e, M) {
+    return changer(e, 'decks', new Map(Array.from(M, ([id, s]) => [id, (v) => (!v || v.del || v.subj === coupe(s, 60) ? null
+      : Object.assign({}, v, { subj: coupe(s, 60), ts: apres(v.ts) }))])));
+  }
   /* texte d'une carte, sans toucher a ce qu'elle a appris ; supprimee ailleurs
      entre-temps, elle revient */
   const corrigee = (x) => (v) => {
@@ -419,7 +424,8 @@
     });
     return Math.max(besoin, Math.min(stock, Math.max(0, resteNeuves(e, t) - (tous - besoin))));
   }
-  /* par paquet, et en tout pour k : { rev, neuves (possibles aujourd'hui), stock, n } */
+  /* par paquet, et en tout pour k : { rev, neuves (possibles aujourd'hui), stock, n } ;
+     de(ids) : le meme total pour ces paquets-la */
   function comptes(e, t, k) {
     const vide = () => ({ rev: 0, neuves: 0, stock: 0, n: 0 });
     const o = { tout: vide(), par: new Map() };
@@ -434,10 +440,14 @@
     });
     const ob = viser(e, t);
     ob.forEach((x) => x.avance.forEach((id) => { o.par.get(e.cards.get(id).k).rev++; }));
-    const ids = Array.from(o.par.keys()).filter(dans(k));
     o.par.forEach((p, id) => { p.neuves = neuvesDe(e, t, ob, o.par, [id]); });
-    ids.forEach((id) => ['rev', 'stock', 'n'].forEach((x) => { o.tout[x] += o.par.get(id)[x]; }));
-    o.tout.neuves = neuvesDe(e, t, ob, o.par, ids);
+    o.de = (ids) => {
+      const s = vide();
+      ids.forEach((id) => ['rev', 'stock', 'n'].forEach((x) => { s[x] += o.par.get(id)[x]; }));
+      s.neuves = neuvesDe(e, t, ob, o.par, ids);
+      return s;
+    };
+    o.tout = o.de(Array.from(o.par.keys()).filter(dans(k)));
     return o;
   }
   /* La carte suivante, ou null. Dans l'ordre : celles en cours
@@ -907,7 +917,7 @@
   try { rendre(localStorage.getItem(RENDRE)).catch(() => {}); } catch (e) { /* bloque */ }
 
   window.JustDoCartes = {
-    espace: espace, lire: lire, paquet: paquet, relier: relier, corriger: corriger,
+    espace: espace, lire: lire, paquet: paquet, relier: relier, ranger: ranger, corriger: corriger,
     supprimer: supprimer, ajouter: ajouter, options: options, encore: encore, comptes: comptes,
     suivante: suivante, viser: (f) => { viser = f; }, jourDe: jourDe, apercu: apercu,
     repondre: repondre, annuler: annuler, historique: historique, jours: jours, serie: serie,

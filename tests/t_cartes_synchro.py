@@ -54,7 +54,7 @@ if partie(1):
             r.check('telephone neuf : l\'accueil propose deja les 3 cartes', '3 cartes à réviser' in tel.t('.fcx-home'),
                     tel.t('.fcx-home'))
             tel.va('cartes')
-            r.check('... et le paquet est la', 'Capitales' in tel.t('.fc-decks') and 'Géo · 3 cartes' in tel.t('.fc-decks') and
+            r.check('... et le paquet est la', 'Capitales' in tel.t('.fc-decks') and '3 cartes' in tel.t('.fc-decks') and 'Géo' in tel.t('.fct h4') and
                     memes(pc, tel), tel.t('.fc-decks'))
             tel.b.shot('cartes-synchro-tel')
 
