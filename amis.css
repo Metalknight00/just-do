@@ -120,6 +120,26 @@
 .lb-fr.still .lb-row { animation: none; }
 #fr-inv { scroll-margin-top: 76px; }      /* sous la barre du haut */
 
+/* ---------- Motiver (motiver.js) ---------- */
+.mo-l { display: grid; margin: 12px 0; max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.mo-l li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 62px;
+  padding: 8px 2px;
+  border-top: 1px solid var(--line2);
+}
+.mo-l span { display: grid; gap: 2px; min-width: 0; }
+.mo-l b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 680; }
+.mo-l small { color: var(--mut); font-size: 13px; line-height: 1.35; }
+.mo-l small.ok { color: #9fe8be; }
+.mo-l button { flex: none; min-height: 44px; padding: 0 16px; font-weight: 700; }
+.mo-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mo-acts button { flex: 1 1 auto; min-height: 46px; }
+.mo-acts .primary { flex-basis: 100%; }
+
 /* ---------- Accueil ---------- */
 .am-home {
   display: grid;

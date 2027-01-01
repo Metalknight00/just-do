@@ -132,7 +132,7 @@
   }
 
   /* ---------- Echange avec le serveur ---------- */
-  /* { uid, at, week, sent, mine, people: [{ n, since, seen, streak, week, days }], won, off } */
+  /* { uid, at, week, sent, mine, people: [{ id, n, since, seen, streak, week, days }], won, off } */
   function read() {
     const u = me();
     try {
@@ -158,13 +158,15 @@
     if (c && !force) {
       const age = Math.abs(Date.now() - c.at);
       if (age < (c.off ? 24 : c.people.length ? 0 : 6) * HOUR) return Promise.resolve();
-      if (c.week === wk && !(d & ~c.sent) && age < HOUR / 6) return Promise.resolve();
+      /* liste gardee par une version d'avant : sans de quoi motiver un ami */
+      const old = c.people.some((p) => !p.id);
+      if (!old && c.week === wk && !(d & ~c.sent) && age < HOUR / 6) return Promise.resolve();
     }
     busy = B.rpc('fr_week', { p_start: wk, p_days: d }).then((rows) => {
       const l = Array.isArray(rows) ? rows : [];
       const m = l.find((x) => x.is_me) || {};
       return { mine: m.week_start === wk ? m.days | 0 : 0, sent: d,
-        people: l.filter((x) => !x.is_me).map((x) => ({ n: String(x.pseudo || '').trim().slice(0, 40),
+        people: l.filter((x) => !x.is_me).map((x) => ({ id: String(x.user_id || ''), n: String(x.pseudo || '').trim().slice(0, 40),
           since: ms(x.since), seen: ms(x.seen_at), streak: x.streak | 0, week: x.week_start || '', days: x.days | 0 })) };
     }, (e) => (e && e.status === 404 ? { off: true, people: [], sent: 0, mine: 0 } : null)).then((r) => {
       busy = null;
@@ -184,6 +186,7 @@
   /* deconnexion (compte.js) : rien de mes amis ne reste sur l'appareil */
   function forget() {
     localStorage.removeItem(K);
+    localStorage.removeItem('justdo-motiver');
     if (window.JustDoBoard) window.JustDoBoard.paint(true);
     document.dispatchEvent(new CustomEvent('justdo:amis'));
   }
@@ -387,7 +390,16 @@
 
   /* ---------- Actions ---------- */
   function open() { if (window.JustDoBoard) window.JustDoBoard.friends(); }
-  function push() {
+  /* pour motiver.js : tous les amis, ceux qui n'ont pas fini d'abord */
+  function people() {
+    const c = read();
+    const W = monday();
+    return !c ? [] : c.people.map((p) => ({ id: p.id, name: p.n, on: !!(daysOf(p, W, key(W)) >> dow() & 1) }))
+      .sort((a, b) => a.on - b.on || a.name.localeCompare(b.name));
+  }
+  const push = () => (window.JustDoMotiver ? window.JustDoMotiver.open(message) : message());
+  /* un texte a envoyer soi-meme */
+  function message() {
     const s = circle();
     const L = T();
     if (!s || !window.JustDoBoard) return;
@@ -423,5 +435,5 @@
   document.addEventListener('justdo:entry', soon);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); });
 
-  window.JustDoAmis = { weekHtml, homeHtml, demoHtml, inviteHtml, invited, arriving, welcome, agreed, join, sync, forget };
+  window.JustDoAmis = { weekHtml, homeHtml, demoHtml, inviteHtml, invited, arriving, welcome, agreed, people, join, sync, forget };
 })();

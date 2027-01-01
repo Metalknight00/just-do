@@ -45,6 +45,8 @@
       planOff: 'Désactivé', planSet: 'Régler',
       goal: 'Programme du jour, le matin',
       hour: 'Rappel du soir, si rien n\'est fait',
+      ami: 'Mes amis peuvent me motiver', amiSub: 'Vaut pour tous tes appareils', yes: 'Oui', no: 'Non',
+      amiKo: 'Réglage pas enregistré. Vérifie ta connexion et réessaie.',
       device: 'Réglage de cet appareil : active aussi les rappels sur ton autre appareil (téléphone ou ordinateur). Sur ordinateur, ton navigateur doit être ouvert, même réduit.',
       blocked: 'Ton navigateur bloque maintenant les notifications de Just do : aucun rappel ne peut arriver.',
       fix: 'Comment les autoriser',
@@ -66,6 +68,8 @@
       planOff: 'Off', planSet: 'Set up',
       goal: 'Your day, in the morning',
       hour: 'Evening reminder, if nothing is done',
+      ami: 'My friends can nudge me', amiSub: 'For all your devices', yes: 'Yes', no: 'No',
+      amiKo: 'Setting not saved. Check your connection and try again.',
       device: 'Setting for this device: turn reminders on on your other device too (phone or computer). On a computer, your browser must be running, even minimised.',
       blocked: 'Your browser now blocks notifications from Just do: no reminder can reach you.',
       fix: 'How to allow them',
@@ -420,6 +424,9 @@
         row(L.plan, planText(), '<button type="button" class="ghost" id="nt-plan">' + esc(L.planSet) + '</button>') +
         row(L.goal, '', '<select id="nt-goal" aria-label="' + esc(L.goal) + '">' + hourOpts(GOAL_HOURS, goalOf(s)) + '</select>') +
         row(L.hour, '', '<select id="nt-hour" aria-label="' + esc(L.hour) + '">' + hourOpts(HOURS, hourOf(s)) + '</select>') +
+        /* montre seulement quand le serveur a dit ou en est le reglage */
+        '<div id="nt-ami-l" hidden>' + row(L.ami, L.amiSub, '<select id="nt-ami" aria-label="' + esc(L.ami) + '"><option value="1">' +
+          esc(L.yes) + '</option><option value="">' + esc(L.no) + '</option></select>') + '</div>' +
         '</div><div class="nt-row"><button type="button" class="ghost" id="nt-test">' + esc(L.test) + '</button>' +
         '<button type="button" class="ghost" id="nt-off">' + esc(L.turnOff) + '</button></div>' +
         '<p class="nt-note">' + esc(L.device) + '</p>' : '') +
@@ -446,6 +453,17 @@
     };
     hourSel('#nt-hour', 'hour');
     hourSel('#nt-goal', 'goal');
+    const am = q('#nt-ami');
+    if (am && uid()) {
+      const ask = (on) => rpc('fr_nudge_on', { p_on: on }).then((r) => r.json());
+      let cur = '1';
+      ask(null).then((on) => { am.value = cur = on ? '1' : ''; q('#nt-ami-l').hidden = false; }, () => { /* hors ligne */ });
+      am.onchange = () => {
+        am.disabled = true;
+        ask(!!am.value).then((on) => { cur = on ? '1' : ''; say(''); }, () => say(L.amiKo))
+          .then(() => { am.value = cur; am.disabled = false; });
+      };
+    }
     const pb = q('#nt-plan');
     if (pb) pb.onclick = () => window.JustDoPlan.openRemind();
     const fx = q('#nt-fix');

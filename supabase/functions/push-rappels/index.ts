@@ -1,6 +1,6 @@
 // Just do - push-rappels : envoie les notifications (v1.8.0) : rappels du
 // planning, programme du matin, fin du minuteur Pomodoro, rappel du soir,
-// bilan du dimanche.
+// bilan du dimanche, et un ami qui motive ou felicite (supabase/motiver.sql).
 // Appelee par pg_cron, qui regarde toutes les 30 secondes s'il y a quelque
 // chose a envoyer (voir supabase/rappels-cron.sql), avec un secret range
 // dans le coffre (Vault) de Supabase.
@@ -16,7 +16,7 @@ const PARALLEL = 20;
 type Row = {
   endpoint: string; p256dh: string; auth: string; lang: string;
   streak: number; fails: number;
-  kind: "plan" | "voeu" | "focus" | "brk" | "serie" | "bilan" | "test";
+  kind: "plan" | "voeu" | "focus" | "brk" | "serie" | "bilan" | "test" | "ami";
   key: string | null; at: string | null; ends: string | null;
   type: string | null; title: string | null; info: string | null;
 };
@@ -93,6 +93,23 @@ function message(r: Row) {
           : "Regarde ta semaine, et donne le ton à la suivante.",
         tag: "justdo-bilan", url: "./#prog",
       };
+    case "ami": {
+      const who = r.title || (en ? "A friend" : "Un ami");
+      const won = r.type === "bravo";
+      const go = en
+        ? ["5 minutes is enough for today. Shall we?", "One small action today, and your day counts.",
+          "Your week together is waiting for you."]
+        : ["5 minutes suffisent pour aujourd'hui. On s'y met ?", "Une petite action, et ta journée compte.",
+          "Votre semaine à faire ensemble t'attend."];
+      return {
+        ...base,
+        title: won ? (en ? `${who} says well done!` : `${who} te félicite !`)
+          : (en ? `${who} is thinking of you` : `${who} pense à toi`),
+        body: won ? (en ? "Your day is done. Keep it up!" : "Ta journée est faite. Continue comme ça !")
+          : go[new Date().getUTCDate() % go.length],
+        tag: "justdo-ami-" + r.key, url: won ? "./#board" : "./#home",
+      };
+    }
     case "test":
       return {
         ...base, title: en ? "Reminders work" : "Les rappels marchent",
@@ -121,6 +138,7 @@ function options(r: Row) {
     return { TTL: Math.max(60, Math.min(1500, left)), urgency: "high" as const };
   }
   if (r.kind === "focus" || r.kind === "brk") return { TTL: 300, urgency: "high" as const };
+  if (r.kind === "ami") return { TTL: 3600, urgency: "normal" as const };
   if (r.kind === "test") return { TTL: 600, urgency: "high" as const };
   return { TTL: 4 * 3600, urgency: "normal" as const };
 }
@@ -172,11 +190,11 @@ Deno.serve(async (req) => {
       const endpoint = "https://fcm.googleapis.com/fcm/send/essai";
       const at = new Date(Date.now() + 600000).toISOString();
       const bytes: Record<string, number> = {};
-      for (const kind of ["plan", "voeu", "focus", "brk", "serie", "bilan", "test"] as Row["kind"][]) {
+      for (const kind of ["plan", "voeu", "focus", "brk", "serie", "bilan", "test", "ami"] as Row["kind"][]) {
         const r: Row = {
           endpoint, p256dh, auth, lang: "fr", streak: 3, fails: 0, kind,
           key: "2026-12-22|sg_essai|600", at, ends: null, type: "prod",
-          title: kind === "plan" || kind === "voeu" ? "é".repeat(400) : null, info: "Salle B12",
+          title: kind === "plan" || kind === "voeu" || kind === "ami" ? "é".repeat(400) : null, info: "Salle B12",
         };
         const d = webpush.generateRequestDetails(
           { endpoint, keys: { p256dh, auth } }, JSON.stringify(message(r)), options(r),

@@ -371,6 +371,7 @@ if partie(5):
     S = {'u-lina': {'days': LUN | MAR | MER | JEU}, 'u-max': {'days': LUN | MER}}
     with appli([LINA, MAX], S, faits=(4, 5), avant=(COPIE,)) as a:
         a.clic(CARTE + '[data-am="push"]')
+        a.clic('.mo-dlg [data-mo="copy"]')
         r.check('sur PC : le message est copié, et on le dit', a.message('copié') == 'Message copié : colle-le à tes amis.' and
                 a.b.ev('window.__clip').startswith('Il nous manque 7 jours pour notre objectif de la semaine sur Just do.') and
                 'ami=' not in a.b.ev('window.__clip'), a.b.ev('window.__clip'))
@@ -380,6 +381,7 @@ if partie(5):
                 'K7PM-Q2XD' in a.b.ev('window.__clip'), a.b.ev('window.__clip'))
     with appli([LINA], {'u-lina': {'days': 31}}, faits=(4, 5, 6, 7, 8), jour=8, tel=True, avant=(PARTAGE,)) as a:
         a.clic(CARTE + '[data-am="push"]')
+        a.clic('.mo-dlg [data-mo="copy"]')
         r.check('sur téléphone : le partage s\'ouvre, à toi de choisir à qui', a.b.ev('window.__share.text') ==
                 'Objectif de la semaine atteint ensemble sur Just do : 10 jours !', a.b.ev('window.__share'))
 

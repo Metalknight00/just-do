@@ -239,6 +239,19 @@ MOCK_JS = r"""
         localStorage.setItem('__frme', JSON.stringify(fb));
         return Promise.resolve(new Response(null, { status: 204 }));
       }
+      // Motiver (motiver.js) : localStorage.__nudge = { 'u-max': 'off' },
+      // sinon « sent » ; __sbmock.nudge = 'off' : fonction absente, 'down' : panne
+      if (path === '/rest/v1/rpc/fr_nudge' || path === '/rest/v1/rpc/fr_nudge_on') {
+        if (s.nudge === 'off') return J(404, { code: 'PGRST202', message: 'fonction absente' });
+        if (s.nudge === 'down') return J(500, { message: 'erreur de test' });
+        if (path === '/rest/v1/rpc/fr_nudge_on') {
+          if (fb.p_on !== null) localStorage.setItem('__nudgeon', fb.p_on ? '1' : '0');
+          return J(200, localStorage.getItem('__nudgeon') !== '0');
+        }
+        var nu = JSON.parse(localStorage.getItem('__nudge') || '{}');
+        return J(200, fb.p_to.filter(function (x) { return nu[x] !== 'gone'; }).map(function (x) {
+          return { user_id: x, status: nu[x] || 'sent', kind: nu[x] ? null : 'go' }; }));
+      }
       if (path === '/rest/v1/rpc/fr_week') {
         if (s.week === 'off')
           return J(404, { code: 'PGRST202', message: 'fonction absente' });

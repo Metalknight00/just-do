@@ -42,6 +42,7 @@ const ASSETS = [
   './cartes-synchro.js',
   './classement.js',
   './amis.js',
+  './motiver.js',
   './progres.js',
   './rangs.js',
   './compte.js',
