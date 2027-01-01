@@ -276,10 +276,12 @@
     const busy = p.mode === 'focus' && (p.run || p.paused);
     let h = '';
     if (s) {
-      const when = f.now ? L.now + ' · ' + L.until + s.end : L.next + ' · ' + s.start + ' – ' + s.end;
+      const when = f.now ? esc(L.now + ' · ' + L.until + s.end)
+        : esc(L.next + ' · ' + s.start) + '<span class="nx-end"> – ' + esc(s.end) + '</span>';
       h = '<span class="nx-i" aria-hidden="true">' + CAL + '</span><button type="button" class="nx-main" data-nx="plan">' +
-        '<span class="nx-when">' + esc(when) + '</span><b>' + esc(s.title) + '</b>' +
-        (s.why || f.dots ? '<span class="nx-sub">' + (s.why ? esc(s.why) : '') + f.dots + '</span>' : '') + '</button>' +
+        '<span class="nx-when">' + when + '</span><b>' + esc(s.title) + '</b>' +
+        (s.why || f.dots ? '<span class="nx-sub">' + (s.why ? '<span class="nx-why">' + esc(s.why) + '</span>' : '') +
+          f.dots + '</span>' : '') + '</button>' +
         (busy ? (mine ? '<span class="nx-on">' + esc(L.on) + '</span>' : '')
           : '<button type="button" class="nx-go" data-nx="go">' + PLAY + '<span>' + esc(f.now ? L.go : L.early) +
             '</span></button>');

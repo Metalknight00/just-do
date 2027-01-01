@@ -257,7 +257,7 @@ background: linear-gradient(180deg, #fff, #b8bed0);
 background-clip: text;
 -webkit-text-fill-color: transparent;
 }
-nav { flex: 1; overflow-y: auto; padding-top: 4px; }
+nav { flex: 1; overflow: hidden auto; padding-top: 4px; }
 .nav-item {
 position: relative;
 display: flex;

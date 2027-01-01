@@ -45,7 +45,7 @@ if partie(1):
         r.check('1er pomodoro du jour : pause courte, meme avec un vieux compteur',
                 s['mode'] == 'short' and s['dur'] == COURTE, s)
         r.check('... et la suite est annoncee', serie(a) ==
-                'Encore 3 pomodoros avant la pause longue', serie(a))
+                'Pause longue dans 3 pomodoros', serie(a))
         suite = [pomodoro(a)['mode'] for _ in range(3)]
         r.check('2e et 3e : courte ; 4e : longue de 15 minutes', suite == [
             'short', 'short', 'long'] and a.etat['dur'] == LONGUE, [suite, a.etat])
@@ -129,7 +129,7 @@ if partie(1):
         r.check('en anglais', serie(a) == 'Pomodoro 1 of 4', serie(a))
         pomodoro(a)
         r.check('en anglais, pendant la pause', serie(a) ==
-                '3 more pomodoros until the long break', serie(a))
+                'Long break in 3 pomodoros', serie(a))
 
 # ==========================================================================
 if partie(2):

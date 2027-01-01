@@ -262,7 +262,7 @@ if partie(2):
                 a.etat['mode'] == 'short' and not a.etat['run'], [a.stats, a.etat])
         r.check('le compteur commence a un', nb(a.b.ev(
             "(setView('pomo'),document.querySelector('.pomo-round').innerText)")) ==
-            'Encore 3 pomodoros avant la pause longue', a.t('.pomo-round'))
+            'Pause longue dans 3 pomodoros', a.t('.pomo-round'))
         r.check('aucune erreur', not (e0 + a.b.errors), e0 + a.b.errors)
     relais.http.shutdown()
 

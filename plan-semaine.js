@@ -113,7 +113,7 @@
         '<div class="pl-wbody">' + free.map((f) => '<button type="button" class="pl-wfree" tabindex="-1" data-act="addAt" ' +
           'data-k="' + d.k + '" data-s="' + f[0] + '" data-e="' + f[2] + '" style="--s:' + f[0] + ';--m:' + (f[1] - f[0]) +
           '" aria-label="' + esc(t('Ajouter à ', 'Add at ') + W.hhmm(f[0])) + '"><span>+ ' + W.hhmm(f[0]) + '</span></button>').join('') +
-        L.map((x) => (W.mini ? '<div class="pl-wev ' + taille(x) + ' ' + x.cls + '" style="--c:' + x.color +
+        L.map((x) => (W.mini ? '<div class="pl-wev ' + (x.e - x.s < 40 ? 'h-xs' : taille(x)) + ' ' + x.cls + '" style="--c:' + x.color +
           ';--s:' + x.s + ';--m:' + (x.e - x.s) + (x.n > 1 ? ';--l:' + x.l + ';--n:' + x.n : '') + '"><b>' +
           esc(x.title) + '</b></div>' : bloc(x, esc))).join('') +
         (d.today && nowOn ? line(W.now) : '') + '</div></div>';

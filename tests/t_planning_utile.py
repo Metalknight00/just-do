@@ -151,6 +151,33 @@ def seul(a, k=LUNDI):
     return sorted((x['title'], x['start'], x['end'], x.get('from')) for x in ajouts(a, k)['add'])
 
 
+# ce qu'il reste sous « Demarrer » (au-dessus de la barre du telephone), et
+# la largeur de l'heure dans le cadran
+PLACE = """(function(){
+  scrollTo(0,0);
+  var t=document.querySelector('#tabbar').getBoundingClientRect(),g=document.createRange();
+  g.selectNodeContents(document.querySelector('#pt'));
+  return {sous:Math.round((t.height?t.top:innerHeight)-
+      document.querySelector('#p-toggle').getBoundingClientRect().bottom),
+    cadran:Math.round(document.querySelector('.pomo-dial').getBoundingClientRect().width),
+    heure:Math.round(g.getBoundingClientRect().width),
+    large:document.documentElement.scrollWidth<=innerWidth};
+})()"""
+
+
+def places(a, tailles, tel=False):
+    out = {}
+    for w, h in tailles:
+        if tel:
+            a.b.mobile(w, h)
+        else:
+            a.b.call('Emulation.setDeviceMetricsOverride', {
+                'width': w, 'height': h, 'deviceScaleFactor': 1, 'mobile': False})
+        a.b.wait(0.2)
+        out['%dx%d' % (w, h)] = a.b.ev(PLACE)
+    return out
+
+
 def finit(a):
     """Le minuteur en cours va au bout, puis la pause est passee."""
     a.passe(a.etat['dur'] + 1)
@@ -325,9 +352,33 @@ if partie(3):
         r.check('telephone, en anglais', a.t('.nx').startswith('Now · until 17:30 DM de maths to do today') and
                 a.t('.nx-go') == 'Start' and a.b.ev(
                     "document.documentElement.scrollWidth<=innerWidth"), a.t('.nx'))
-        r.check('... et le minuteur reste visible sans defiler', a.b.ev(
-            "document.querySelector('#p-toggle').getBoundingClientRect().bottom<innerHeight-60"), a.b.ev(
-            "document.querySelector('#p-toggle').getBoundingClientRect().bottom+' / '+innerHeight"))
+
+    print('[Demarrer et Pause restent visibles sans defiler]')
+    PC = ((1904, 940), (1520, 781), (1520, 780), (1520, 703), (1350, 673), (1264, 600))
+    TEL = ((412, 915), (390, 844), (360, 820), (390, 761), (360, 701), (375, 667), (390, 664),
+           (360, 640))
+    for nom, tel, tailles in (('PC', False, PC), ('telephone', True, TEL)):
+        with planning(plan, vue='pomo', tel=tel) as a:
+            for quoi, clics in (('a l\'arret', ()), ('en marche', ('#p-toggle',)),
+                                ('en pause', ('#p-toggle', '[data-m="short"]', '#p-toggle'))):
+                for c in clics:
+                    a.clic(c, 0.4)
+                    a.b.ev("(function(){var d=document.querySelector('dialog[open]');"
+                           "if(d)d.close();})();true")
+                p = places(a, tailles, tel)
+                r.check('%s, %s : le bouton se voit en entier' % (nom, quoi),
+                        all(x['sous'] >= 5 for x in p.values()), p)
+                r.check('... et l\'heure tient dans le cadran',
+                        all(x['heure'] <= x['cadran'] * 0.8 and x['large'] for x in p.values()), p)
+            p = places(a, tailles[:1], tel)
+            r.check('grand ecran : le cadran garde sa taille', list(p.values())[0]['cadran'] ==
+                    (206 if tel else 236), p)
+    long = semaine(exams=[controle('2027-01-06', 'Enseignement scientifique et mathématiques')])
+    for tel, tailles in ((False, PC[3:]), (True, TEL[3:])):
+        with planning(long, vue='pomo', tel=tel) as a:
+            p = places(a, tailles, tel)
+            r.check('un nom tres long ne pousse pas le bouton dehors', 'Enseignement scientifique' in a.t('.nx') and
+                    all(x['sous'] >= 5 and x['large'] for x in p.values()), p)
 
     print('[Accueil et rappels]')
     with planning(plan, vue='home') as a:

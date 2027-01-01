@@ -4,6 +4,7 @@
    2. Idees et temps fait dans les creneaux (plan-idees.js)
    3. Fenetre d'une plage vide, semaine a alleger
    4. Focus : le creneau en cours ou le prochain
+   5. Focus sur un ecran bas : le bouton Demarrer reste visible
    Un seul reglage de taille : --hh, la hauteur d'une heure.
    ========================================================================== */
 
@@ -238,6 +239,8 @@
 .is-mini .pl-wev { left: calc(1px + (100% - 2px) / var(--n, 1) * var(--l, 0)); width: calc((100% - 2px) / var(--n, 1)); height: calc(var(--m) / 60 * var(--hh) - 1px); padding: 1px 3px; border-radius: 4px; }
 .is-mini .pl-wev.t-school { border-left-width: 2px; }
 .is-mini .pl-wev b { font-size: 9.5px; line-height: 1.15; }
+/* un mot trop long s'arrete au bord, sans une lettre seule a la ligne */
+.is-mini .pl-wev.h-lg b { overflow-wrap: normal; }
 .is-mini .pl-wev.h-xs b { display: none; }
 
 
@@ -358,12 +361,68 @@
 .nx-after b { color: #d5d7e2; font-weight: 650; }
 .nx.only { grid-template-columns: 1fr; padding: 9px 14px; }
 .nx.only .nx-after { grid-column: 1; }
+/* PC : ce qui suit se lit au bout de la premiere ligne */
+@media (min-width: 561px) {
+  .nx:not(.only) .nx-after { display: flex; grid-area: 1 / 2; align-self: start; justify-self: end; gap: 4px; max-width: calc(100% - 220px); white-space: nowrap; pointer-events: none; }
+  .nx.is-now .nx-after { max-width: calc(100% - 175px); }
+  .nx:not(.only) .nx-after b { overflow: hidden; text-overflow: ellipsis; }
+  .nx-i { grid-area: 1 / 1; }
+  .nx-main { grid-area: 1 / 2; align-content: start; }
+  .nx-go, .nx-on { grid-area: 1 / 3; }
+}
 @media (hover: hover) {
   .nx-go:hover { filter: brightness(1.1); }
   .nx-main:hover > b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 }
 @media (max-width: 430px) {
   .nx { grid-template-columns: minmax(0, 1fr) auto; }
-  .nx-i { display: none; }
+  .nx-i, .nx-end { display: none; }
   .nx-after { grid-column: 1 / -1; }
+}
+
+
+/* ---------- 5. Focus sur un ecran bas (PC portable, petit telephone) ----------
+   Le cadran retrecit juste assez pour que Demarrer / Pause reste visible sans
+   defiler.
+   --fixe : du haut de l'ecran au bas du bouton (sur PC, du lien « 5 minutes »),
+            sans le cadran, plus ce qui couvre le bas : marge, barre du telephone
+   --nx   : le bandeau du planning et sa marge
+   --ask  : la question posee apres les 5 minutes
+   --bord : encoche et barre de gestes */
+.pomo-wrap {
+  --dial: 236px;
+  --fixe: 463px;
+  --nx: 0px;
+  --ask: 0px;
+  --bord: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+}
+.pomo-wrap:has(.nx) { --nx: 52px; }
+.pomo-wrap:has(.nx-main) { --nx: 94px; }
+.pomo-wrap:has(.pomo-ask) { --ask: 62px; }
+@supports (height: 1svh) {
+  .pomo-dial { --d: clamp(130px, 100svh - var(--fixe) - var(--nx) - var(--ask) - var(--bord), var(--dial)); width: var(--d); height: var(--d); }
+  .pomo-time { font-size: min(clamp(48px, 14vw, 64px), var(--d) * .28); }
+}
+@media (max-width: 899px) { .pomo-wrap { --fixe: 455px; } }
+@media (max-width: 560px) { .pomo-wrap { --dial: 206px; } }
+/* des marges plus serrees */
+@media (max-height: 780px), (max-height: 820px) and (max-width: 560px) {
+  .pomo-wrap { --fixe: 423px; }
+  .pomo-wrap:has(.nx-main) { --nx: 90px; }
+  .pomo-top, .nx-host { margin-bottom: 10px; }
+  .pomo-card { padding-top: 14px; }
+  .pomo-dial { margin: 10px auto 8px; }
+  .pomo-round { margin-bottom: 10px; }
+  .pomo-card > .pomo-ctl { margin-top: 12px; }
+}
+/* telephone : l'heure, le nom et les points ; le reste est dans le planning */
+@media (max-height: 820px) and (max-width: 560px) {
+  .pomo-wrap:has(.nx-main) { --nx: 72px; }
+  .nx { padding: 8px 10px 8px 12px; }
+  .nx:not(.only) .nx-after, .nx-why, .nx-sub em { display: none; }
+  /* deux lignes, pas plus : les points s'effacent si le nom prend la place */
+  .nx-main { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 10px; height: 45px; overflow: hidden; border: solid transparent; border-width: 3px 0; }
+  .nx-when { flex: 1 0 100%; line-height: 19px; }
+  .nx-main > b { overflow: hidden; max-width: 100%; font-size: 15px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+  .nx-go { gap: 5px; padding: 0 12px 0 9px; }
 }
