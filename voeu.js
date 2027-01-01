@@ -243,6 +243,8 @@
     var force = /[?&]voeu\b/.test(location.search);
     whenReady(function () {
       if (window.JustDoDepart && window.JustDoDepart.pending()) return;
+      /* venu pour un ami : l'objectif commun d'abord, la question au prochain lancement */
+      if (window.JustDoAmis && window.JustDoAmis.arriving()) return;
       if (!getVoeu()) {
         if (force || askAgain()) setTimeout(function () { if (canShow() && !getVoeu()) ask(false); }, 1200);
       } else if (force) {

@@ -64,7 +64,7 @@ try:
     b.wait(0.5)
     r.check('Amis sans compte : invitation a se connecter',
             has(b, '#board-view [data-lb="acc"]') and
-            'Connecte-toi' in text(b, '#board-view .fr-pitch'))
+            'Avec un compte' in text(b, '#board-view .fr-pitch'))
     r.check('aucun appel au serveur sans compte', not [
         c for c in sb_calls(b) if '/rpc/fr_' in c['path']])
 

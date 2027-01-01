@@ -185,8 +185,11 @@
       tries++;
       if (!canShow()) { if (tries > 1200) clearInterval(it); return; }
       clearInterval(it);
-      /* l'ecran de demarrage vient de partir : juste le temps de voir l'app */
-      setTimeout(() => {
+      /* l'ecran de demarrage vient de partir : juste le temps de voir l'app.
+         Venu par le lien d'un ami : on commence par l'invitation (amis.js) */
+      const A = window.JustDoAmis;
+      setTimeout(() => { if (A && A.invited()) A.welcome(stepWish); else stepWish(); }, 350);
+      function stepWish() {
         if (!window.JustDoVoeu) { stepGoal(); return; }
         /* Etape 1 : le voeu (la fenetre de voeu.js) */
         window.JustDoVoeu.ask((ok) => {
@@ -198,7 +201,7 @@
         if (k) k.textContent = T().step.replace('{n}', 1);
         const card = vo && vo.querySelector('.voeu-card');
         if (card) card.insertAdjacentHTML('afterbegin', dots(1));
-      }, 350);
+      }
     }, 150);
   }
 

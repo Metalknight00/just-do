@@ -54,8 +54,8 @@
       dlgTitle: 'Mon Compte',
       tabCloud: 'Compte Cloud',
       tabLocal: 'Mode Local',
-      cloudSub: 'Synchronise ta progression entre ton PC et ton ' +
-        'téléphone et débloque tes accès Premium.',
+      cloudSub: 'Gratuit : ta progression te suit entre ton PC et ton ' +
+        'téléphone, et tu partages un objectif avec tes amis.',
       modeSignup: 'Créer un compte',
       modeLogin: 'Se connecter',
       pseudoLab: 'Pseudo',
@@ -148,8 +148,8 @@
       dlgTitle: 'My Account',
       tabCloud: 'Cloud Account',
       tabLocal: 'Local Mode',
-      cloudSub: 'Sync your progress across PC and phone and ' +
-        'unlock your Premium access.',
+      cloudSub: 'Free: your progress follows you between your PC and ' +
+        'your phone, and you share a goal with your friends.',
       modeSignup: 'Sign up',
       modeLogin: 'Log in',
       pseudoLab: 'Username',
@@ -880,6 +880,9 @@
     localStorage.removeItem(K_META);
     if (window.JustDoNotif && window.JustDoNotif.unlink) {
       try { window.JustDoNotif.unlink(); } catch (e) {}
+    }
+    if (window.JustDoAmis) {
+      try { window.JustDoAmis.forget(); } catch (e) {}
     }
   }
 

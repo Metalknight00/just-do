@@ -7,7 +7,8 @@
    "leaderboard" : voir supabase/classement.sql (lecture publique,
    ecriture de sa propre ligne seulement, controles cote serveur).
    Onglet « Amis » : toi et les amis ajoutes avec un code ami (ou le lien
-   ...?ami=CODE). Rien de public : supabase/amis.sql.
+   ...?ami=CODE). Rien de public : supabase/amis.sql. L'objectif commun de
+   la semaine et l'accueil d'un nouvel ami : amis.js.
    ========================================================================== */
 (function () {
   const KP = 'justdo-lb-posted';
@@ -55,8 +56,9 @@
       doubt: 'douteux',
       tabAll: 'Tout le monde', tabFriends: 'Amis',
       frTag: 'Toi et tes amis', friends: 'amis', friend: 'ami',
-      frNeedAcc: 'Connecte-toi pour jouer avec tes amis : chacun garde son ' +
-        'compte, et vous voyez vos séries et vos points côte à côte.',
+      frNeedAcc: 'Avec un compte, tu partages un objectif avec tes amis chaque ' +
+        'semaine : chacun fait au moins une petite chose par jour, et vos ' +
+        'jours s\'additionnent.',
       frCode: 'Ton code ami', frShare: 'Envoyer mon lien', frCopy: 'Copier le code',
       frNew: 'Changer de code',
       frAddPh: 'Code d\'un ami (8 caractères)', frAdd: 'Ajouter',
@@ -65,13 +67,17 @@
       frOwn: 'C\'est ton propre code 🙂 Envoie-le plutôt à un ami.',
       frTooMany: 'Tu as déjà 100 amis : retire quelqu\'un d\'abord.',
       frAdded: '{p} est maintenant dans tes amis.', someone: 'Ton ami',
-      frEmpty: 'Pas encore d\'amis ici. Envoie ton lien (ou ton code) à un ' +
-        'ami : dès qu\'il l\'ouvre avec son compte, vous vous voyez ici.',
+      frEmpty: 'Pas encore d\'amis ici. Envoie ton lien à un ami : une fois son ' +
+        'compte créé, vous avez un objectif à deux chaque semaine, et vous ' +
+        'voyez ici qui a fait sa journée.',
+      frRank: 'Classement', frInvite: 'Inviter un ami', frPlus: 'Inviter',
+      frNoName: 'Ton compte n\'a pas encore de pseudo : tes amis ne savent pas que c\'est toi.',
       frPrivate: 'Visible seulement par tes amis, pas par le reste du monde.',
-      frNoScore: 'pas encore de score', frUpdated: 'à jour {t}',
+      frNoScore: 'pas encore de score', frUpdated: '{t}',
       frCopied: 'Code copié : {c}', frLinkCopied: 'Lien copié : envoie-le à ton ami.',
       frCopyFail: 'Copie impossible. Ton code : {c}',
-      frShareText: 'Rejoins-moi sur Just do : on compare nos séries. Mon code ami : {c}',
+      frShareText: 'Rejoins-moi sur Just do : une petite action par jour, et un ' +
+        'objectif à deux chaque semaine. Mon code ami : {c}',
       frNewTitle: 'Changer de code ?',
       frNewBody: 'L\'ancien code et l\'ancien lien ne marcheront plus. ' +
         'Tes amis actuels restent.',
@@ -125,8 +131,9 @@
       doubt: 'suspicious',
       tabAll: 'Everyone', tabFriends: 'Friends',
       frTag: 'You and your friends', friends: 'friends', friend: 'friend',
-      frNeedAcc: 'Log in to play with your friends: everyone keeps their own ' +
-        'account, and you see your streaks and points side by side.',
+      frNeedAcc: 'With an account, you share a goal with your friends every ' +
+        'week: everyone does at least one small thing a day, and your days ' +
+        'add up.',
       frCode: 'Your friend code', frShare: 'Send my link', frCopy: 'Copy code',
       frNew: 'Change my code',
       frAddPh: 'A friend\'s code (8 characters)', frAdd: 'Add',
@@ -135,13 +142,17 @@
       frOwn: 'That is your own code 🙂 Send it to a friend instead.',
       frTooMany: 'You already have 100 friends: remove someone first.',
       frAdded: '{p} is now one of your friends.', someone: 'Your friend',
-      frEmpty: 'No friends here yet. Send your link (or your code) to a ' +
-        'friend: as soon as they open it with their account, you see each other here.',
+      frEmpty: 'No friends here yet. Send your link to a friend: once their ' +
+        'account is ready, you share a goal every week and see here who did ' +
+        'their day.',
+      frRank: 'Ranking', frInvite: 'Invite a friend', frPlus: 'Invite',
+      frNoName: 'Your account has no username yet: your friends cannot tell it is you.',
       frPrivate: 'Only your friends can see this, not the rest of the world.',
-      frNoScore: 'no score yet', frUpdated: 'updated {t}',
+      frNoScore: 'no score yet', frUpdated: '{t}',
       frCopied: 'Code copied: {c}', frLinkCopied: 'Link copied: send it to your friend.',
       frCopyFail: 'Could not copy. Your code: {c}',
-      frShareText: 'Join me on Just do and let\'s compare our streaks. My friend code: {c}',
+      frShareText: 'Join me on Just do: one small action a day, and a goal we ' +
+        'share every week. My friend code: {c}',
       frNewTitle: 'Change your code?',
       frNewBody: 'Your old code and link will stop working. Your current ' +
         'friends stay.',
@@ -347,6 +358,9 @@
   /* ---------- Rendu ---------- */
   let slot = null;
   let state = { status: 'idle', data: null, msg: '' };
+  let seen = false;      /* liste d'amis deja affichee : plus d'entree en scene */
+  let drawn = '';        /* objectif de la semaine affiche (amis.js) */
+  const glide = () => (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
   const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 ' +
     '10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.2 1.6 1 2.6 2 3 0-3 .5-6 1-8.5z"/></svg>';
@@ -400,15 +414,21 @@
 
   function friendsHTML() {
     const L = T();
+    const A = window.JustDoAmis || null;
     const u = me();
     const pend = localStorage.getItem(KPEND);
+    const week = drawn = u && A ? A.weekHtml() : '';
     const n = fr.list ? fr.list.filter((x) => !x.is_me).length : 0;
+    /* des amis : la semaine et le classement d'abord, l'invitation ensuite */
+    const some = fr.list ? n > 0 : !!week;
     let h = '<div class="lb-head"><p class="lb-tag">' + esc(L.frTag) + '</p>' +
-      (u && fr.list ? '<span class="lb-count">' + n + ' ' + esc(n > 1 ? L.friends : L.friend) +
-        '</span>' : '') + '</div>';
+      (some ? '<span class="fr-side">' + (fr.list ? '<span class="lb-count">' + n + ' ' +
+        esc(n > 1 ? L.friends : L.friend) + '</span>' : '') + '<button type="button" ' +
+        'class="ghost fr-plus" data-lb="invite">+ ' + esc(L.frPlus) + '</button></span>' : '') + '</div>';
     if (!u) {
       return h + (pend ? '<p class="fr-ban">' + esc(L.invLogin.replace('{c}', fmt(pend))) +
         '</p>' : '') + '<p class="lb-p fr-pitch">' + esc(L.frNeedAcc) + '</p>' +
+        (A ? A.demoHtml() : '') +
         '<button type="button" class="primary lb-post" data-lb="acc">' + esc(L.openAcc) +
         '</button>';
     }
@@ -418,8 +438,12 @@
         'data-lb="inv-no">' + esc(L.invNo) + '</button><button type="button" ' +
         'class="primary" data-lb="inv-ok">' + esc(L.invGo) + '</button></span></div>';
     }
+    if (!u.pseudo.trim()) {
+      h += '<div class="fr-ban"><span>' + esc(L.frNoName) + '</span><span class="fr-ban-acts">' +
+        '<button type="button" class="ghost" data-lb="acc">' + esc(L.setPseudo) + '</button></span></div>';
+    }
     const dis = fr.code ? '' : ' disabled';
-    h += '<div class="fr-code"><div class="fr-code-t"><small>' + esc(L.frCode) +
+    let inv = '<div class="fr-code"><div class="fr-code-t"><small>' + esc(L.frCode) +
       '</small><b class="fr-code-v">' + esc(fr.code ? fmt(fr.code) : '····-····') +
       '</b></div><div class="fr-code-acts"><button type="button" class="primary" ' +
       'data-lb="share"' + dis + '>' + esc(L.frShare) + '</button><button type="button" ' +
@@ -431,20 +455,24 @@
       'value="' + esc(fr.draft) + '" placeholder="' + esc(L.frAddPh) + '" aria-label="' +
       esc(L.frAddPh) + '"><button type="submit" class="primary">' + esc(L.frAdd) +
       '</button></form>';
-    if (fr.err) h += '<p class="lb-err fr-err" role="alert">' + esc(fr.err) + '</p>';
-    if (fr.msg) h += '<p class="lb-msg" role="status">' + esc(fr.msg) + '</p>';
+    if (fr.err) inv += '<p class="lb-err fr-err" role="alert">' + esc(fr.err) + '</p>';
+    if (fr.msg) inv += '<p class="lb-msg" role="status">' + esc(fr.msg) + '</p>';
+    let list = '';
     if (fr.status === 'loading' && !fr.list) {
-      h += '<p class="lb-note">' + esc(L.loading) + '</p>';
+      list = '<p class="lb-note">' + esc(L.loading) + '</p>';
     } else if (fr.status === 'error' && !fr.list) {
-      h += '<p class="lb-note">' + esc(L.frErr) + ' <button type="button" class="lb-link" ' +
+      list = '<p class="lb-note">' + esc(L.frErr) + ' <button type="button" class="lb-link" ' +
         'data-lb="fr-reload">' + esc(L.retry) + '</button></p>';
     } else if (fr.list) {
       let pos = 0;
-      h += '<ol class="lb-list fr-list">' + fr.list.map((x) =>
+      list = '<ol class="lb-list fr-list">' + fr.list.map((x) =>
         frRowHTML(x, x.points != null ? ++pos : 0)).join('') + '</ol>';
-      if (!n) h += '<p class="fr-hint">' + esc(L.frEmpty) + '</p>';
     }
-    return h + '<p class="fr-hint fr-priv">' + esc(L.frPrivate) + '</p>';
+    const title = (s) => '<h3 class="fr-t">' + esc(s) + '</h3>';
+    return h + (some
+      ? week + title(L.frRank) + list + '<div id="fr-inv">' + title(L.frInvite) + inv + '</div>'
+      : fr.list ? '<p class="lb-p fr-pitch">' + esc(L.frEmpty) + '</p>' + (A ? A.demoHtml() : '') + inv
+        : inv + list) + '<p class="fr-hint fr-priv">' + esc(L.frPrivate) + '</p>';
   }
 
   function tabsHTML() {
@@ -463,7 +491,15 @@
       const inp = slot.querySelector('.fr-in');
       const typing = !!inp && document.activeElement === inp;
       if (inp) fr.draft = inp.value;
-      slot.innerHTML = '<section class="lb lb-fr">' + tabsHTML() + friendsHTML() + '</section>';
+      /* au clavier, on reste sur le meme bouton */
+      const on = !typing && slot.contains(document.activeElement) ? document.activeElement.dataset : {};
+      const back = on.am ? '[data-am="' + on.am + '"]' : on.lb ? '[data-lb="' + on.lb + '"]' +
+        (on.id ? '[data-id="' + on.id + '"]' : '') + (on.tab ? '[data-tab="' + on.tab + '"]' : '') : '';
+      slot.innerHTML = '<section class="lb lb-fr' + (seen ? ' still' : '') + '">' + tabsHTML() +
+        friendsHTML() + '</section>';
+      if (fr.list && !seen) setTimeout(() => { seen = true; }, 900);
+      const same = back && slot.querySelector(back);
+      if (same) same.focus({ preventScroll: true });
       const ni = typing && slot.querySelector('.fr-in');
       if (ni) {
         ni.focus();
@@ -528,6 +564,9 @@
     fr.msg = kind === 'ok' ? text : '';
     fr.err = kind === 'err' ? text : '';
     render();
+    const el = slot && slot.querySelector('.lb-msg, .fr-err');
+    const box = el && el.getBoundingClientRect();
+    if (box && (box.top < 0 || box.bottom > window.innerHeight - 70)) window.jdToast(text);
     if (kind === 'ok') {
       setTimeout(() => { if (fr.msg === text) { fr.msg = ''; render(); } }, 4500);
     }
@@ -548,6 +587,12 @@
     (fr.code ? Promise.resolve(fr.code) : rpc('fr_code'))
       .then((c) => { fr.code = isCode(c) ? c : null; render(); return syncStats(true); })
       .then(loadFriends)
+      .then(() => {
+        const A = window.JustDoAmis;
+        const p = localStorage.getItem(KPEND);
+        if (A && A.agreed(p)) addFriend(p);
+        else if (A) A.sync(true);
+      })
       .catch((e) => {
         fr.status = 'error';
         if (e && e.code === 'expired') fr.err = T().expired;
@@ -565,10 +610,17 @@
     return rpc('fr_add', { p_code: c }).then((j) => {
       fr.draft = '';
       const inp = slot && slot.querySelector('.fr-in');
-      if (inp) inp.value = '';
+      if (inp) { inp.value = ''; inp.blur(); }
       if (localStorage.getItem(KPEND) === c) localStorage.removeItem(KPEND);
-      flash('ok', L.frAdded.replace('{p}', String((j && j.pseudo) || '').trim() || L.someone));
-      return loadFriends().catch(() => {}).then(() => true);
+      const done = L.frAdded.replace('{p}', String((j && j.pseudo) || '').trim() || L.someone);
+      flash('ok', done);
+      const week = window.JustDoAmis ? window.JustDoAmis.sync(true) : null;
+      /* le code a ete tape en bas de page : on remonte sur l'objectif commun */
+      return loadFriends().catch(() => {}).then(() => week).then(() => {
+        window.scrollTo({ top: 0, behavior: glide() });
+        window.jdToast(done);
+        return true;
+      });
     }).catch((e) => {
       const why = e && e.reason;
       if ((why === 'code_unknown' || why === 'own_code') &&
@@ -606,16 +658,18 @@
   function shareInvite() {
     const L = T();
     if (!fr.code) return;
-    const url = inviteLink();
-    const text = L.frShareText.replace('{c}', fmt(fr.code));
+    send(L.frShareText.replace('{c}', fmt(fr.code)), inviteLink()).then((r) => {
+      if (r === 'copied') flash('ok', L.frLinkCopied);
+      else if (r !== 'shared') flash('err', L.frCopyFail.replace('{c}', fmt(fr.code)));
+    });
+  }
+  /* 'shared' | 'copied' | 'failed' */
+  function send(text, url) {
     if (navigator.share) {
       navigator.share({ title: 'Just do', text: text, url: url }).catch(() => {});
-      return;
+      return Promise.resolve('shared');
     }
-    copyText(text + '\n' + url).then((ok) => {
-      if (ok) flash('ok', L.frLinkCopied);
-      else flash('err', L.frCopyFail.replace('{c}', fmt(fr.code)));
-    });
+    return copyText(text + '\n' + url).then((ok) => (ok ? 'copied' : 'failed'));
   }
   function copyCode() {
     const L = T();
@@ -661,6 +715,7 @@
       () => rpc('fr_remove', { p_user: id }).then(() => {
         if (fr.list) fr.list = fr.list.filter((x) => x.user_id !== id);
         flash('ok', L.frRmOk.replace('{p}', name));
+        if (window.JustDoAmis) window.JustDoAmis.sync(true);
         return loadFriends().catch(() => {});
       }));
   }
@@ -823,7 +878,15 @@
     else if (a === 'remove') openRemove();
     else if (a === 'kick') openKick(b.getAttribute('data-id'), b.getAttribute('data-name'));
     else if (a === 'tab') setTab(b.getAttribute('data-tab'));
-    else if (a === 'acc') { if (window.justdoOpenAccount) window.justdoOpenAccount(); }
+    else if (a === 'acc') {
+      /* « Connecte-toi pour l'ajouter » : c'est deja dire oui a l'invitation */
+      if (!me() && localStorage.getItem(KPEND) && window.JustDoAmis) window.JustDoAmis.join();
+      else if (window.justdoOpenAccount) window.justdoOpenAccount();
+    } else if (a === 'invite') {
+      const box = document.getElementById('fr-inv');
+      const go = box && box.querySelector('[data-lb="share"]');
+      if (go) { go.focus({ preventScroll: true }); box.scrollIntoView({ behavior: glide(), block: 'start' }); }
+    }
     else if (a === 'share') shareInvite();
     else if (a === 'copy') copyCode();
     else if (a === 'newcode') openNewCode();
@@ -850,9 +913,15 @@
       el.addEventListener('submit', onSubmit);
       bound = true;
     }
+    seen = false;
     render();
     if (tab === 'friends') refreshFriends();
     else refresh();
+  }
+  function openFriends() {
+    tab = 'friends';
+    try { localStorage.setItem(KTAB, tab); } catch (e) { /* ignore */ }
+    if (window.setView) window.setView('board');
   }
   window.EXTRA_VIEWS = window.EXTRA_VIEWS || {};
   window.EXTRA_VIEWS.board = {
@@ -860,7 +929,11 @@
     title: () => T().title,
     show: show
   };
-  window.JustDoBoard = { show: show };
+  /* pour amis.js ; byLink : page ouverte par un lien d'invitation */
+  window.JustDoBoard = {
+    show: show, rpc: rpc, friends: openFriends, send: send, byLink: autoOpen,
+    paint: (all) => { if (tab === 'friends' && (all || window.JustDoAmis.weekHtml() !== drawn)) render(); }
+  };
 
   /* Au lancement : lien d'invitation (ou retour apres connexion avec une
      invitation en attente) -> on ouvre l'onglet Amis ; et le score vu par

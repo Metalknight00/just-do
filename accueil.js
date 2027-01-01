@@ -476,6 +476,8 @@
   let lastEx = '';
   let lastFc = '';
   let lastPm = '';
+  let lastInv = '';
+  let lastAmi = '';
   let lastFact = null;
   function paintLive(force) {
     const lang = app.lang() === 'en' ? 'en' : 'fr';
@@ -508,6 +510,24 @@
       if (force || h !== lastFc) {
         lastFc = h;
         cb.innerHTML = h;
+      }
+    }
+    /* invitation d'un ami, et la semaine entre amis (amis.js) */
+    const A = window.JustDoAmis;
+    const ib = sec.querySelector('#hm-inv-slot');
+    if (ib && A) {
+      const h = A.inviteHtml();
+      if (force || h !== lastInv) {
+        lastInv = h;
+        ib.innerHTML = h;
+      }
+    }
+    const ab = sec.querySelector('#hm-ami-slot');
+    if (ab && A) {
+      const h = A.homeHtml();
+      if (force || h !== lastAmi) {
+        lastAmi = h;
+        ab.innerHTML = h;
       }
     }
     const tb = sec.querySelector('#hm-top-slot');
@@ -662,6 +682,7 @@
       '<div id="hm-fact" class="home-fact"></div>' +
       '<div id="hm-cd-slot" class="cd-row"></div>' +
       '</div>' +
+      '<div id="hm-inv-slot" class="hm-slot"></div>' +
       '<div id="hm-top-slot" class="hm-slot"></div>' +
       '<div id="hm-pm-slot" class="hm-slot"></div>' +
       '<div id="hm-now-slot" class="hm-slot"></div>' +
@@ -669,6 +690,7 @@
       '<div id="hm-fc-slot" class="hm-slot"></div>' +
       featBlock +
       '<div id="hm-log-slot" class="hm-slot"></div>' +
+      '<div id="hm-ami-slot" class="hm-slot"></div>' +
       '<div id="hm-trk-slot" class="hm-slot"></div>' +
       '<div id="hm-low-slot" class="hm-slot"></div>' +
       block(L.s3, more);
@@ -820,6 +842,7 @@
   document.addEventListener('justdo:exam', onAct);
   document.addEventListener('justdo:cartes', onAct);
   document.addEventListener('justdo:pomo', onAct);
+  document.addEventListener('justdo:amis', onAct);
   /* minuteur change dans une autre fenetre */
   window.addEventListener('storage', e => { if (e.key === 'justdo-pomo-state') onAct(); });
 

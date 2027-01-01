@@ -111,6 +111,9 @@ MOCK_JS = r"""
       auth: h.Authorization || h.authorization || null });
     var s = sc();
     if (s.down) return Promise.reject(new TypeError('Failed to fetch'));
+    // inscription : compte ouvert tout de suite (reglage du vrai serveur)
+    if (path === '/auth/v1/signup')
+      return J(200, { access_token: 'AT1', refresh_token: 'RT1', user: user });
     if (path.indexOf('/auth/v1/token?grant_type=password') === 0)
       return J(200, { access_token: 'AT1', refresh_token: 'RT1', user: user });
     if (path.indexOf('/auth/v1/token?grant_type=refresh_token') === 0)
@@ -132,9 +135,9 @@ MOCK_JS = r"""
       }
       return J(200, user);
     }
-    // __sbmock.cloud = donnees du Cloud, __sbmock.slow = attente en ms
+    // __sbmock.cloud = donnees du Cloud, .slow = attente en ms, .pseudo
     if (path.indexOf('/rest/v1/profiles?id=eq.') === 0) {
-      var prof = [{ id: user.id, pseudo: 'Testeur', app_data: s.cloud || {},
+      var prof = [{ id: user.id, pseudo: s.pseudo == null ? 'Testeur' : s.pseudo, app_data: s.cloud || {},
         is_premium: false }];
       // version deja connue de l'appareil : le vrai serveur repond []
       var kn = /app_data->>_rev\.neq\.([^)&]+)\)/.exec(decodeURIComponent(path));
@@ -192,6 +195,10 @@ MOCK_JS = r"""
     }
     // Amis (classement.js, onglet Amis) : amis dans localStorage.__friends,
     // codes connus : LNA2RT7K (Lina, avec score), MAX4PQ9Z (Max, sans score)
+    // Semaine entre amis (amis.js) : localStorage.__weeks = { 'u-lina': {
+    // days, week (sinon celle demandee), since, seen } } ; dernier envoi dans
+    // __frweek ; __sbmock.week = 'off' : fonction absente du serveur, weekms :
+    // temps de reponse
     if (path.indexOf('/rest/v1/rpc/fr_') === 0) {
       var fb = JSON.parse(init.body || '{}');
       var fl = JSON.parse(localStorage.getItem('__friends') || '[]');
@@ -215,7 +222,8 @@ MOCK_JS = r"""
         if (fc === mycode) return J(400, { code: 'P0001', message: 'own_code' });
         var kf = known[fc];
         if (!kf) return J(400, { code: 'P0001', message: 'code_unknown' });
-        if (!fl.some(function (x) { return x.user_id === kf.user_id; })) fl.push(kf);
+        if (!fl.some(function (x) { return x.user_id === kf.user_id; }))
+          fl.push(Object.assign({ since: new Date().toISOString() }, kf));
         localStorage.setItem('__friends', JSON.stringify(fl));
         return J(200, { user_id: kf.user_id, pseudo: kf.pseudo });
       }
@@ -227,6 +235,24 @@ MOCK_JS = r"""
       if (path === '/rest/v1/rpc/fr_post') {
         localStorage.setItem('__frme', JSON.stringify(fb));
         return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (path === '/rest/v1/rpc/fr_week') {
+        if (s.week === 'off')
+          return J(404, { code: 'PGRST202', message: 'fonction absente' });
+        localStorage.setItem('__frweek', JSON.stringify(fb));
+        var wk = JSON.parse(localStorage.getItem('__weeks') || '{}');
+        var rep = [{ user_id: user.id, pseudo: 'Testeur', is_me: true,
+          since: null, seen_at: new Date().toISOString(), streak: null,
+          week_start: fb.p_start, days: fb.p_days | (wk.moi || 0) }].concat(fl.map(function (x) {
+          var w = wk[x.user_id] || {};
+          return { user_id: x.user_id, pseudo: x.pseudo, is_me: false,
+            since: w.since || x.since || '2026-01-05T10:00:00Z',
+            seen_at: w.seen || x.updated_at,
+            streak: x.streak, week_start: w.days == null ? null : (w.week || fb.p_start),
+            days: w.days == null ? null : w.days };
+        }));
+        return new Promise(function (ok) {
+          setTimeout(function () { ok(J(200, rep)); }, s.weekms || 0); });
       }
       if (path === '/rest/v1/rpc/fr_list') {
         var fm = JSON.parse(localStorage.getItem('__frme') || 'null');
