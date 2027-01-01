@@ -313,12 +313,13 @@ if partie(1):
                  '45 min · refaire le cours de mémoire · séance 1 sur 3', '', 'J-7']
                 in fr, fr)
         r.check('... a la place de la plage de concentration', not any(
-            x[2] == FOCUS for x in fr))
+            x[0] == '18:05' and 'Révision' not in x[2] for x in fr))
         b.shot('controles-2-jour')
         pg.jour('2027-01-11')
         fr = pg.frise()
+        # depuis la 1.14.0, elle propose une matiere au lieu de son nom
         r.check('plage plus longue : elle garde le reste (18:15 – 19:00)',
-                ['18:15', '19:00', FOCUS] in [x[:3] for x in fr], fr)
+                ['18:15', '19:00', 'Physique-Chimie'] in [x[:3] for x in fr], fr)
         pg.jour('2027-01-14')
         fr = pg.frise()
         r.check('jour J : le cours annonce le controle', [
@@ -636,7 +637,7 @@ if partie(3):
         lun = [x for x in ev if x['k'].startswith('2027-01-11') and x['t'] == 'prod']
         r.check('un seul rappel a 17:30 ; la plage reprend a 18:15', [
             (x['n'], x['k'].rsplit('|', 1)[1]) for x in lun] == [
-            ('Révision maths', '1050'), (FOCUS, '1095')], lun)
+            ('Révision maths', '1050'), ('Révision Bac blanc', '1095')], lun)
         j14 = [x['n'] for x in ev if x['k'] == 'd|2027-01-14']
         r.check('programme du matin : le controle en premier', j14 and
                 j14[0].split('\n')[0] == 'Contrôle de Mathématiques à 10:00', j14)

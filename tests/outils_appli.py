@@ -146,15 +146,22 @@ class Appli:
         self.pret()
 
     # ---------- le temps et la memoire ----------
+    @property
+    def ici(self):
+        """Ou lire et ecrire : l'onglet de l'appli s'il est ouvert. D'un
+        onglet a l'autre, le navigateur peut prendre du retard quand le PC
+        est charge : on lisait alors l'etat d'avant."""
+        return self.b or self.nav
+
     def passe(self, sec):
-        self.nav.ev("localStorage.setItem('__plus',String(%d+Number(localStorage.getItem("
+        self.ici.ev("localStorage.setItem('__plus',String(%d+Number(localStorage.getItem("
                     "'__plus')||0)));true" % round(sec * 1000))
 
     def lit(self, k):
-        return self.nav.ev("JSON.parse(localStorage.getItem(%s)||'null')" % J('justdo-' + k))
+        return self.ici.ev("JSON.parse(localStorage.getItem(%s)||'null')" % J('justdo-' + k))
 
     def ecrit(self, **k):
-        self.nav.ev(met(**k) + 'true')
+        self.ici.ev(met(**k) + 'true')
 
     @property
     def etat(self):
@@ -166,7 +173,7 @@ class Appli:
         return self.lit('pomo-stats') or {}
 
     def sonneries(self):
-        return int(self.nav.ev("Number(localStorage.getItem('__sonne')||0)"))
+        return int(self.ici.ev("Number(localStorage.getItem('__sonne')||0)"))
 
     # ---------- l'ecran ----------
     def va(self, v):

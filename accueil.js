@@ -239,7 +239,7 @@
     const c = s ? s.color : COL.plan;
     if (n.kind === 'slot') {
       title = s.title;
-      sub = L.left + dur(s.endMin - n.nowMin) + ' · ' + L.until + s.end;
+      sub = (s.why ? s.why + ' · ' : '') + L.left + dur(s.endMin - n.nowMin) + ' · ' + L.until + s.end;
       p = (n.nowMin - s.startMin) / Math.max(1, s.endMin - s.startMin);
     } else if (n.kind === 'free') {
       title = L.freeLab;

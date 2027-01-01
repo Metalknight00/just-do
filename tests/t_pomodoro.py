@@ -14,9 +14,9 @@ MODE = "document.querySelector('.pomo-card .pomo-tabs .on').textContent"
 
 def finit(a):
     """Le minuteur en cours va au bout."""
-    a.passe(a.etat['dur'] + 1)
     avant = a.etat['mode']
-    a.b.until("JSON.parse(localStorage.getItem('justdo-pomo-state')).mode!==%s" % J(avant), 5)
+    a.passe(a.etat['dur'] + 1)
+    a.b.until("JSON.parse(localStorage.getItem('justdo-pomo-state')).mode!==%s" % J(avant), 20)
     a.b.wait(0.2)
     return a.etat
 

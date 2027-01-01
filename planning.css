@@ -945,105 +945,7 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
 }
 
 
-/* ---------- 9. Vue Semaine ---------- */
-.pl-week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(132px, 1fr));
-  gap: 8px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  padding-bottom: 8px;
-  -webkit-overflow-scrolling: touch;
-}
-.pl-wcol {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--pl-card);
-  scroll-snap-align: start;
-}
-.pl-wcol.is-today {
-  border-color: rgba(212, 175, 90, .5);
-  background: linear-gradient(180deg, rgba(212, 175, 90, .09), transparent 40%), var(--pl-card);
-}
-.pl-wcol-head {
-  display: grid;
-  gap: 2px;
-  padding: 4px 4px 6px;
-  text-align: left;
-  border-radius: 10px;
-}
-.pl-wcol-head span {
-  color: var(--mut);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-.pl-wcol-head b { font-size: 20px; font-weight: 780; }
-.pl-wcol.is-today .pl-wcol-head b { color: #f3dca0; }
-.pl-wbar {
-  display: block;
-  height: 3px;
-  margin-top: 4px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, .06);
-}
-.pl-wbar i {
-  display: block;
-  height: 100%;
-  background: var(--pg);
-  transform-origin: left center;
-}
-.pl-wtasks {
-  padding: 5px 8px;
-  border-radius: 9px;
-  background: var(--pg-d);
-  color: #f3dca0;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-align: left;
-}
-.pl-wlist { display: grid; gap: 4px; }
-.pl-wev {
-  display: grid;
-  gap: 1px;
-  padding: 6px 7px;
-  border-left: 3px solid var(--c);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--c) 9%, #0a0a11);
-  text-align: left;
-  transition: transform .3s var(--spring);
-}
-.pl-wev span { color: var(--mut); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.pl-wev b {
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 620;
-  line-height: 1.25;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.pl-wev.t-school { background: color-mix(in srgb, var(--c) 18%, #0a0a11); }
-.pl-wev.t-meal, .pl-wev.t-travel, .pl-wev.t-sleep { opacity: .7; }
-.pl-wev:active { transform: scale(.96); }
-.pl-wadd {
-  display: grid;
-  place-items: center;
-  min-height: 32px;
-  margin-top: auto;
-  border: 1px dashed var(--line2);
-  border-radius: 9px;
-  color: var(--mut);
-}
-.pl-wadd:hover { color: var(--pg); border-color: var(--pg); }
+/* ---------- 9. Vue Semaine : plan-semaine.css ---------- */
 
 
 /* ---------- 10. Vue Mois ---------- */
@@ -1231,7 +1133,6 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
   .pl-seg3 { flex: 1 1 100%; }
   .pl-nav { flex: 1 1 100%; justify-content: space-between; }
   .pl-nav-lab { flex: 1; }
-  .pl-week { grid-template-columns: repeat(7, minmax(40%, 1fr)); margin: 0 -14px; padding: 0 14px 8px; scroll-padding: 0 14px; }
   .pl-rv { margin: 0 -14px; padding: 0 14px 8px; scroll-padding: 0 14px; grid-template-columns: repeat(var(--cols, 6), minmax(44%, 1fr)); }
   .pl-cards { grid-template-columns: 1fr; }
 }
@@ -1265,25 +1166,6 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
   border-radius: 50%;
   background: inherit;
 }
-
-/* semaine : creneau en cours et trait de l'heure dans la colonne du jour */
-.pl-wev.is-now {
-  background: color-mix(in srgb, var(--c) 30%, #0d0d16);
-  box-shadow: inset 0 0 0 1.5px var(--c), 0 8px 20px -12px var(--c);
-}
-.pl-wev.is-now span { color: #fff; font-weight: 750; }
-.pl-wcol.is-today .pl-wev.is-past { opacity: .5; }
-.pl-wnow { display: flex; align-items: center; gap: 5px; margin: 1px 0; }
-.pl-wnow span {
-  padding: 1px 5px;
-  border-radius: 99px;
-  background: #9aa4ff;
-  color: #07070d;
-  font-size: 10px;
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-}
-.pl-wnow i { flex: 1; height: 2px; background: #9aa4ff; box-shadow: 0 0 8px rgba(154, 164, 255, .6); }
 
 /* gros bouton "Prendre mon emploi du temps en photo" */
 .pl-shoot {
@@ -1370,7 +1252,6 @@ html.perf-mode .pl-hero-glow { display: none; }
 html.perf-mode .pl-shoot::after,
 html.perf-mode .pl-live::after { display: none; }
 html.perf-mode .pl-shoot,
-html.perf-mode .pl-wnow i { box-shadow: none; }
 html.perf-mode .pl-hero,
 html.perf-mode .pl-card {
   box-shadow: none;
@@ -1655,16 +1536,6 @@ html.perf-mode .pl-task-t { transition: none; }
 .pl-holi-list b { flex: 1; font-weight: 640; }
 .pl-holi-list span { color: var(--mut); }
 .pl-holi-add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.pl-wcol.is-holi .pl-wcol-head { background: rgba(79, 209, 161, .07); }
-.pl-wcol-head em {
-  display: block;
-  color: #4fd1a1;
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
 .pl-mcell.is-holi:not(.is-today) {
   background: rgba(79, 209, 161, .07);
   border-color: rgba(79, 209, 161, .2);
@@ -1781,24 +1652,6 @@ html.perf-mode .pl-task-t { transition: none; }
 .pl-now-main > .pl-ev-ex { color: #08080d; font-size: 12px; }
 .pl-ev-ex svg { width: 14px; height: 14px; stroke-width: 2.2; }
 .pl-ev.is-exam .pl-ev-card { border-color: var(--c); }
-.pl-wexam {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 5px 8px;
-  border-radius: 9px;
-  background: var(--c);
-  color: #08080d;
-  font-size: 12px;
-  font-weight: 750;
-  line-height: 1.2;
-  text-align: left;
-}
-.pl-wexam svg { width: 15px; height: 15px; }
-.pl-wexam span { min-width: 0; overflow-wrap: anywhere; }
-.pl-wev.is-exam { border-left-width: 5px; background: color-mix(in srgb, var(--c) 30%, #0a0a11); }
-.pl-wev.is-done b { color: #9fe8be; }
 .pl-mcell.is-exam { border-color: #ff6b6f; }
 .d-exam { background: #ff6b6f; }
 .pl-uptask.is-exam { background: color-mix(in srgb, var(--c) 12%, transparent); }

@@ -167,6 +167,15 @@
     });
   }
 
+  /* combien il en reste aujourd'hui (planning : plan-idees.js) */
+  let compte = null;
+  function reste() {
+    const e = U.lues(), now = Date.now();
+    if (!e) return 0;
+    if (!compte || compte.e !== e || now - compte.t > 20000) compte = { e: e, t: now, n: U.aFaire(D.comptes(e, now).tout) };
+    return compte.n;
+  }
+
   /* ---------- Accueil (accueil.js) ---------- */
   function homeHtml() {
     const e = U.lues(), now = Date.now();
@@ -200,6 +209,7 @@
   });
   /* les cartes ont change : fiche ouverte et badge de la serie */
   document.addEventListener('justdo:cartes', () => {
+    compte = null;
     document.querySelectorAll('[data-fcx]').forEach((s) => {
       const la = s.contains(document.activeElement);
       s.innerHTML = ficheHtml(s.dataset.fcx);
@@ -211,5 +221,5 @@
   /* lues une fois au lancement : pour l'accueil et les fiches */
   document.addEventListener('DOMContentLoaded', () => U.lire());
 
-  window.JustDoEtudes = { paquets: paquets, derniersTours: derniersTours, champ: champ, fiche: fiche, homeHtml: homeHtml };
+  window.JustDoEtudes = { paquets: paquets, derniersTours: derniersTours, champ: champ, fiche: fiche, homeHtml: homeHtml, reste: reste };
 })();

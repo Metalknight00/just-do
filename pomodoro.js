@@ -551,12 +551,19 @@
   }
   window.JustDoPomo = {
     get: function () {
-      var tk = st.mode === 'focus' ? activeTask() : null;
+      var foc = st.mode === 'focus';
+      var tk = foc ? activeTask() : null;
+      var rem = st.run && st.endAt ? Math.max(0, (st.endAt - Date.now()) / 1000) : st.rem;
       return {
         run: !!st.run, mode: st.mode, endAt: st.endAt, rem: st.rem,
         /* focus commence puis mis en pause : l'accueil propose de le reprendre */
-        paused: !st.run && st.mode === 'focus' && begun(),
-        title: tk ? tk.txt : ''
+        paused: !st.run && foc && begun(),
+        title: tk ? tk.txt : '',
+        /* pour le planning : le nom sous lequel ce focus est compte, ses
+           minutes pas encore enregistrees, et la duree d'un focus et d'une pause */
+        subj: foc ? subject() : '', color: (foc && st.link && st.link.color) || '',
+        min: foc ? Math.max(0, Math.floor((st.dur - rem) / 60) - (st.cred || 0)) : 0,
+        len: durSec('focus') / 60, brk: st.preset === 'b' ? cfgP.long : cfgP.short
       };
     },
     toggle: function () { toggleRun(); },
@@ -790,13 +797,14 @@
   }
   /* n = pomodoros entiers (0 : seulement des minutes). « when » : l'heure
      de fin reelle, pas celle ou l'app est rouverte. */
+  function subject() {
+    if (st.link && st.link.title) return st.link.title;
+    var tk = activeTask();
+    return tk ? tk.txt.slice(0, 80) : '';
+  }
   function logTime(min, n, when) {
     var k = dayKey(new Date(when || Date.now()));
-    var subj = st.link ? st.link.title : '';
-    if (!subj) {
-      var tk = activeTask();
-      subj = tk ? tk.txt.slice(0, 80) : '';
-    }
+    var subj = subject();
     if (typeof window.rangsLogPomo === 'function') window.rangsLogPomo(min, subj, n, k);
     /* 5 minutes de focus dans la journee valident la serie (serie.js) */
     setTimeout(function () {
@@ -825,6 +833,7 @@
        tout seul, on n'etait pas la */
     var canAuto = (!silent || !!keepRunning) && !shutAt;
     var wasFocus = st.mode === 'focus';
+    var subj = wasFocus ? subject() : '';
     /* fin reelle, pas l'heure ou l'app est rouverte */
     var when = (!silent && st.endAt) || Date.now();
     if (wasFocus && !silent && st.mini === 1) { miniDone(); return; }
@@ -868,7 +877,7 @@
     saveSt();
     if (!silent) notifyEnd(wasFocus);
     render();
-    emit('done', { wasFocus: wasFocus, silent: !!silent });
+    emit('done', { wasFocus: wasFocus, silent: !!silent, subj: subj });
     if (s) offerResume(s, got);
     if (!silent && !st.run && away()) {
       if (wasFocus) tellAway(tr('endF').replace('{n}', Math.round(st.dur / 60)), tr('goBrk'));
@@ -1513,6 +1522,7 @@
 
   function bind(root) {
     if (window.JustDoFocus) window.JustDoFocus.decorate(root);
+    if (window.JustDoIdees) window.JustDoIdees.strip(root);
     $$('[data-m]', root).forEach(function (b) {
       b.onclick = function () { switchMode(b.dataset.m); };
     });
