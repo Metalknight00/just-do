@@ -1,0 +1,185 @@
+/* ==========================================================================
+   Just do - minimal.css (v1.19.0) : le mode minimal (minimal.js)
+   Une page, un gros bouton. Le reste de l'appli est cache, pas efface.
+   Animations : transform et opacity, et un seul petit arc qui avance.
+   ========================================================================== */
+
+/* ---------- 1. Ce qui se cache, partout ---------- */
+html.mn-on :is(#tabbar, #drawer, #scrim, #menu-btn, #day-badge, #rk-chip, #obs) { display: none !important; }
+html.mn-on main { margin-left: 0; padding-bottom: 56px; }
+html.mn-on #st-keys { display: none; }
+@media (min-width: 900px) { html.mn-on main { --gut: max(36px, calc((100vw - 1040px) / 2)); } }
+#mn-back { display: none; align-items: center; gap: 6px; min-height: 40px; margin: -4px 0; padding: 0 14px 0 9px; font-size: 14px; font-weight: 650; }
+#mn-back svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+html.mn-on main:not([data-vue="home"]) #mn-back { display: inline-flex; }
+@media (max-width: 899px) {
+  html.mn-on main { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- 2. La page ---------- */
+.mn-hi { padding-bottom: 18px; }
+.mn-g { display: grid; gap: 14px; }
+.mn-d { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.mn-d > div:empty { display: none; }
+.mn-c { border: 1px solid var(--edge); border-radius: 24px; background: var(--panel2); }
+.mn-c svg { fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+
+.mn-une {
+  display: grid; justify-items: center; align-content: center; padding: 24px 20px 22px; text-align: center;
+  border-color: rgba(154, 164, 255, .22);
+  background: radial-gradient(110% 70% at 50% 46%, rgba(154, 164, 255, .15), transparent 66%), var(--panel2);
+}
+.mn-une.is-win { border-color: rgba(212, 175, 90, .42); background: radial-gradient(110% 70% at 50% 46%, rgba(212, 175, 90, .17), transparent 66%), var(--panel2); }
+.mn-une > * { width: 100%; }
+.mn-k { display: flex; align-items: center; justify-content: center; gap: 7px; color: #b9c0ff; font-size: 13px; font-weight: 720; }
+.mn-k svg { width: 17px; height: 17px; fill: currentColor; stroke-width: 1; }
+.is-win .mn-k { color: #f0d48e; }
+.mn-t { margin-top: 8px; font-size: 27px; font-weight: 800; line-height: 1.18; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
+.mn-t.is-done { color: #cfcfdd; text-decoration: line-through; text-decoration-color: rgba(212, 175, 90, .7); text-decoration-thickness: 2px; }
+.mn-w { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; min-height: 30px; color: #b9b9c9; font-size: 14.5px; }
+.mn-l {
+  position: relative; padding: 6px 2px; color: #c9cce4; font-size: 14px; font-weight: 620;
+  text-decoration: underline; text-decoration-color: rgba(201, 204, 228, .35); text-underline-offset: 4px;
+}
+/* un lien discret, mais facile a toucher */
+.mn-l::after { content: ""; position: absolute; inset: -8px -8px; }
+
+.mn-form { display: flex; gap: 8px; width: 100%; max-width: 420px; margin: 14px auto 0; }
+.mn-form input {
+  flex: 1; min-width: 0; min-height: 50px; padding: 0 16px; border: 1px solid var(--line2); border-radius: 15px;
+  background: var(--panel); color: var(--txt); font: inherit; font-size: 16px;
+}
+.mn-form input:focus { outline: none; border-color: var(--acc); }
+.mn-form button { min-width: 58px; min-height: 50px; border-radius: 15px; background: rgba(154, 164, 255, .18); color: #d9ddff; font-weight: 750; }
+
+/* ---------- 3. Le rond ---------- */
+.mn-rond {
+  position: relative; display: grid; place-items: center; width: min(50vw, 204px); aspect-ratio: 1; margin: 18px auto 16px;
+  border-radius: 50%; color: #f4f4f8; background: rgba(255, 255, 255, .035); transition: transform .22s var(--ease), background-color .25s;
+}
+.mn-rond.is-pret, .mn-rond.is-fini {
+  color: #0c0d22; background: radial-gradient(circle at 34% 24%, #d3d7ff, #9aa4ff 52%, #7680ef);
+  box-shadow: 0 22px 54px -22px rgba(154, 164, 255, .85);
+}
+.mn-rond:active { transform: scale(.965); }
+.mn-arc { position: absolute; inset: -9px; width: calc(100% + 18px); height: calc(100% + 18px); }
+.mn .mn-arc circle { stroke-width: 7; }
+.mn .mn-arc .bg { stroke: rgba(255, 255, 255, .09); }
+.mn .mn-arc .av { stroke: var(--acc); }
+.is-pret .mn-arc, .is-fini .mn-arc { opacity: 0; }
+.is-marche .mn-arc .av { transition: stroke-dashoffset .5s linear; }
+.mn .is-pause .mn-arc .av { stroke: #7d84bd; }
+.mn .is-win .mn-arc .av { stroke: #d4af5a; }
+.mn-rt { position: relative; display: grid; justify-items: center; gap: 2px; }
+.mn-rt b { font-size: 58px; font-weight: 820; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.mn-rt b i { margin-left: 4px; font-size: 21px; font-style: normal; font-weight: 760; letter-spacing: 0; }
+.mn-rt .mn-h { font-size: 50px; letter-spacing: -.03em; }
+.mn-rt small { display: inline-flex; align-items: center; gap: 5px; margin-left: -6px; font-size: 15.5px; font-weight: 720; }
+.mn-rt small svg { width: 19px; height: 19px; }
+.is-pret small svg, .is-fini small svg, .is-pause small svg { fill: currentColor; stroke-width: 1; }
+.is-marche small, .is-pause small { color: #c6cbf5; }
+.mn .mn-star {
+  width: 58%; height: 58%; fill: #ecc86f; stroke: #fdf0c8; stroke-width: .8; filter: drop-shadow(0 0 18px rgba(236, 196, 104, .45));
+  animation: mnStar .6s cubic-bezier(.2, 1.6, .4, 1) backwards;
+}
+@keyframes mnStar { from { opacity: 0; transform: scale(.3) rotate(-35deg); } }
+
+.mn-mot { max-width: 400px; margin: 0 auto; color: #d5d7e6; font-size: 15px; line-height: 1.45; text-wrap: balance; }
+.mn-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 18px; margin-top: 14px; }
+.mn-acts:empty { display: none; }
+.mn-b {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 99px;
+  border: 1px solid rgba(154, 164, 255, .34); background: rgba(154, 164, 255, .1); color: #e3e6ff; font-size: 15.5px; font-weight: 740;
+  transition: background-color .2s, border-color .2s, transform .15s var(--ease);
+}
+.mn-b:active { transform: scale(.97); }
+.mn-b svg { width: 19px; height: 19px; }
+.mn-b.is-fort { border-color: transparent; background: linear-gradient(160deg, #f7e0a4, #d9b255); color: #241a04; }
+
+/* ---------- 4. La serie ---------- */
+.mn-serie { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 14px; width: 100%; padding: 15px 17px; text-align: left; transition: border-color .2s, background-color .2s; }
+.mn-fl { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; background: rgba(255, 255, 255, .05); color: #72728a; }
+.mn-c .mn-fl svg { width: 27px; height: 27px; fill: currentColor; stroke: none; }
+.is-on .mn-fl { background: rgba(255, 140, 66, .15); color: #ff9a4d; }
+.mn-sx b { display: block; font-size: 16px; font-weight: 720; line-height: 1.3; }
+.mn-sx em { font-size: 23px; font-style: normal; font-weight: 820; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.mn-sx small { display: block; margin-top: 1px; color: #b0b0c0; font-size: 13.5px; line-height: 1.35; }
+.mn-sem { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 12px; }
+.mn-j { display: grid; justify-items: center; gap: 6px; }
+.mn-j small { color: #8d8da0; font-size: 12px; font-weight: 680; text-transform: uppercase; }
+.mn-j.auj small { color: #ffc79a; }
+.mn-j i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, .09); }
+.mn-j .on { background: linear-gradient(150deg, #ffc08a, #ff8c42); }
+.mn-j .now { border: 2px dashed rgba(255, 160, 94, .8); background: none; }
+.mn-j .next { background: radial-gradient(circle, rgba(255, 255, 255, .24) 2px, transparent 2.5px); }
+.mn-j .jok { border: 2px solid #9aa4ff; background: rgba(154, 164, 255, .16); }
+.mn-j .win { background: none; }
+.mn .mn-j .win svg { width: 27px; height: 27px; margin: -3px; fill: #e6c26a; stroke: #fdf0c8; stroke-width: .9; }
+
+/* ---------- 5. Les amis ---------- */
+.mn-inv { display: grid; gap: 13px; padding: 16px 17px; }
+.mn-inv b { font-size: 16px; font-weight: 720; }
+.mn-inv p { margin-top: 2px; color: #b0b0c0; font-size: 14px; line-height: 1.45; }
+.mn .am-w { grid-template-columns: minmax(0, 1fr); margin: 0; padding: 17px; border-radius: 24px; }
+.mn .am-inv, .mn .nt-cd { margin: 0; }
+.mn .hm-cd-b { min-height: 44px; }
+.mn #mn-am > * + * { margin-top: 14px; }
+.mn .am-acts { align-items: center; gap: 8px 20px; }
+.mn .am-acts .mn-l { flex: none; min-height: 0; padding: 6px 2px; font-weight: 620; }
+.mn-bas { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 30px; margin-top: 24px; }
+
+/* ---------- 6. Changer de tache ---------- */
+.mn-dlg .mn-form { max-width: none; margin: 4px 0 0; }
+.mn-ou { margin-top: 16px; }
+.mn-ou p { margin-bottom: 8px; color: var(--mut); font-size: 13px; font-weight: 650; }
+.mn-pick { display: grid; gap: 7px; list-style: none; }
+.mn-pick li { position: relative; }
+.mn-pick [data-i] {
+  width: 100%; min-height: 54px; padding: 8px 14px; border: 1px solid var(--line2); border-left: 4px solid var(--c, #9aa4ff); border-radius: 14px;
+  background: var(--panel); text-align: left; transition: background-color .2s, border-color .2s;
+}
+.mn-pick [data-i]:not(:last-child) { padding-right: 54px; }
+.mn-pick b { display: block; overflow-wrap: anywhere; font-size: 15px; font-weight: 680; line-height: 1.3; }
+.mn-pick small { color: var(--mut); font-size: 13px; }
+.mn-x { position: absolute; top: 50%; right: 5px; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; border-radius: 12px; color: #8f8fa3; transition: background-color .2s, color .2s; }
+.mn-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+/* ---------- 7. Le choix du premier lancement (depart.js) ---------- */
+.mn-choix { display: grid; gap: 10px; }
+.mn-choix button {
+  --gc: #9aa4ff; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; padding: 16px 15px;
+  border: 1px solid var(--line2); border-radius: 18px; background: rgba(255, 255, 255, .03); text-align: left; transition: border-color .2s, background-color .2s;
+}
+.mn-choix [data-mode="tout"] { --gc: #d4af5a; }
+.mn-choix b { display: block; font-size: 17px; font-weight: 740; }
+.mn-choix small { display: block; margin-top: 3px; color: #b0b0c0; font-size: 13.5px; line-height: 1.4; }
+
+/* ---------- Ecran large : tout tient sans defiler ---------- */
+@media (min-width: 900px) {
+  .mn-hi { padding: 4px 2px 16px; }
+  .mn-g { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+  .mn-une { min-height: 448px; padding: 26px 28px 24px; }
+  .mn-t { font-size: 30px; }
+  .mn-rond { width: 200px; }
+}
+@media (max-width: 380px) { .mn-rond { width: 176px; } .mn-rt b { font-size: 52px; } .mn-t { font-size: 24px; } }
+
+@media (hover: hover) {
+  .mn-rond[data-mn]:hover { transform: scale(1.035); }
+  .mn-rond.is-marche:hover, .mn-rond.is-pause:hover { background-color: rgba(154, 164, 255, .11); }
+  .mn-b:hover { border-color: rgba(154, 164, 255, .62); background: rgba(154, 164, 255, .2); }
+  .mn-b.is-fort:hover { border-color: transparent; background: linear-gradient(160deg, #fdeebf, #e6c26a); }
+  .mn-l:hover { color: #fff; text-decoration-color: currentColor; }
+  .mn-serie:hover { border-color: rgba(255, 160, 94, .45); background-color: rgba(255, 160, 94, .06); }
+  .mn-form input:hover:not(:focus) { border-color: rgba(154, 164, 255, .55); }
+  .mn-form button:hover { background: rgba(154, 164, 255, .3); }
+  .mn-pick [data-i]:hover { border-color: var(--c, #9aa4ff); background: rgba(255, 255, 255, .05); }
+  .mn-x:hover { background: rgba(239, 75, 80, .14); color: #ff9da0; }
+  .mn-choix button:hover { border-color: var(--gc); background: rgba(255, 255, 255, .06); }
+}
+:is(.mn-rond, .mn-b, .mn-l, .mn-serie, .mn-x, .mn-pick button, .mn-choix button, #mn-back):focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+
+html.perf-mode :is(.mn-rond, .mn-b, .mn-serie, .mn-arc .av, .mn-star) { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.mn-rond, .mn-b, .mn-serie, .mn-arc .av, .mn-star) { animation: none !important; transition: none !important; }
+}

@@ -40,7 +40,8 @@
     'justdo-lang',
     'justdo-countdown',
     'justdo-focus-parfait',
-    'justdo-succes'
+    'justdo-succes',
+    'justdo-jours'
   ];
   // Cles dont un changement local doit partir vers le Cloud (l'etat du
   // minuteur change toutes les secondes : inutile de l'envoyer a chaque fois)
@@ -781,6 +782,12 @@
       writeJSON('justdo-succes', mS);
     }
 
+    /* Journees reussies (jours.js) : jour par jour, la plus recente gagne */
+    if (window.JustDoJours && isObj(cloudSnap['justdo-jours'])) {
+      writeJSON('justdo-jours', window.JustDoJours.merge(localSnap['justdo-jours'],
+        cloudSnap['justdo-jours']));
+    }
+
     return stableStr(collectSnapshot()) !== before;
   }
 
@@ -792,6 +799,7 @@
     if (window.justdoApp && window.justdoApp.reload) window.justdoApp.reload();
     if (window.JustDoRebours) window.JustDoRebours.paint();
     if (window.JustDoSucces) window.JustDoSucces.paint();
+    if (window.JustDoRecompense) window.JustDoRecompense.paint();
     paintChip();
   }
 

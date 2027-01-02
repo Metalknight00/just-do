@@ -111,6 +111,9 @@
         why: t('cours ', 'class ') + when + t(' à ', ' at ') + x.toHHMM(m.start) }));
     }
 
+    /* cours du prochain jour de classe : pourquoi une tache presse (plan-jour.js) */
+    const cours = (date) => { const p = prochain(date); return p ? matieres(p, x.dkey(date)) : []; };
+
     /* plages des jours d'avant qui visent le meme jour de cours : samedi et
        dimanche ne proposent pas deux fois la meme chose */
     function avant(date, p) {
@@ -251,7 +254,7 @@
         : m.n + ' pomodoro' + (m.n > 1 ? 's' : '')) + '</em></span>';
     }
 
-    return { pour: pour, choix: choix, temps: temps, but: but, points: points, noms: noms,
+    return { pour: pour, choix: choix, cours: cours, temps: temps, but: but, points: points, noms: noms,
       oublie: () => { memo = null; } };
   }
 

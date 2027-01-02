@@ -25,7 +25,8 @@ try:
             b.ev("localStorage.getItem('justdo-seen-version')") == VERSION)
 
     print('[Ancien utilisateur, pop-up jamais vue]')
-    b.ev("localStorage.removeItem('justdo-seen-version');true")
+    b.ev("localStorage.setItem('justdo-depart',JSON.stringify({done:true,goal:null,old:true}));"
+         "localStorage.removeItem('justdo-seen-version');true")
     b.reload()
     b.wait(1.2)
     secs = b.ev("Array.from(document.querySelectorAll('.maj-sec .maj-v'))"

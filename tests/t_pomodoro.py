@@ -301,6 +301,17 @@ if partie(3):
         r.check('celle qui l\'a lance est fermee : l\'autre le termine', a.stats[
             'sessions'] == 2 and a.stats['totalMinutes'] == 50, a.stats['totalMinutes'])
 
+    print('[Deux fenetres ouvertes : une seule liste de taches]')
+    with Appli(vue='pomo') as a:
+        un, deux = a.b, a.ouvre(vue='pomo')
+        LISTE = "JSON.parse(localStorage.getItem('justdo-pomo-tasks')||'[]').map(x=>x.txt).sort()"
+        un.ev("pomoFocus({title:'Maths'});true")
+        r.check('ajoutee dans l\'une : l\'autre la montre', deux.until(
+            "/Maths/.test(document.querySelector('#pomo-view').innerText)", 5), text(deux, '#pomo-view')[:200])
+        deux.ev("pomoFocus({title:'Anglais'});true")
+        deux.wait(0.4)
+        r.check('une autre ajoutee la-bas : la premiere n\'est pas perdue', un.ev(LISTE) == ['Anglais', 'Maths'], un.ev(LISTE))
+
     print('[Le serveur ne previent pas pour un focus en pause]')
     push = ("localStorage.setItem('__perm','granted');localStorage.setItem('__sub','1');" +
             met(notif={'on': True, 'endpoint': 'https://fcm.googleapis.com/fcm/send/essai-123',

@@ -81,16 +81,17 @@
       fromList: 'De ta liste :',
       resume: 'Reprendre', goOn: 'Continuer',
       mini: 'Pas envie ? Fais juste 5 minutes',
-      miniRun: 'Juste 5 minutes',
-      miniQ: '5 minutes de faites. Tu continues ?',
+      miniRun: 'Juste {n} minutes',
+      miniQ: '{n} minutes de faites. Tu continues ?',
       miniS: 'Encore {n} min et c\'est un pomodoro complet.',
+      miniM: 'Tu continues, ou c\'est fait ?',
       miniNo: 'J\'arrête là',
       kept: '{n} min gardées pour aujourd\'hui.',
       cut: 'Focus arrêté.',
       nextFoc: 'Celui-ci continue. Le prochain fera {n} min.',
       endF: 'Focus terminé. {n} min de pause ?', goBrk: 'Lancer la pause',
       endB: 'Pause finie.', goFoc: 'Lancer le focus',
-      endM: '5 minutes de faites. Tu continues ?',
+      endM: '{n} minutes de faites. Tu continues ?',
       lateF: 'Ton focus est allé au bout : {n} min comptées.',
       shut: 'Focus mis en pause quand tu as fermé l\'appli. Encore {n} min.',
       oldF: 'Ton focus était resté en pause : {n} min gardées pour ce jour-là.',
@@ -168,16 +169,17 @@
       fromList: 'From your list:',
       resume: 'Resume', goOn: 'Keep going',
       mini: 'Not feeling it? Just do 5 minutes',
-      miniRun: 'Just 5 minutes',
-      miniQ: '5 minutes done. Keep going?',
+      miniRun: 'Just {n} minutes',
+      miniQ: '{n} minutes done. Keep going?',
       miniS: '{n} more min and it\'s a full pomodoro.',
+      miniM: 'Keep going, or is it done?',
       miniNo: 'Stop here',
       kept: '{n} min saved for today.',
       cut: 'Focus stopped.',
       nextFoc: 'This one keeps going. The next will last {n} min.',
       endF: 'Focus done. {n} min break?', goBrk: 'Start the break',
       endB: 'Break\'s over.', goFoc: 'Start focus',
-      endM: '5 minutes done. Keep going?',
+      endM: '{n} minutes done. Keep going?',
       lateF: 'Your focus made it to the end: {n} min counted.',
       shut: 'Focus paused when you closed the app. {n} min to go.',
       oldF: 'Your focus was left on pause: {n} min saved for that day.',
@@ -408,7 +410,7 @@
     var next = tr(st.mode) + ' (' + Math.round(durSec(st.mode) / 60) + ' min)';
     var title = msg || tr(wasFocus ? 'nFocus' : 'nBreak');
     var opt = {
-      body: msg ? tr('miniS').replace('{n}', Math.round(st.rem / 60))
+      body: msg ? tr(window.JustDoMinimal && window.JustDoMinimal.on() ? 'miniM' : 'miniS').replace('{n}', Math.round(st.rem / 60))
         : tr(st.run ? 'nStarted' : 'nNext').replace('{m}', next),
       icon: 'logo-square.png',
       tag: 'justdo-pomo',
@@ -459,11 +461,17 @@
     st = loadSt();
     lastTimer = timerSig();      /* l'autre fenetre l'a deja envoye */
     if (st.run) startLoop(); else stopLoop();
+    repaint();
+  }
+  function repaint() {
     var v = $('#pomo-view');
     if (v && !v.classList.contains('hidden') && editId === null &&
       !$('#pomo-dlg[open]')) render();
   }
   window.addEventListener('storage', function (e) {
+    /* la liste aussi : sans cela, la prochaine tache ajoutee ici effacait
+       celles de l'autre fenetre */
+    if (e.key === KT) { tasks = loadT(); repaint(); }
     if (e.key === KST && e.newValue) follow();
   });
 
@@ -559,6 +567,8 @@
         /* focus commence puis mis en pause : l'accueil propose de le reprendre */
         paused: !st.run && foc && begun(),
         title: tk ? tk.txt : '',
+        /* « juste 5 minutes » : 1 en cours, 2 faites ; et la duree prevue, en secondes */
+        mini: foc ? st.mini : 0, dur: st.dur,
         /* pour le planning : le nom sous lequel ce focus est compte, ses
            minutes pas encore enregistrees, et la duree d'un focus et d'une pause */
         subj: foc ? subject() : '', color: (foc && st.link && st.link.color) || '',
@@ -567,7 +577,20 @@
       };
     },
     toggle: function () { toggleRun(); },
-    mini: function () { if (!st.run) startMini(); }
+    mini: function () { if (!st.run) startMini(); },
+    /* on s'arrete la (mode minimal) : les minutes faites sont gardees, et il
+       ne reste rien en pause */
+    fin: function () {
+      syncClock();
+      if (st.mode !== 'focus' || !begun()) return;
+      tickRem();
+      bank();
+      stopLoop();
+      fresh('focus');
+      saveSt();
+      render();
+      emit('reset');
+    }
   };
 
   var MINI = 300;                 /* « Juste 5 minutes » */
@@ -741,24 +764,27 @@
   }
   function miniDone() {
     var when = st.endAt || Date.now();
+    var sec = st.dur;              /* 5 minutes, ou celles qu'on a demandees */
+    var end = tr('endM').replace('{n}', Math.round(sec / 60));
     beep(true);
-    logTime(MINI / 60, 0, when);
+    logTime(Math.round(sec / 60) - st.cred, 0, when);
     fresh('focus');
     st.mini = 2;
-    st.rem = st.dur - MINI;
-    st.cred = MINI / 60;
+    st.rem = st.dur - sec;
+    st.cred = Math.round(sec / 60);
     st.restAt = when;
     saveSt();
     render();
     emit('mini');
-    notifyEnd(true, tr('endM'));
+    notifyEnd(true, end);
     try { if (navigator.vibrate) navigator.vibrate([30, 80, 30]); } catch (e) { /* */ }
-    if (away()) tellAway(tr('endM'), tr('goOn'));
+    if (away()) tellAway(end, tr('goOn'));
   }
 
   /* fin de session alors qu'on est sur un autre ecran : on le dit la */
   function away() {
     var v = $('#pomo-view');
+    if (window.JustDoMinimal && window.JustDoMinimal.la()) return false;     /* le minuteur y est */
     return !quiet && !document.hidden && v && v.classList.contains('hidden');
   }
   function tellAway(msg, label) {
@@ -1171,7 +1197,7 @@
 
     var curTk = activeTask();
     var curLabel = st.mode !== 'focus' ? tr(st.mode)
-      : curTk ? curTk.txt : tr(st.mini === 1 ? 'miniRun' : 'focus');
+      : curTk ? curTk.txt : tr(st.mini === 1 ? 'miniRun' : 'focus').replace('{n}', Math.round(st.dur / 60));
 
     var tkHtml = tasks.map(function (tk) {
       if (editId === tk.id) return editorHTML(tk);
@@ -1239,7 +1265,7 @@
           roundHTML() +
 
           '<div class="pomo-bar"><i id="pb" style="transform:scaleX(0)"></i></div>' +
-          (st.mini === 2 && !st.run ? '<div class="pomo-ask"><b>' + tr('miniQ') + '</b><span>' +
+          (st.mini === 2 && !st.run ? '<div class="pomo-ask"><b>' + tr('miniQ').replace('{n}', st.cred) + '</b><span>' +
             tr('miniS').replace('{n}', Math.round(st.rem / 60)) + '</span></div>' : '') +
 
           '<div class="pomo-ctl">' +
@@ -1894,7 +1920,8 @@
   }
 
   /* Lance une session de focus depuis le Planifier :
-     la tache du meme nom est choisie (ou creee), puis le minuteur part */
+     la tache du meme nom est choisie (ou creee), puis le minuteur part.
+     ici : sans ouvrir la page Pomodoro ; neuf : sans reprendre celle en pause */
   window.pomoFocus = function (o) {
     if (!o || !o.title) return;
     var title = String(o.title).slice(0, 140);
@@ -1916,20 +1943,22 @@
     unlockAudio();
     var keep = st.run && st.mode === 'focus';
     /* le meme focus, mis en pause : on le reprend ou il en etait */
-    var same = st.mode === 'focus' && begun() && st.activeId === tk.id;
+    var same = !o.neuf && st.mode === 'focus' && begun() && st.activeId === tk.id;
     if (!keep && !same) {
       tickRem();
       bank();
       stopLoop();
       fresh('focus');
-      if (o.mini) { st.mini = 1; st.dur = st.rem = MINI; }
+      /* mini : juste 5 minutes, ou ce nombre de minutes */
+      var few = o.mini === true ? MINI : 60 * (Number(o.mini) || 0);
+      if (few && few < durSec('focus')) { st.mini = 1; st.dur = st.rem = few; }
     }
     st.activeId = tk.id;
     st.link = fixLink({ title: title, color: o.color });
     if (st.mini === 2) st.mini = 0;
     if (!keep) go();
     saveSt();
-    if (window.setView) window.setView('pomo');
+    if (window.setView && !o.ici) window.setView('pomo');
     else render();
     if (!keep) emit('start');
   };

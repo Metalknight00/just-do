@@ -283,6 +283,25 @@ try:
             and o['data']['t_aaaa'][J1]['value'] == 1 and
             o['cfg']['trkDel'] == {}, o)
 
+    print('[Journees reussies (v1.16.0)]')
+    def jr(**k):
+        return {'v': 1, 'd': {'%s-%s-%s' % (x[1:5], x[5:7], x[7:9]): v for x, v in k.items()}}
+    lire = "JSON.parse(localStorage.getItem('justdo-jours'))"
+    mien = jr(j20261212={'n': 3, 'f': 3, 'w': 1, 'ts': 900}, j20261211={'n': 2, 'f': 0, 'w': 0, 'ts': 100})
+    sien = jr(j20261211={'n': 2, 'f': 2, 'w': 1, 'ts': 300}, j20261210={'n': 1, 'f': 1, 'w': 1, 'ts': 50},
+              j20261212={'n': 3, 'f': 1, 'w': 0, 'ts': 200})
+    run(loc, None, {'justdo-jours': mien}, {'justdo-jours': sien})
+    o = b.ev(lire)
+    r.check('chaque jour garde son dernier resultat', {k: v['w'] for k, v in o['d'].items()} == {
+        '2026-12-10': 1, '2026-12-11': 1, '2026-12-12': 1}, o)
+    r.check('deuxieme passage : rien ne change', run(None, None, {}, {'justdo-jours': sien})['changed'] is False)
+    run(loc, None, {'justdo-jours': mien})
+    r.check('un compte sans journee : celles de l\'appareil restent', b.ev(lire) == mien, b.ev(lire))
+    run(loc, None, {'justdo-jours': jr(j20261212={'n': 2, 'f': 0, 'w': 0, 'ts': 100})},
+        {'justdo-jours': jr(j20261212={'n': 2, 'f': 0, 'w': 0, 'p': 1, 'ts': 200})})
+    r.check('« Mon plan normal », touche sur l\'autre appareil, suit ici',
+            b.ev(lire)['d']['2026-12-12'].get('p') == 1, b.ev(lire))
+
     print('[Taches Pomodoro modifiees sur les deux appareils]')
     def task(i, ts, **k):
         d = {'id': i, 'txt': 'Tache ' + i, 'note': '', 'est': 2, 'done': 0,

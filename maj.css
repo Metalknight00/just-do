@@ -492,6 +492,35 @@ html.perf-mode .mjp-c::after { opacity: 1; }
   .mjp-c::after { opacity: 1; }
 }
 
+/* ---------- Annonce v1.16.0 : trois taches importantes, une journee
+   reussie. Une boucle de 6 s, seulement transform et opacity. ---------- */
+.mjr {
+  flex: none; display: flex; align-items: center; gap: 18px; width: min(300px, 100%); margin: 4px auto 18px; padding: 14px 18px;
+  border: 1px solid rgba(212, 175, 90, .5); border-radius: 18px;
+  background: radial-gradient(120% 140% at 100% 0%, rgba(212, 175, 90, .24), transparent 70%), #0f0d08;
+}
+.mjr-r { flex: none; width: 96px; height: 96px; }
+.mjr-r path { fill: none; stroke: rgba(255, 255, 255, .1); stroke-width: 11; stroke-linecap: round; }
+.mjr-r .ok { stroke: url(#mjr-or); }
+.mjr-r .st { fill: url(#mjr-or); stroke: #f8e7ba; stroke-width: 1; stroke-linejoin: round; transform-origin: 60px 60px; }
+.mjr-l { flex: 1; display: grid; gap: 9px; min-width: 0; }
+.mjr-l span { display: flex; align-items: center; gap: 9px; color: #e4e5ee; font-size: 13.5px; font-weight: 650; text-align: left; }
+.mjr-l i { position: relative; flex: none; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(154, 164, 255, .6); }
+.mjr-l svg {
+  position: absolute; inset: 0; width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: #2dd47b;
+  fill: none; stroke: #06140c; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+}
+.mjr .ok, .mjr-l svg { animation: mjrUn 6s var(--out) infinite both; }
+.mjr [style="--i:1"].ok, .mjr [style="--i:1"] svg { animation-name: mjrDeux; }
+.mjr [style="--i:2"].ok, .mjr [style="--i:2"] svg { animation-name: mjrTrois; }
+.mjr .st { animation: mjrEtoile 6s cubic-bezier(.2, .9, .25, 1.2) infinite both; }
+@keyframes mjrUn { 0%, 10% { opacity: 0; } 15%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mjrDeux { 0%, 26% { opacity: 0; } 31%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mjrTrois { 0%, 42% { opacity: 0; } 47%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mjrEtoile { 0%, 50% { opacity: 0; transform: scale(.4); } 58%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+html.perf-mode .mjr .ok, html.perf-mode .mjr .st, html.perf-mode .mjr-l svg { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mjr .ok, .mjr .st, .mjr-l svg { animation: none; } }
+
 /* ---------- « J'ai un examen » : veille de controle (v1.10) ----------
    Une boucle de 6 s : il se tient la tete, regarde l'heure, puis tombe le
    front sur sa feuille. Seulement transform et opacity. */

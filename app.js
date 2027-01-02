@@ -951,7 +951,7 @@ let editDate = null, entryVal = 0, entryCat = null, entryCats = [];
 let pulseKey = null, animHeat = false, lastHabit = 'sleep';
 let lastStats = [];   /* chiffres affichés, pour « Exporter mes résultats » */
 
-const APP_VERSION = '1.15.0';
+const APP_VERSION = '1.19.0';
 const KLAST = 'justdo-last-view';
 const TABSEL = '#tabbar [data-go]';
 
@@ -995,6 +995,7 @@ function renderSettings() {
     `<h3 class="st-h">${escHTML(L('Tes données', 'Your data'))}</h3>` +
     backupCardHTML() +
     `<h3 class="st-h">${escHTML(L('Affichage', 'Display'))}</h3>` +
+    (window.JustDoMinimal ? window.JustDoMinimal.carte() : '') +
     '<div class="st-card">' +
     '<div class="st-perf-row">' +
     '<div>' +
@@ -1675,6 +1676,7 @@ function setView(v) {
   openGroupOf(v);
   setAmbient(v);
   if (!same) $('main').setAttribute('data-dir', enterDir(prevView, v));
+  $('main').dataset.vue = v;     /* « Retour » du mode minimal (minimal.css) */
   $$('.nav-item[data-view]').forEach(b => {
     b.classList.toggle('active', b.dataset.view === v);
   });

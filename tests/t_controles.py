@@ -1,8 +1,9 @@
-# @parties-5
+# @parties-6
 # Controles et examens (v1.9.0, puis v1.11.0) : saisie, revisions placees dans
 # les moments libres avec quoi faire, chapitres, partiel et oral, seances
 # manquees replacees, fiche « où j'en suis », accueil, « Alors, ce contrôle ? »,
-# semaine et mois, rappels, agenda, image, mode Liste, telephone, anglais.
+# semaine et mois, rappels, agenda, image, mode Liste, telephone, anglais ;
+# partie 6 : l'ajout en deux etapes (v1.17.0).
 # La page croit etre le lundi 4 janvier 2027 (la rentree) a 15:00, avec un
 # emploi du temps de lycee et des plages de concentration proposees par
 # l'appli (auto : une revision peut prendre leur place).
@@ -166,9 +167,17 @@ class Page:
         self.b.until("!!document.querySelector('dialog[open] [name=subject]')", 3)
         self.b.wait(0.1)
 
+    def suite(self):
+        """Le bouton du bas : « Continuer », puis « Mettre au planning »."""
+        self.b.ev("(function(){var f=document.querySelector('dialog[open] form');if(f) f.requestSubmit();"
+                  "return true;})()")
+        self.b.wait(0.35)
+
     def enregistre(self):
-        self.b.ev("document.querySelector('dialog[open] form').requestSubmit();true")
-        self.b.wait(0.3)
+        """Passe les etapes, jusqu'a ce que la fenetre soit fermee."""
+        self.suite()
+        if has(self.b, 'dialog[open].pl-exdlg'):
+            self.suite()
 
     def toast(self):
         """Dernier message, puis le retire ; « bouton » clique dessus."""
@@ -280,6 +289,7 @@ if partie(1):
                 pg.lignes() == attendu, pg.lignes())
         fill(b, 'dialog[open] [name="topic"]', 'Fonctions')
         b.shot('controles-1-fenetre')
+        pg.suite()
         r.check('rien n\'est enregistre avant le bouton du bas',
                 not plan(b).get('exams') and not plan(b)['agenda'] and
                 text(b, 'dialog[open] [type=submit]') == 'Mettre au planning',
@@ -398,7 +408,7 @@ if partie(1):
         for m in ('maths', 'Spé maths', 'Maths expertes', 'svt', 'eps', 'Physique',
                   'Enseignement scientifique', 'EMC', 'Musique'):
             fill(b, 'dialog[open] [name="subject"]', m)
-            j = b.ev("(document.querySelector('dialog[open] [data-day]')||"
+            j = b.ev("(document.querySelector('dialog[open] .is-cours [data-day]')||"
                      "{dataset:{day:''}}).dataset.day")
             vu[m] = j[5:]
         r.check('chaque matiere tombe sur son propre cours', vu == {
@@ -709,6 +719,7 @@ if partie(4):
         pg.ouvre('Histoire', '2027-01-08', 'Guerre froide')
         r.check('revisions sans heure', [x[0] for x in pg.lignes()] == [
             'Lun. 4 janvier', 'Mar. 5 janvier', 'Jeu. 7 janvier'], pg.lignes())
+        pg.suite()
         r.check('... « Mettre dans ma liste »', text(
             b, 'dialog[open] [type=submit]') == 'Mettre dans ma liste')
         pg.enregistre()
@@ -893,6 +904,163 @@ if partie(5):
         r.check('les chapitres sont retrouves, un par ligne', pg.b.ev(
             "document.querySelector('dialog[open] [name=topic]').value") ==
             'Suites\nLimites')
+
+if partie(6):
+    F = 'dialog[open] '
+    etat = ("(function(){var d=document.querySelector('dialog[open].xc-dlg');if(!d) return null;"
+            "var v=function(s){return Array.from(d.querySelectorAll(s)).filter(function(e){"
+            "return e.getClientRects().length;}).map(function(e){return e.textContent.trim();});};"
+            "return {page:+v('[data-page].on').length&&+d.querySelector('[data-page].on').dataset.page,"
+            "titre:d.querySelector('h3').textContent,bas:v('.dlg-actions button'),"
+            "tient:d.scrollHeight<=d.clientHeight+1&&d.scrollWidth<=d.clientWidth};})()")
+
+    def laptop(pg, h=700):
+        pg.b.call('Emulation.setDeviceMetricsOverride', {'width': 1366, 'height': h, 'deviceScaleFactor': 1, 'mobile': False})
+        pg.b.wait(0.2)
+
+    print('[En deux etapes, sur un PC portable]')
+    with Page() as pg:
+        b = pg.b
+        laptop(pg)
+        click(b, P + '[data-act="exAdd"]')
+        b.wait(0.3)
+        e = b.ev(etat)
+        r.check('etape 1 : matiere et date, sans rien a faire defiler', e == {
+            'page': 1, 'titre': 'Contrôle ou examen', 'bas': ['Annuler', 'Continuer'], 'tient': True}, e)
+        vis = "Array.from(document.querySelectorAll('dialog[open] [data-sub]')).filter(function(x){return !x.hidden;}).length"
+        r.check('sept matieres, les autres derriere « + 2 »', b.ev(vis) == 7 and text(b, F + '.xc-plus') == '+ 2', b.ev(vis))
+        click(b, F + '.xc-plus')
+        r.check('... un toucher les montre', b.ev(vis) == 9 and not has(b, F + '.xc-plus'))
+        pg.suite()
+        r.check('sans matiere : on reste, le champ le dit', b.ev(etat)['page'] == 1 and b.ev(
+            "document.activeElement.name") == 'subject', b.ev("document.activeElement.name"))
+        click(b, F + '[data-sub="Mathématiques"]')
+        pg.suite()
+        r.check('sans date : pareil', b.ev(etat)['page'] == 1 and b.ev("document.activeElement.name") == 'date')
+        click(b, F + '[data-day="2027-01-14"]')
+        b.wait(0.1)
+        r.check('tout est choisi, et tient encore a l\'ecran', b.ev(etat)['tient'] and nb(text(
+            b, F + '.xc-when')).split() == 'Jeudi 14 janvier, dans 10 jours 10:00 – 12:00'.split(), text(b, F + '.xc-when'))
+        b.ev("(function(){var f=document.querySelector('dialog[open] form');f.requestSubmit();f.requestSubmit();return true;})()")
+        b.wait(0.35)
+        e = b.ev(etat)
+        r.check('etape 2 : le programme, deja pret ; un double clic n\'enregistre pas', e == {
+            'page': 2, 'titre': 'Contrôle de Mathématiques', 'bas': ['Retour', 'Mettre au planning'], 'tient': True}
+            and not plan(b).get('exams'), e)
+        r.check('le programme mene au jour du controle', len(pg.lignes()) == 3 and nb(text(b, F + '.xc-jour')) ==
+                'Jeu. 14 janvier\nContrôle · dans 10 jours · 10:00' and nb(text(b, F + '[data-x=total]')) == '2h en tout',
+                [text(b, F + '.xc-jour'), text(b, F + '[data-x=total]')])
+        r.check('les reglages fins sont replies', b.ev(
+            "Array.from(document.querySelectorAll('dialog[open] details')).map(function(d){return [d.open,"
+            "d.querySelector('summary').innerText.replace(/\\s+/g,' ').trim()];})") == [
+                [False, 'Ce qui peut tomber facultatif'], [False, 'Durée et jours 45 min']])
+        b.shot('controles-12-programme')
+        click(b, F + '[data-x=retour]')
+        b.wait(0.1)
+        r.check('« Retour » garde ce qui est choisi', b.ev(etat)['page'] == 1 and b.ev(
+            "(function(){var e=document.querySelector('dialog[open] form').elements;return [e.subject.value,e.date.value];})()")
+            == ['Mathématiques', '2027-01-14'])
+        click(b, F + '[data-page="2"]')
+        b.wait(0.1)
+        r.check('l\'onglet « Programme » y ramene', b.ev(etat)['page'] == 2)
+        click(b, F + '[data-n="1"]')
+        b.wait(0.1)
+        r.check('une seance de plus d\'un toucher', len(pg.lignes()) == 4 and text(b, F + '[data-x=n]') == '4', pg.lignes())
+        click(b, F + '[data-x=chap] summary')
+        b.wait(0.3)
+        fill(b, F + '[name="topic"]', 'Fonctions\nSuites')
+        b.wait(0.1)
+        r.check('chapitres : chaque seance sait quoi revoir', sum('Fonctions' in x[3] for x in pg.lignes()) == 2 and
+                text(b, F + '[data-x=chap-v]') == 'Fonctions, Suites', pg.lignes())
+        click(b, F + '[data-x=reg] summary')
+        b.wait(0.3)
+        r.check('un seul reglage deplie a la fois', b.ev(
+            "Array.from(document.querySelectorAll('dialog[open] details')).map(function(d){return d.open;})") == [False, True])
+        r.check('... et visible en entier', b.ev(
+            "document.querySelector('dialog[open] [data-x=offs]').getBoundingClientRect().bottom<="
+            "document.querySelector('dialog[open] .dlg-actions').getBoundingClientRect().top+1"))
+        pg.suite()
+        r.check('enregistre : 4 seances et 2 chapitres', len(pg.revisions()) == 4 and
+                plan(b)['exams'][0]['chap'] == ['Fonctions', 'Suites'] and not has(b, 'dialog[open]'), plan(b)['exams'])
+
+        print('[L\'heure, et modifier]')
+        pg.modifie()
+        e = b.ev(etat)
+        r.check('modifier : deux onglets, « Enregistrer » partout', e['bas'] == ['Annuler', 'Enregistrer'] and
+                e['titre'] == 'Contrôle de Mathématiques' and not has(b, F + '.xc-tabs i'), e)
+        click(b, F + '[data-x=heure]')
+        b.wait(0.1)
+        click(b, F + '[name=timed]')
+        b.wait(0.1)
+        r.check('l\'heure se change, et s\'enleve', text(b, F + '[data-x=heure]') == 'Ajouter une heure')
+        pg.suite()
+        r.check('... enregistre des la premiere page, sans toucher aux seances', plan(b)['exams'][0]['start'] is None and
+                len(pg.revisions()) == 4 and not has(b, 'dialog[open]'), plan(b)['exams'])
+
+    print('[Un controle sans aucune seance]')
+    with Page(lycee(exams=[controle(date='2027-01-14')])) as pg:
+        b = pg.b
+        pg.fiche()
+        r.check('la fiche le dit, avec un bouton', 'Aucune séance prévue.' in text(b, 'dialog[open]') and
+                text(b, F + '[data-x=prog]') == 'Prévoir des séances', text(b, 'dialog[open]'))
+        click(b, F + '[data-x="edit"]')
+        b.until("!!document.querySelector('dialog[open] [name=subject]')", 3)
+        fill(b, F + '[name="topic"]', 'Suites')
+        pg.suite()
+        r.check('changer un detail n\'ajoute rien tout seul', plan(b)['exams'][0]['chap'] == ['Suites'] and not pg.revisions(),
+                pg.revisions())
+        pg.fiche()
+        click(b, F + '[data-x=prog]')
+        b.until("!!document.querySelector('dialog[open] [name=subject]')", 3)
+        b.wait(0.1)
+        r.check('« Prévoir des séances » : le programme est deja la', b.ev(etat)['page'] == 2 and len(pg.lignes()) == 3 and
+                not pg.revisions(), pg.lignes())
+        pg.suite()
+        r.check('... un bouton, et elles sont au planning', pg.revisions() == {
+            7: ('01-07', '18:05'), 3: ('01-11', '17:30'), 1: ('01-13', '14:00')}, pg.revisions())
+        pg.fiche()
+        r.check('le bouton laisse la place aux seances', not has(b, F + '[data-x=prog]') and has(b, F + '.ex-list li'))
+    with Page(lycee(exams=[controle(date='2027-01-04')])) as pg:
+        pg.fiche()
+        r.check('le jour meme : trop tard, pas de bouton', not has(pg.b, F + '[data-x=prog]'), text(pg.b, 'dialog[open]'))
+
+    print('[Sans emploi du temps]')
+    with Page(lycee(timetable=None)) as pg:
+        b = pg.b
+        click(b, P + '[data-act="exAdd"]')
+        b.wait(0.2)
+        j = b.ev("Array.from(document.querySelectorAll('dialog[open] [data-day]')).map(function(x){return x.dataset.day.slice(5);})")
+        r.check('les six prochains jours sont proposes, sans le dimanche', j == [
+            '01-05', '01-06', '01-07', '01-08', '01-09', '01-11'] and not has(b, F + '[data-sub]'), j)
+        fill(b, F + '[name="subject"]', 'Droit')
+        click(b, F + '[data-day="2027-01-11"]')
+        pg.enregistre()
+        r.check('deux choix, et c\'est note', [(x['subject'], x['date']) for x in plan(b)['exams']] == [('Droit', '2027-01-11')],
+                plan(b).get('exams'))
+
+    for lang, tel in (('fr', (390, 844)), ('en', (360, 740))):
+        print('[Telephone, %s]' % lang)
+        with Page(tel=True, lang=lang) as pg:
+            b = pg.b
+            b.mobile(*tel)
+            b.wait(0.2)
+            click(b, P + '[data-act="exAdd"]')
+            b.wait(0.5)
+            r.check('etape 1 : rien ne depasse, le bouton est visible', b.ev(
+                "(function(){var d=document.querySelector('dialog[open]');return d.scrollWidth<=d.clientWidth&&"
+                "d.querySelector('[type=submit]').getBoundingClientRect().bottom<=innerHeight;})()"))
+            click(b, F + '[data-sub="Physique-Chimie"]')
+            b.ev("document.querySelectorAll('dialog[open] [data-day]')[2].click();true")
+            pg.suite()
+            e = b.ev(etat)
+            r.check('etape 2 : tout tient sans defiler', e['page'] == 2 and e['tient'], e)
+            petits = b.ev("Array.from(document.querySelectorAll('dialog[open] button,dialog[open] summary')).filter(function(x){"
+                          "var q=x.getBoundingClientRect();return q.height&&q.height<36;}).map(function(x){return x.innerText;})")
+            r.check('tout se touche facilement', not petits, petits)
+            if lang == 'en':
+                r.check('en anglais', e['titre'] == 'Physique-Chimie test' and e['bas'] == ['Back', 'Add to schedule'] and
+                        'What it covers' in text(b, F + 'form') and 'in total' in text(b, F + 'form'), e)
+            b.shot('controles-13-tel-' + lang)
 
 b = type('Fin', (), {'errors': errs})()
 n = r.end(b)

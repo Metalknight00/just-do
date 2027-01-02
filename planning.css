@@ -565,7 +565,6 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
 .pl-day > * { min-width: 0; }
 .pl-side { display: contents; }
 .pl-day-head { display: flex; align-items: center; gap: 12px; padding: 0 4px; }
-.pl-day-head > div:first-child { flex: 1; min-width: 0; }
 .pl-day-head h3 { font-size: 18px; font-weight: 760; letter-spacing: -.01em; }
 .pl-day-head p { margin-top: 1px; color: var(--mut); font-size: 13px; }
 .pl-ring {
@@ -713,9 +712,6 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
 .pl-task.is-done .pl-task-t { color: #9fe8be; background-size: 100% 1.5px; }
 .pl-task.is-struck { opacity: .55; }
 .pl-task.is-struck .pl-task-t { color: var(--mut); background-size: 100% 1.5px; }
-.pl-strike { width: 34px; height: 34px; border-color: transparent; color: #6f6f80; }
-.pl-strike[aria-pressed="true"] { color: var(--txt); border-color: var(--line2); }
-.pl-strike svg { width: 16px; height: 16px; }
 
 /* Bouton Focus : lance le Pomodoro sur ce creneau */
 .pl-focus {
@@ -865,15 +861,8 @@ textarea.pl-input { resize: vertical; line-height: 1.45; }
   .pl-gap button:hover { color: #f3dca0; background: var(--pg-d); }
 }
 
-/* ordinateur : la suite a gauche, maintenant et a faire a droite */
-@media (min-width: 1000px) {
-  .pl-day { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-auto-flow: dense; gap: 16px 26px; align-items: start; }
-  .pl-day > * { grid-column: 1 / -1; }
-  .pl-day > .pl-side { display: grid; grid-column: 2; gap: 16px; }
-  .pl-day > .pl-side:empty { display: none; }
-  .pl-day > .pl-flow { grid-column: 1; }
-  .pl-day > .pl-side:empty + .pl-flow { grid-column: 1 / -1; }
-}
+/* la mise en page (maintenant et les importantes, puis deux colonnes) est
+   dans plan-jour.css */
 
 
 /* ---------- 9. Vue Semaine : plan-semaine.css ---------- */
@@ -1342,8 +1331,7 @@ html.perf-mode .pl-task-t { transition: none; }
 .pl-lhint, .pl-lwin { display: flex; align-items: center; gap: 8px; margin: 0 4px; font-size: 13px; line-height: 1.45; }
 .pl-lhint { color: var(--mut); }
 .pl-lhint svg { flex: none; width: 15px; height: 15px; color: var(--pg); fill: currentColor; stroke: none; }
-.pl-lwin { font-size: 15px; font-weight: 650; color: #9fe8be; animation: plInU .5s var(--out) backwards; }
-.pl-lwin svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pl-lwin { font-size: 15px; font-weight: 650; animation: plInU .5s var(--out) backwards; }
 .pl-li.is-new { animation: plNew .9s var(--out) backwards; }
 @keyframes plNew {
   0% { opacity: 0; transform: translateY(-8px); }
@@ -1589,13 +1577,6 @@ html.perf-mode .pl-task-t { transition: none; }
 .pl-exoffs .pl-cat { --c: var(--pg); }
 .pl-exoffs .pl-cat span::before { display: none; }
 .pl-extime { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 46px; margin-top: 8px; }
-.pl-explan {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border: 1px solid rgba(212, 175, 90, .22);
-  border-radius: 14px;
-  background: rgba(212, 175, 90, .05);
-}
 .ex-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: 8px; }
 .ex-row > span { color: var(--mut); font-size: 13px; font-weight: 600; }
 .ex-row .pl-cat span { padding: 7px 11px; }
@@ -1604,41 +1585,6 @@ html.perf-mode .pl-task-t { transition: none; }
 .ex-step button:disabled { opacity: .3; }
 .ex-step button:active:not(:disabled) { background: rgba(255, 255, 255, .1); }
 .ex-step b { min-width: 26px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
-.pl-explan ul {
-  list-style: none;
-  max-height: 288px;
-  margin-top: 10px;
-  border-top: 1px solid var(--line);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.pl-explan li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 1px 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 13.5px;
-}
-.pl-explan li:last-child { border-bottom: 0; }
-.pl-explan li b { font-weight: 680; }
-.pl-explan li span { font-variant-numeric: tabular-nums; }
-.pl-explan li small { margin-left: auto; color: var(--mut); font-size: 12px; }
-.pl-explan li i { flex: 1 0 100%; color: #c4c6d4; font-size: 12.5px; font-style: normal; line-height: 1.4; }
-.pl-explan li.is-done, .pl-explan li.is-done i { color: #9fe8be; }
-.pl-explan li em { color: #e7a35c; font-size: 12px; font-style: normal; font-weight: 650; }
-.pl-explan .pl-mini[hidden] { display: none; }
-.pl-explan summary {
-  min-height: 34px;
-  margin-top: 6px;
-  color: var(--mut);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 34px;
-  cursor: pointer;
-}
-.pl-explan summary:hover { color: var(--txt); }
 .pl-exdlg .dlg-actions {
   position: sticky;
   bottom: 0;

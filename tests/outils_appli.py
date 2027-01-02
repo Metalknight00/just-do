@@ -153,6 +153,12 @@ class Appli:
         est charge : on lisait alors l'etat d'avant."""
         return self.b or self.nav
 
+    def pose(self, sec=5):
+        """Attend la fin des mouvements d'arrivee (pas ceux qui bouclent) : sur un
+        PC charge, une mesure prise trop tot voit un element encore en route."""
+        return self.b.until("document.getAnimations().every(x=>x.playState!=='running'||"
+                            "x.effect.getTiming().iterations===Infinity)", sec)
+
     def passe(self, sec):
         self.ici.ev("localStorage.setItem('__plus',String(%d+Number(localStorage.getItem("
                     "'__plus')||0)));true" % round(sec * 1000))

@@ -183,6 +183,7 @@
   document.addEventListener('touchstart', (e) => {
     track = false;
     if (!MQ.matches || !appOn() || dlgOpen()) return;
+    if (document.documentElement.classList.contains('mn-on')) return;     /* mode minimal : pas d'onglets */
     if (e.touches.length !== 1) return;
     const t = e.touches[0];
     if (t.clientX < 28 || t.clientX > window.innerWidth - 28) return;

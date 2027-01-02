@@ -1,9 +1,9 @@
 /* ====================================================================
-   Just do - Service Worker (v1.15.0)
+   Just do - Service Worker (v1.19.0)
    Réseau d'abord : on demande toujours le fichier au serveur,
    la copie du cache ne sert que hors ligne.
    ==================================================================== */
-const CACHE_NAME = 'justdo-cache-v1.15.0-r1';
+const CACHE_NAME = 'justdo-cache-v1.19.0-r1';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,9 @@ const ASSETS = [
   './planning.css',
   './plan-semaine.css',
   './plan-reglages.css',
+  './plan-jour.css',
+  './plan-controle.css',
+  './recompense.css',
   './accueil.css',
   './maj.css',
   './voeu.css',
@@ -24,6 +27,8 @@ const ASSETS = [
   './amis.css',
   './cartes.css',
   './anim.css',
+  './minimal.css',
+  './survols.css',
   './loader.js',
   './serie.js',
   './app.js',
@@ -45,12 +50,18 @@ const ASSETS = [
   './motiver.js',
   './progres.js',
   './rangs.js',
+  './jours.js',
   './compte.js',
   './plan-idees.js',
   './plan-semaine.js',
   './plan-reglages.js',
+  './plan-jour.js',
+  './plan-controle.js',
+  './plan-reprise.js',
+  './recompense.js',
   './planning.js',
   './bilan.js',
+  './minimal.js',
   './accueil.js',
   './maj.js',
   './rebours.js',

@@ -292,7 +292,7 @@ if partie(1):
             "return String(n).padStart(2,'0');};return d.getFullYear()+'-'+"
             "p(d.getMonth()+1)+'-'+p(d.getDate());})()") in m.get('days', {}))
         r.check('bouton « Rappels » aussi dans la liste',
-                has(b, '#plan-view .pl-export-row [data-act="remind"]'))
+                has(b, '#plan-view .dj-menu [data-act="remind"]'))
 
         print('[Appli ouverte : elle prend le relais si rien n\'arrive]')
         b.ev("localStorage.removeItem('justdo-plan-remind-log');"
@@ -549,7 +549,7 @@ if partie(4):
         n = push(base)
         r.check('sans compte : le titre vient de l\'appareil', n['t'] == 'Révisions maths', n)
         r.check('texte : quand, et de quand a quand', n['o'].get('body', '').endswith(
-            hhmm + ' → ' + fin) or 'Depuis' in n['o'].get('body', ''), n['o'].get('body'))
+            hhmm + ' → %02d:%02d' % divmod((debut + 60) % 1440, 60)) or 'Depuis' in n['o'].get('body', ''), n['o'].get('body'))
         r.check('bouton « Lancer un Pomodoro »', [a['title'] for a in n['o'].get(
             'actions', [])] == ['Lancer un Pomodoro'])
         r.check('elle sonne, avec l\'icone de la barre d\'etat',

@@ -11,6 +11,9 @@
    - invitation : le lien ...?ami=CODE ouvert par quelqu'un de nouveau.
    Le serveur ne garde que la semaine en cours, un oui / non par jour :
    supabase/amis-semaine.sql. Sans cette fonction, l'objectif reste cache.
+   v1.19.0 : une etoile pour les journees reussies (jours.js), la encore un
+   oui / non par jour, jamais le nom des taches ; chacun peut le refuser
+   (supabase/journees-amis.sql). Sans cette fonction, pas d'etoiles.
    ========================================================================== */
 (function () {
   const K = 'justdo-amis-semaine';     /* derniere reponse du serveur, pour ce compte */
@@ -30,7 +33,10 @@
       left: 'encore {n} jours', last: 'dernier jour',
       you: 'Toi', someone: 'Ton ami', more: 'et {n} autres', more1: 'et 1 autre',
       sum: 'Total de la semaine',
-      st: { on: 'fait', off: 'rien ce jour-là', now: 'pas encore fait', next: 'à venir', out: 'avant votre amitié' },
+      st: { on: 'fait', win: 'journée réussie', off: 'rien ce jour-là', now: 'pas encore fait', next: 'à venir', out: 'avant votre amitié' },
+      star: 'L\'étoile, c\'est une journée réussie : les tâches importantes sont faites.', all: 'Voir mes amis',
+      voirT: 'Tes amis voient tes journées réussies', voirS: 'Juste oui ou non, jamais le nom de tes tâches.',
+      voir1: 'Activé', voir0: 'Désactivé', net: 'Pas de réponse du serveur. Réessaie plus tard.',
       none: 'Personne n\'a encore commencé aujourd\'hui. Lance le mouvement.',
       one: '{a} a déjà fait sa journée. À toi.',
       two: '{a} et {b} ont déjà fait leur journée. À toi.',
@@ -71,7 +77,10 @@
       left: '{n} days left', last: 'last day',
       you: 'You', someone: 'Your friend', more: 'and {n} more', more1: 'and 1 more',
       sum: 'Week total',
-      st: { on: 'done', off: 'nothing that day', now: 'not done yet', next: 'to come', out: 'before you were friends' },
+      st: { on: 'done', win: 'day won', off: 'nothing that day', now: 'not done yet', next: 'to come', out: 'before you were friends' },
+      star: 'A star is a day won: the important tasks are done.', all: 'See my friends',
+      voirT: 'Your friends can see the days you win', voirS: 'Just yes or no, never the names of your tasks.',
+      voir1: 'Enabled', voir0: 'Disabled', net: 'The server did not answer. Try again later.',
       none: 'Nobody has started today. Get things moving.',
       one: '{a} already did today. Your turn.',
       two: '{a} and {b} already did today. Your turn.',
@@ -131,8 +140,18 @@
     return b;
   }
 
+  /* mes journees reussies de la semaine, pareil */
+  function gagnes(W) {
+    const J = window.JustDoJours;
+    let b = 0;
+    for (let i = 0; J && i <= dow(); i++) if (J.reussie(key(addD(W, i)))) b |= 1 << i;
+    return b;
+  }
+
   /* ---------- Echange avec le serveur ---------- */
-  /* { uid, at, week, sent, mine, people: [{ id, n, since, seen, streak, week, days }], won, off } */
+  /* { uid, at, week, sent, mine, people: [{ id, n, since, seen, streak, week, days, wins }], won, off,
+       g : mes journees reussies deja envoyees ; vus : mes amis les voient ;
+       sans : depuis quand le serveur ne les connait pas (0 : il les connait) } */
   function read() {
     const u = me();
     try {
@@ -155,19 +174,25 @@
     const W = monday();
     const wk = key(W);
     const d = mine(W);
+    const g = c && c.sans === 0 && c.vus === false ? null : gagnes(W);      /* refuse : rien n'est envoye */
     if (c && !force) {
       const age = Math.abs(Date.now() - c.at);
       if (age < (c.off ? 24 : c.people.length ? 0 : 6) * HOUR) return Promise.resolve();
       /* liste gardee par une version d'avant : sans de quoi motiver un ami */
       const old = c.people.some((p) => !p.id);
-      if (!old && c.week === wk && !(d & ~c.sent) && age < HOUR / 6) return Promise.resolve();
+      if (!old && c.week === wk && !(d & ~c.sent) && (c.sans || c.g === g) && age < HOUR / 6) return Promise.resolve();
     }
-    busy = B.rpc('fr_week', { p_start: wk, p_days: d }).then((rows) => {
+    /* un serveur qui ne connait pas encore les journees reussies : la semaine
+       comme avant, et on lui redemande le lendemain */
+    const avant = (t) => B.rpc('fr_week', { p_start: wk, p_days: d }).then((l) => [l, t]);
+    busy = (c && c.sans && Math.abs(Date.now() - c.sans) < 24 * HOUR ? avant(c.sans)
+      : B.rpc('fr_week_wins', { p_start: wk, p_days: d, p_wins: g }).then((l) => [l, 0],
+        (e) => { if (e && e.status === 404) return avant(Date.now()); throw e; })).then(([rows, sans]) => {
       const l = Array.isArray(rows) ? rows : [];
       const m = l.find((x) => x.is_me) || {};
-      return { mine: m.week_start === wk ? m.days | 0 : 0, sent: d,
+      return { mine: m.week_start === wk ? m.days | 0 : 0, sent: d, g: g, sans: sans, vus: m.wins != null,
         people: l.filter((x) => !x.is_me).map((x) => ({ id: String(x.user_id || ''), n: String(x.pseudo || '').trim().slice(0, 40),
-          since: ms(x.since), seen: ms(x.seen_at), streak: x.streak | 0, week: x.week_start || '', days: x.days | 0 })) };
+          since: ms(x.since), seen: ms(x.seen_at), streak: x.streak | 0, week: x.week_start || '', days: x.days | 0, wins: x.wins | 0 })) };
     }, (e) => (e && e.status === 404 ? { off: true, people: [], sent: 0, mine: 0 } : null)).then((r) => {
       busy = null;
       const now = me();
@@ -214,13 +239,14 @@
        impossible : il ne compte plus tant qu'il n'est pas revenu */
     const old = addD(W, -7);
     const list = c.people.filter((p) => p.seen >= old || p.since >= old).map((p) => ({
-      name: p.n || L.someone, from: Math.min(t, Math.max(0, p.since ? rank(p.since, W) : 0)), days: daysOf(p, W, wk)
+      name: p.n || L.someone, from: Math.min(t, Math.max(0, p.since ? rank(p.since, W) : 0)), days: daysOf(p, W, wk),
+      wins: p.week === wk ? p.wins : 0
     }));
     if (!list.length) return { alone: true };
     /* premiere semaine ensemble : elle commence le jour de l'amitie */
     const rows = [{ me: true, name: L.you, from: Math.min.apply(null, list.map((x) => x.from)),
-      days: mine(W) | (c.week === wk ? c.mine : 0) }].concat(list);
-    const s = { week: wk, today: t, count: 0, goal: 0, best: 0, max: 0, from: rows[0].from };
+      days: mine(W) | (c.week === wk ? c.mine : 0), wins: c.sans === 0 ? gagnes(W) : 0 }].concat(list);
+    const s = { week: wk, today: t, count: 0, goal: 0, best: 0, max: 0, from: rows[0].from, vus: c.sans === 0 ? c.vus : null };
     rows.forEach((x) => {
       x.n = ones(x.days >> x.from);
       x.now = !!(x.days >> t & 1);
@@ -249,6 +275,7 @@
   }
 
   /* ---------- Rendu ---------- */
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
   function table(rows, t) {
     const L = T();
     const W = monday();
@@ -260,20 +287,30 @@
       '<th scope="col" aria-label="' + esc(L.sum) + '"></th></tr></thead><tbody>' + rows.map((x) => '<tr' + (x.me ? ' class="me"' : '') +
         '><th scope="row">' + esc(x.name) + '</th>' + ds.map((i) => {
           const st = i < x.from ? 'out' : x.days >> i & 1 ? 'on' : i < t ? 'off' : i === t ? 'now' : 'next';
-          return '<td><i class="am-d ' + st + '" role="img" aria-label="' + esc(L.st[st]) + '"></i></td>';
+          const win = st === 'on' && x.wins >> i & 1;
+          return '<td><i class="am-d ' + st + (win ? ' win' : '') + '" role="img" aria-label="' + esc(L.st[win ? 'win' : st]) + '">' +
+            (win ? STAR : '') + '</i></td>';
         }).join('') + '<td class="am-s">' + ones(x.days >> x.from) + '</td></tr>').join('') + '</tbody></table>';
   }
   const bar = (s) => '<span class="am-bar"><i style="width:' + Math.min(100, Math.round(s.count / s.goal * 100)) + '%"></i></span>';
   const btn = (act, cls, label) => '<button type="button" class="' + cls + '" data-am="' + act + '">' + esc(label) + '</button>';
 
-  /* l'objectif de la semaine, en haut de l'onglet Amis (classement.js) */
-  function weekHtml() {
+  /* mes amis voient mes journees reussies : oui ou non, pour tout le compte */
+  const voirHtml = (v) => {
+    const L = T();
+    return '<div class="am-voir"><div><b>' + esc(L.voirT) + '</b><small>' + esc(L.voirS) + '</small></div>' +
+      '<button type="button" class="st-toggle-btn' + (v ? ' is-on' : '') + '" data-am="voir" aria-pressed="' + v + '" aria-label="' +
+      esc(L.voirT) + '">' + esc(v ? L.voir1 : L.voir0) + '</button></div>';
+  };
+  /* l'objectif de la semaine, en haut de l'onglet Amis (classement.js) ;
+     sobre : dans la page du mode minimal (minimal.js) */
+  function weekHtml(sobre) {
     const s = circle();
     const L = T();
     if (!s) return '';
     if (s.alone) {
       return '<section class="am-w am-quiet"><p class="am-line">' + esc(L.quiet) + '</p><div class="am-acts">' +
-        btn('push', 'primary', L.push) + '</div></section>';
+        btn('push', sobre ? 'ghost' : 'primary', L.push) + (sobre ? btn('open', 'mn-l', L.all) : '') + '</div></section>';
     }
     const n = s.rows.length;
     const left = 7 - s.today;
@@ -285,11 +322,13 @@
       '<p class="am-n"><b>' + s.count + '</b> ' + esc((s.count > 1 ? L.of : L.of1).replace('{g}', s.goal)) +
       '<small>, ' + esc((L.by[n] || L.byN.replace('{n}', n)) + since) + '</small></p>' + bar(s) +
       '<p class="am-line">' + esc(line(s)) + '</p><div class="am-acts">' +
-      (s.rows[0].now ? '' : btn('go5', 'primary', L.go5)) +
-      btn('push', s.rows[0].now ? 'primary' : 'ghost', s.won ? L.cheer : L.push) + '</div></div>' +
+      (sobre || s.rows[0].now ? '' : btn('go5', 'primary', L.go5)) +
+      btn('push', s.rows[0].now && !sobre ? 'primary' : 'ghost', s.won ? L.cheer : L.push) +
+      (sobre ? btn('open', 'mn-l', L.all) : '') + '</div></div>' +
       '<div class="am-r">' + table(s.rows.slice(0, ROWS), s.today) +
       (hidden > 0 ? '<p class="am-more">' + esc(hidden > 1 ? L.more.replace('{n}', hidden) : L.more1) + '</p>' : '') + '</div>' +
-      '<p class="am-rule">' + esc(L.rule + (s.goal < n * GOAL ? L.ruleS : L.rule5)) + '</p></section>';
+      (sobre ? '' : '<p class="am-rule">' + esc(L.rule + (s.goal < n * GOAL ? L.ruleS : L.rule5) +
+        (s.rows.some((x) => x.wins & x.days) ? ' ' + L.star : '')) + '</p>' + (s.vus == null ? '' : voirHtml(s.vus))) + '</section>';
   }
   /* la meme chose en une ligne, sur l'accueil */
   function homeHtml() {
@@ -398,6 +437,26 @@
       .sort((a, b) => a.on - b.on || a.name.localeCompare(b.name));
   }
   const push = () => (window.JustDoMotiver ? window.JustDoMotiver.open(message) : message());
+  /* personne encore : pas de compte, ou pas d'ami (minimal.js) */
+  function nobody() {
+    const c = read();
+    return !me() || (!!c && !c.off && !c.people.length);
+  }
+  /* non : le serveur efface tout de suite les journees reussies qu'il gardait */
+  function voir(b) {
+    const c = read();
+    if (!c) return;
+    b.disabled = true;
+    window.JustDoBoard.rpc('fr_wins_on', { p_on: !c.vus }).then((v) => {
+      const k = read();
+      if (!k) return;
+      k.vus = v === true;
+      k.g = null;
+      put(K, JSON.stringify(k));
+      told();
+      if (k.vus) sync(true);
+    }).catch(() => { b.disabled = false; window.jdToast(T().net); });
+  }
   /* un texte a envoyer soi-meme */
   function message() {
     const s = circle();
@@ -415,6 +474,7 @@
     const a = b.dataset.am;
     if (a === 'open') open();
     else if (a === 'push') push();
+    else if (a === 'voir') voir(b);
     else if (a === 'join') join();
     else if (a === 'hide') {
       put(KHIDE, pend());
@@ -435,5 +495,5 @@
   document.addEventListener('justdo:entry', soon);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); });
 
-  window.JustDoAmis = { weekHtml, homeHtml, demoHtml, inviteHtml, invited, arriving, welcome, agreed, people, join, sync, forget };
+  window.JustDoAmis = { weekHtml, homeHtml, demoHtml, inviteHtml, invited, arriving, welcome, agreed, people, join, sync, forget, nobody };
 })();

@@ -60,6 +60,9 @@ try:
     b.ev("localStorage.clear();localStorage.setItem('justdo-lang','fr');"
          "localStorage.setItem('justdo-seen-version','9.9.9');true")
     b.reload()
+    ok = b.until("!!document.querySelector('#dp-ov .mn-choix')", 12)
+    r.check('avant tout : simple ou complet', ok)
+    click(b, '#dp-ov [data-mode="tout"]')
     ok = b.until("!!document.querySelector('#voeu-ov textarea.voeu-in')", 12)
     r.check('etape 1 : le voeu', ok)
     r.check('« etape 1 sur 3 »',
@@ -200,9 +203,13 @@ try:
     b.wait(0.5)
 
     print('[Planifier : Si… alors…, Focus, agenda]')
-    b.ev("""(function(){
+    # un pomodoro hier : sans lui, la page propose de repartir doucement
+    b.ev("""(function(k){
+      var by = {}; by[k(-1)] = 1; by[k(0)] = 2;
+      localStorage.setItem('justdo-pomo-stats', JSON.stringify({ sessions: 3,
+        totalMinutes: 75, byDay: by }));
       var d = new Date();
-      var dw = (d.getDay() + 6) % 7;
+      var dw = (d.getDay() + 6) %% 7;
       var R = [[], [], [], [], [], [], []];
       R[dw] = [{ id: 's-phys', type: 'prod', title: 'Révisions physique',
         start: 960, end: 1020 }];
@@ -210,7 +217,7 @@ try:
         updated: Date.now(), config: {}, timetable: null, routine: R, agenda: {},
         overrides: {}, done: {}, view: 'day' }));
       return true;
-    })()""")
+    })(%s)""" % KEY)
     b.reload()
     b.wait(1.5)
     b.ev("(function(){var o=document.querySelector('.bl');"

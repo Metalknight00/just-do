@@ -588,6 +588,8 @@ if partie(5):
     print('[Premier lancement : la premiere victoire en 5 minutes]')
     with Page('home', depart=False) as pg:
         b = pg.b
+        r.check('simple ou complet ?', b.until("!!document.querySelector('#dp-ov.show .mn-choix')", 8))
+        pg.clic('#dp-ov [data-mode="tout"]', 0.6)
         r.check('etape 1 : le voeu', b.until("!!document.getElementById('voeu-ov')", 8) and
                 'Étape 1 sur 3'.lower() in text(b, '#voeu-ov .voeu-kicker').lower())
         pg.clic('#voeu-ov [data-later]', 0.8)

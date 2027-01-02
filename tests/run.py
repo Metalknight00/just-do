@@ -39,6 +39,7 @@ ANCIENNES = {
     'version-1.11.0': ('1.11.0', 'c102a5f', 'JUSTDO_V1110_URL'),
     'version-1.12.0': ('1.12.0', '636a669', 'JUSTDO_V1120_URL'),
     'version-1.13.0': ('1.13.0', '6bc64ac', 'JUSTDO_V1130_URL'),
+    'version-1.15.0': ('1.15.0', 'ee47882', 'JUSTDO_V1150_URL'),
 }
 
 
@@ -84,6 +85,10 @@ def old_copy(version, commit):
     d = tempfile.mkdtemp(prefix='justdo-v%s-' % version.replace('.', ''))
     kw = {'filter': 'data'} if hasattr(tarfile, 'data_filter') else {}
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        # a la date d'aujourd'hui : Windows efface du dossier temporaire ce
+        # qui a plus de 7 jours, meme au milieu des tests
+        for m in t.getmembers():
+            m.mtime = time.time()
         t.extractall(d, **kw)
     return d
 

@@ -74,6 +74,7 @@
 
   /* l'app est affichee et rien d'autre n'est ouvert par-dessus */
   function canShow() {
+    if (document.documentElement.classList.contains('mn-on')) return false;     /* mode minimal */
     var app = document.getElementById('app');
     if (!app || app.classList.contains('hidden')) return false;
     var ls = document.getElementById('lang-screen');

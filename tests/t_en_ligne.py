@@ -264,8 +264,8 @@ try:
     m.ev("localStorage.setItem('justdo-lang','fr');"
          "localStorage.setItem('justdo-seen-version','9.9.9');true")
     m.reload()
-    r.check('Tel : premier lancement guide (le voeu)', m.until(
-        "!!document.querySelector('#voeu-ov textarea')", 12))
+    r.check('Tel : premier lancement guide (simple ou complet)', m.until(
+        "!!document.querySelector('#dp-ov .mn-choix')", 12))
     m.ev("localStorage.setItem('justdo-depart',JSON.stringify({done:true,"
          "goal:null}));" + DEPART_FAIT + "true")
     m.reload()

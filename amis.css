@@ -81,6 +81,13 @@
 .am-d.now { border: 2px dashed rgba(240, 194, 90, .75); }
 .am-d.next, .am-d.out { background: radial-gradient(circle, rgba(255, 255, 255, .22) 2px, transparent 2.5px); }
 .am-d.out { opacity: .35; }
+/* journee reussie : une etoile, pour se lire aussi sans les couleurs */
+.am-d.win { width: 25px; height: 25px; margin: -4px; background: none; box-shadow: none; }
+.am-d svg { display: block; width: 100%; height: 100%; fill: #f0c95e; stroke: #fff3cf; stroke-width: 1; stroke-linejoin: round; filter: drop-shadow(0 0 5px rgba(240, 194, 90, .45)); }
+.am-voir { display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; padding-top: 14px; border-top: 1px solid rgba(240, 194, 90, .2); }
+.am-voir b { display: block; font-size: 14.5px; font-weight: 700; }
+.am-voir small { display: block; margin-top: 2px; color: var(--mut); font-size: 13px; line-height: 1.4; }
+.am-voir button { flex: none; min-height: 44px; }
 .am-more { margin-top: 4px; font-size: 13px; color: var(--mut); }
 .am-demo {
   margin: 4px 0 16px;
@@ -92,7 +99,7 @@
 .am-quiet { gap: 0; }
 @media (min-width: 1000px) {
   .am-w { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; padding: 20px 22px; }
-  .am-w .am-rule { grid-column: 1 / -1; }
+  .am-w :is(.am-rule, .am-voir) { grid-column: 1 / -1; }
   .am-quiet { grid-template-columns: 1fr; }
   .lb-fr > .am-demo { max-width: 460px; }
 }

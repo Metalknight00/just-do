@@ -134,6 +134,10 @@ try:
     b.shot('tel-06-mois')
     click(b, '#plan-view [data-act="view"][data-v="day"]')
     b.wait(0.6)
+    # tard le soir, tous les creneaux du jour sont ranges sous « Plus tôt »
+    if not vis(b, '#plan-view [data-act="slot"]'):
+        click(b, '#plan-view [data-act="past"]')
+        b.wait(0.4)
     click(b, '#plan-view [data-act="slot"]')
     b.wait(0.7)
     r.check('fenetre du creneau en feuille du bas', b.ev(

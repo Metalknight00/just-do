@@ -1,7 +1,7 @@
 'use strict';
 
 /* ==========================================================================
-   Just do - Accueil : ecran d'applications (v1.15.0)
+   Just do - Accueil : ecran d'applications (v1.19.0)
    Tuile Discord seulement si un lien est defini dans app.js.
    ========================================================================== */
 (function () {
@@ -38,6 +38,7 @@
       nowLab: 'En ce moment', nextLab: 'Ensuite', startLab: 'Ta journée commence',
       freeLab: 'Temps libre', endLab: 'Journée terminée',
       endSub: 'Demain se prépare ce soir.',
+      won: 'Journée réussie', tops: ['importante faite', 'importantes faites'], dix: 'suffisent aujourd\'hui',
       until: "jusqu'à ", left: 'encore ', inLab: 'dans ', at: ' à ',
       focus: 'Lancer le focus', openPlan: 'Voir ma journée',
       done: 'validés',
@@ -91,6 +92,7 @@
       nowLab: 'Right now', nextLab: 'Next', startLab: 'Your day starts',
       freeLab: 'Free time', endLab: 'Day done',
       endSub: 'Tomorrow starts tonight.',
+      won: 'You won the day', tops: ['top task done', 'top tasks done'], dix: 'is enough today',
       until: 'until ', left: '', inLab: 'in ', at: ' at ',
       focus: 'Start focus', openPlan: 'See my day',
       done: 'done',
@@ -129,6 +131,8 @@
   const ICO_PLUS = '<path d="M12 5v14M5 12h14"/>';
   const ICO_EXT = '<path d="M7 17L17 7M8 7h9v9"/>';
   const ICO_ARR = '<path d="M5 12h14M13 6l6 6-6 6"/>';
+  const ICO_ETO = '<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor" ' +
+    'stroke="none"/>';
   const ICO_PLAY = '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>';
   const ICO_PAUSE = '<path d="M9 6v12M15 6v12"/>';
   const ICO_BILAN = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
@@ -201,6 +205,7 @@
     } catch (e) { li = null; }
     if (li) {
       if (!li.total) return L.listEmpty;
+      if (li.jour && li.jour.w) return L.won + ' · ' + li.done + '/' + li.total + ' ' + L.listDone;
       if (!li.next) return L.listAll + ' · ' + li.done + '/' + li.total;
       return L.planNext + li.next + ' · ' + li.done + '/' + li.total + ' ' + L.listDone;
     }
@@ -253,7 +258,12 @@
       lab = L.endLab;
       title = L.endSub;
     }
-    const pr = n.progress && n.progress.total
+    /* les importantes du jour d'abord (plan-jour.js), sinon tout le programme */
+    const j = n.jour;
+    const pr = j && j.dix ? '<span class="hm-now-pr is-jour">' + svg(ICO_ETO) + '<span><b>' + j.dix + ' min</b> ' + esc(L.dix) + '</span></span>'
+      : j && (j.ok || j.w) ? '<span class="hm-now-pr is-jour' + (j.w ? ' is-win' : '') + '">' + svg(ICO_ETO) + '<span>' +
+      (j.w ? esc(L.won) : '<b>' + j.f + '/' + j.n + '</b> ' + esc(L.tops[j.n > 1 ? 1 : 0])) + '</span></span>'
+      : n.progress && n.progress.total
       ? '<span class="hm-now-pr">' + n.progress.done + '/' + n.progress.total + ' ' +
         esc(L.done) + '</span>' : '';
     const focus = s && s.focus && n.kind !== 'after'
@@ -479,7 +489,10 @@
   let lastInv = '';
   let lastAmi = '';
   let lastFact = null;
+  const Mn = window.JustDoMinimal;
+  if (!Mn) document.documentElement.classList.remove('mn-on');
   function paintLive(force) {
+    if (Mn && Mn.on()) { Mn.rend(sec); return; }
     const lang = app.lang() === 'en' ? 'en' : 'fr';
     const L = TXT[lang];
     const nb = sec.querySelector('#hm-now-slot');
@@ -631,6 +644,8 @@
   let lastKey = '';
 
   function render() {
+    /* mode minimal (minimal.js) : une autre page, au meme endroit */
+    if (Mn && Mn.on()) { lastKey = ''; Mn.rend(sec); return; }
     const lang = app.lang() === 'en' ? 'en' : 'fr';
     const L = TXT[lang];
     const cs = app.customs();

@@ -1,0 +1,180 @@
+/* ==========================================================================
+   Just do - plan-controle.css (v1.17.0) : noter un controle en deux etapes
+   La fenetre, les onglets du haut, le programme, les reglages replies.
+   ========================================================================== */
+
+/* ---------- 1. Fenetre et etapes ---------- */
+.xc-dlg section[hidden], .xc-dlg .dlg-actions [hidden], .xc-dlg .pl-exrow [hidden],
+.xc-dlg .pl-extime[hidden], .xc-lien[hidden], .xc-jour[hidden] { display: none; }
+.pl-dlg.xc-dlg { width: min(94vw, 540px); }
+.xc-dlg svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.xc-head { flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
+.xc-head h3 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.xc-tabs { display: flex; flex: none; gap: 2px; padding: 3px; border: 1px solid var(--line2); border-radius: 12px; }
+.xc-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  color: var(--mut);
+  font-size: 12.5px;
+  font-weight: 640;
+  transition: background-color .2s, color .2s;
+}
+.xc-tabs span, .xc-tabs i { color: inherit; font-size: inherit; font-weight: inherit; font-style: normal; }
+.xc-tabs i {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .12);
+  font-size: 11px;
+  font-weight: 750;
+}
+.xc-tabs .on { background: rgba(212, 175, 90, .16); color: #f3dca0; }
+.xc-tabs .on i { background: #d4af5a; color: #14100a; }
+.xc-dlg section { animation: xcPage .22s var(--out) backwards; }
+.xc-dlg .dlg-actions { align-items: center; margin-top: 16px; }
+
+
+/* ---------- 2. Matiere et date ---------- */
+.xc-dlg .pl-flab { margin: 16px 0 8px; }
+.xc-dlg .pl-exrow { flex-wrap: wrap; margin: 0 0 8px; padding: 0; overflow: visible; }
+.xc-dlg .pl-exrow > span { flex: 1 0 100%; }
+.xc-dlg .pl-exrow .pl-pill { border-style: solid; }
+.xc-dlg .xc-plus { min-width: 48px; }
+.xc-when { display: flex; align-items: center; justify-content: space-between; gap: 4px 14px; min-height: 40px; }
+.xc-when p { color: #e4e5ee; font-size: 13.5px; font-weight: 620; line-height: 1.4; }
+.xc-lien {
+  flex: none;
+  min-height: 36px;
+  padding: 0 4px;
+  color: #cdb06a;
+  font-size: 13px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-decoration-color: rgba(212, 175, 90, .45);
+  text-underline-offset: 3px;
+}
+.xc-dlg .pl-extime { margin-top: 0; }
+
+
+/* ---------- 3. Le programme ---------- */
+.xc-prog > .ex-row { flex-wrap: nowrap; margin: 0 0 8px; }
+.xc-prog > .ex-row > span { flex: 1; color: var(--txt); font-size: 15px; font-weight: 720; }
+.xc-prog > .ex-row small { margin-left: 9px; color: var(--mut); font-size: 13px; font-weight: 560; }
+.xc-prog .pl-mini[hidden] { display: none; }
+.xc-prog ul {
+  list-style: none;
+  max-height: min(41vh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* a gauche : quand ; a droite : quoi faire. Le trait mene au jour du controle */
+.xc-prog li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  grid-template-areas: "jour quoi reste" "heure quoi reste";
+  gap: 0 14px;
+  align-items: start;
+  padding: 7px 2px 7px 22px;
+  font-size: 13.5px;
+}
+.xc-prog li::before, .xc-prog li::after { content: ""; position: absolute; background: color-mix(in srgb, var(--c) 46%, #17171f); }
+.xc-prog li::before { top: 0; bottom: 0; left: 6px; width: 2px; }
+.xc-prog li:first-child::before { top: 14px; }
+.xc-prog li::after { top: 11px; left: 2px; width: 10px; height: 10px; border: 2px solid var(--panel); border-radius: 50%; background: var(--c); }
+.xc-prog li b { grid-area: jour; font-weight: 660; }
+.xc-prog li span { grid-area: heure; color: #b4b7c6; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.xc-prog li i { grid-area: quoi; color: #dcdee8; font-style: normal; line-height: 1.4; overflow-wrap: anywhere; }
+.xc-prog li small { grid-area: reste; color: var(--mut); font-size: 12px; line-height: 1.6; white-space: nowrap; }
+.xc-prog li em { grid-area: reste; margin-top: 18px; color: #e7a35c; font-size: 12px; font-style: normal; font-weight: 650; }
+.xc-prog li.is-done b, .xc-prog li.is-done i { color: #9fe8be; }
+.xc-prog li.is-done::after { background: var(--g); }
+.xc-prog li.pl-empty { display: block; padding: 10px 2px; }
+.xc-prog li.pl-empty::before, .xc-prog li.pl-empty::after { display: none; }
+.xc-jour {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 12px;
+  padding: 9px 13px;
+  border: 1px solid color-mix(in srgb, var(--c) 42%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+  font-size: 13.5px;
+}
+.xc-jour svg { flex: none; width: 17px; height: 17px; color: color-mix(in srgb, var(--c) 72%, #fff); }
+.xc-jour b { font-weight: 700; white-space: nowrap; }
+.xc-jour span { margin-left: auto; color: #cfd1dd; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+
+
+/* ---------- 4. Ce qui sert rarement : replie ---------- */
+.xc-pli { border-top: 1px solid var(--line); scroll-margin: 20px 0 96px; }
+.xc-pli summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+.xc-pli summary::-webkit-details-marker { display: none; }
+.xc-pli summary b { flex: none; font-size: 13.5px; font-weight: 640; }
+.xc-pli summary small { min-width: 0; margin-left: auto; overflow: hidden; color: var(--mut); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.xc-pli summary svg { flex: none; width: 15px; height: 15px; color: var(--mut); transition: transform .2s var(--ease); }
+.xc-pli[open] summary svg { transform: rotate(90deg); }
+.xc-pli > div { padding: 2px 0 12px; }
+.xc-pli .ex-row { margin-top: 6px; }
+.xc-pli .ex-row + .ex-row { margin-top: 12px; }
+
+/* fiche d'un controle sans seance */
+.ex-sumrow .ex-go { min-height: 40px; margin: 10px 0 4px; padding: 7px 14px; }
+.ex-sumrow .ex-go svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.8; }
+
+@keyframes xcPage { from { opacity: 0; transform: translateY(5px); } }
+
+
+/* ---------- 5. Telephone ---------- */
+@media (max-width: 560px) {
+  .xc-head h3 { flex: 1 0 100%; }
+  .xc-tabs { flex: 1; }
+  .xc-tabs button { flex: 1; justify-content: center; min-height: 38px; white-space: nowrap; }
+  .xc-dlg .pl-exrow .pl-pill, .xc-dlg .pl-cat span { min-height: 40px; }
+  .xc-dlg .pl-exkinds { gap: 5px; }
+  .xc-dlg .pl-exkinds .pl-cat span { gap: 5px; padding: 7px 8px; font-size: 12.5px; }
+  /* le jour et l'heure sur une ligne, quoi faire dessous, sur toute la largeur */
+  .xc-prog li { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "jour heure reste" "quoi quoi quoi"; gap: 0 10px; }
+  .xc-prog li span { line-height: 1.6; }
+  .xc-prog li small { font-size: 0; }
+  .xc-prog li small::after { content: attr(data-j); font-size: 12px; }
+  .xc-prog li em { grid-area: heure; margin: 0; justify-self: end; line-height: 1.6; }
+  .xc-pli summary { min-height: 46px; }
+  .xc-dlg .dlg-actions .primary { flex: 1 1 auto; }
+}
+html.perf-mode .xc-dlg section { animation: none; }
+html.perf-mode .xc-pli summary svg, html.perf-mode .xc-tabs button { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .xc-dlg section { animation: none; }
+  .xc-pli summary svg, .xc-tabs button { transition: none; }
+}
+
+
+/* ---------- 6. Survol : pour la souris, et rien ne bouge ---------- */
+@media (hover: hover) {
+  .xc-tabs button:not(.on):hover { background-color: rgba(255, 255, 255, .07); color: var(--txt); }
+  .xc-tabs .on:hover { background-color: rgba(212, 175, 90, .24); }
+  .xc-lien:hover { color: #f3dca0; text-decoration-color: currentColor; }
+  .xc-pli summary:hover { background-color: rgba(255, 255, 255, .05); }
+  .xc-pli summary:hover svg { color: #f3dca0; }
+}
+
+/* fin de plan-controle.css */

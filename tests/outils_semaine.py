@@ -84,6 +84,11 @@ def controle(date, matiere='Philosophie', id_='ex_a1', **k):
                  'offs': []}, **k)
 
 
+# A donner a focus_faits : un peu de lecture la veille. Sans rien hier, la page
+# propose de repartir doucement (plan-reprise.js, teste dans t_recompenses.py).
+VEILLE = {'j0103': {'Lecture': 10}}
+
+
 def focus_faits(**jours):
     """Statistiques du Pomodoro : focus_faits(j0102={'Maths': 50}) = 50 min le
     2 janvier 2027."""

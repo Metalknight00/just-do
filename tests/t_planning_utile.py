@@ -10,7 +10,7 @@ from cdp import Report
 from outils import J, partie, text
 from outils_appli import Appli, errs, met, nb
 from outils_cartes import C
-from outils_semaine import (BLOCS, FOCUS, LOURD, LUNDI, controle, focus_faits, mn, semaine, tache)
+from outils_semaine import (BLOCS, FOCUS, LOURD, LUNDI, VEILLE, controle, focus_faits, mn, semaine, tache)
 
 r = Report()
 P = '#plan-view '
@@ -63,7 +63,7 @@ def ajouts(a, k=LUNDI):
 if partie(1):
     print('[Une plage vide propose quoi faire]')
     plan = semaine(agenda={LUNDI: [tache()]}, exams=[controle('2027-01-06')])
-    with planning(plan, focus_faits(j0102={'Révision Français : Le roman': 50})) as a:
+    with planning(plan, focus_faits(j0102={'Révision Français : Le roman': 50}, **VEILLE)) as a:
         r.check('d\'abord la tache du jour', maintenant(a) == 'DM de maths' and
                 'à faire aujourd\'hui' in a.t(P + '.pl-now-main'), a.t(P + '.pl-now-main'))
         r.check('le nombre de pomodoros est ecrit', '3 pomodoros' in a.t(P + '.pl-now-main'),
@@ -220,12 +220,12 @@ if partie(2):
         p = a.lit('discipline-plan')
         r.check('la plage proposait une tache : c\'est elle qui est cochee', p['agenda'][LUNDI][0]['done'] and
                 p['agenda'][LUNDI][0]['start'] == mn('16:00') and not p['done'], [p['agenda'], p['done']])
-        a.clic(P + '.pl-flow .pl-ev.is-idea .pl-chk', 0.6)
+        a.clic(P + '.pl-flow .pl-ev.t-prod .pl-chk', 0.6)
         p = a.lit('discipline-plan')
         nom = seul(a)[0][0] if seul(a) else ''
         r.check('une matiere : le creneau coche porte son nom', nom == 'Physique-Chimie' and
                 list(p['done'][LUNDI]) == [ajouts(a)['add'][0]['id']], [seul(a), p['done']])
-        r.check('... et la journee est complete', a.t(P + '.pl-day-head').endswith('2/2'), a.t(P + '.pl-day-head'))
+        r.check('... et la journee est complete', a.t(P + '.dj-jour h4') == 'Journée réussie', a.t(P + '.dj-hero'))
 
     print('[Une plage pour un contrôle : une vraie seance]')
     with planning(semaine(exams=[controle('2027-01-06')])) as a:
@@ -268,8 +268,9 @@ if partie(2):
                 a.b.ev("window.JustDoPomo.get().subj") == 'Physique-Chimie', a.etat)
         r.check('... avec les 3 pomodoros que la plage contient', a.b.ev(
             "JSON.parse(localStorage.getItem('justdo-pomo-tasks')).map(t=>t.est)") == [3], a.lit('pomo-tasks'))
-        r.check('la plage prend son nom', seul(a) == [('Physique-Chimie', mn('16:00'), mn('17:30'), 'p00')],
-                seul(a))
+        r.check('la plage prend son nom', ('Physique-Chimie', mn('16:00'), mn('17:30'), 'p00') in seul(a), seul(a))
+        r.check('... et celle du soir aussi : ce sont les deux importantes du jour', ('Anglais', mn('17:55'), mn('19:25'),
+                'p01') in seul(a) and a.lit('jours')['d'][LUNDI]['n'] == 2, [seul(a), a.lit('jours')])
         finit(a)
         a.va('plan')
         r.check('le temps fait s\'affiche', '25 min de focus' in a.t(P + '.pl-now-main') and a.b.ev(
@@ -298,7 +299,9 @@ if partie(2):
 
     print('[Un Pomodoro lance d\'ailleurs]')
     with planning(semaine(agenda={LUNDI: [tache(), tache('tk2', 'Lire le chapitre 3')]})) as a:
-        a.clic(P + '.pl-todo .pl-task:nth-child(2) .pl-focus', 0.8)
+        a.b.ev("[...document.querySelectorAll('#plan-view .dj-imp li')].find(x=>x.innerText.includes('chapitre 3'))"
+               ".querySelector('.pl-focus').click();true")
+        a.b.wait(0.8)
         ag = {x['id']: x['start'] for x in a.lit('discipline-plan')['agenda'][LUNDI]}
         r.check('la tache lancee prend la plage en cours', ag == {'tk1': None, 'tk2': mn('16:00')}, ag)
         a.va('plan')

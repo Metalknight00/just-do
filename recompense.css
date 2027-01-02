@@ -1,0 +1,117 @@
+/* ==========================================================================
+   Just do - recompense.css (v1.18.0) : la fete de la journee reussie, et son
+   calendrier dans Progres. L'ecran de fete part de celui de la serie
+   (.fete-ov, anim.css) : l'or a la place de la flamme.
+   Animations : transform et opacity seulement.
+   ========================================================================== */
+
+/* ---------- 1. La fete ---------- */
+.fete-ov.rc-ov { background: radial-gradient(120% 80% at 50% 36%, rgba(62, 45, 9, .97), rgba(1, 1, 3, .985) 64%); }
+.rc-an { position: relative; width: 172px; height: 172px; margin-bottom: 20px; }
+.rc-ov .fete-glow { inset: -30%; background: radial-gradient(circle, rgba(236, 196, 104, .44), rgba(212, 175, 90, 0) 62%); }
+.rc-arc { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: url(#rc-or); stroke-width: 9; stroke-linecap: round; }
+.rc-arc path, .rc-arc circle { opacity: 0; transform: scale(.86); transform-origin: 60px 60px; }
+.rc-star { position: absolute; inset: 34px; width: 104px; height: 104px; fill: #ecc86f; stroke: #fdf0c8; stroke-width: .7; stroke-linejoin: round;
+  filter: drop-shadow(0 0 20px rgba(236, 196, 104, .55)); opacity: 0; transform: scale(.2) rotate(-40deg); }
+.rc-ov .fete-sp { top: 50%; }
+.rc-ov .fete-sp i { background: #fbe3a1; box-shadow: 0 0 8px #ecc468; }
+.rc-t { color: #fbeec9; font-size: 31px; font-weight: 820; line-height: 1.15; letter-spacing: -.02em; opacity: 0; transform: translateY(10px); }
+.rc-m { margin: 8px 0 0; color: #e7dcc0; font-size: 16.5px; font-weight: 600; line-height: 1.35; opacity: 0; transform: translateY(10px); }
+.rc-sem { display: flex; gap: 9px; margin-top: 22px; list-style: none; }
+.rc-sem li { display: grid; justify-items: center; gap: 4px; opacity: 0; transform: translateY(8px); }
+.rc-sem svg { width: 25px; height: 25px; fill: rgba(255, 255, 255, .07); stroke: rgba(255, 255, 255, .26); stroke-width: 1.3; stroke-linejoin: round; }
+.rc-sem small { color: #a99f86; font-size: 12px; font-weight: 650; text-transform: uppercase; }
+.rc-sem .win svg, .rc-sem .auj svg { fill: #e6c26a; stroke: #fdf0c8; }
+.rc-sem .auj small { color: #fbeec9; font-weight: 800; }
+
+.rc-ov.show .rc-arc path, .rc-ov.show .rc-arc circle { animation: rcArc .32s var(--ease) calc(.06s + var(--i) * .13s) forwards; }
+.rc-ov.show .rc-star { animation: rcStar .56s cubic-bezier(.2, 1.7, .4, 1) .4s forwards; }
+.rc-ov.show .fete-glow { animation-delay: .4s; }
+.rc-ov.show .rc-t { animation: feteUp .4s var(--ease) .62s forwards; }
+.rc-ov.show .rc-m { animation: feteUp .4s var(--ease) .78s forwards; }
+.rc-ov.show .rc-sem li { animation: feteUp .32s var(--ease) calc(.86s + var(--i) * .035s) forwards; }
+.rc-ov.show .rc-sem .auj svg { animation: rcAuj .5s cubic-bezier(.2, 1.7, .4, 1) 1.2s backwards; }
+.rc-ov.show .fete-tap { animation-delay: 1.5s; }
+@keyframes rcArc { to { opacity: 1; transform: none; } }
+@keyframes rcStar { 0% { opacity: 0; transform: scale(.2) rotate(-40deg); } 50% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes rcAuj { from { transform: scale(2.1); } }
+/* calme : tout est deja en place, simple fondu */
+.rc-ov.calm :is(.rc-arc path, .rc-arc circle, .rc-star, .rc-t, .rc-m, .rc-sem li, .rc-sem svg) { animation: none !important; opacity: 1; transform: none; }
+
+/* le meme geste a securise la serie : une ligne sous la flamme */
+.rc-plus { display: inline-flex; align-items: center; gap: 9px; margin-top: 18px; padding: 9px 18px 9px 14px; border: 1px solid rgba(236, 196, 104, .55);
+  border-radius: 99px; background: rgba(212, 175, 90, .16); color: #fbeec9; font-size: 16px; font-weight: 750; opacity: 0; transform: translateY(10px); }
+.rc-plus svg { width: 20px; height: 20px; fill: #e6c26a; stroke: #fdf0c8; stroke-width: 1; stroke-linejoin: round; }
+.fete-ov.show .rc-plus { animation: feteUp .45s var(--ease) 1.2s forwards; }
+.fete-ov.calm .rc-plus { animation: none !important; opacity: 1; transform: none; }
+
+
+/* ---------- 2. Le calendrier, dans Progres ---------- */
+.pg-card.rc { --pc: #d4af5a; background: linear-gradient(200deg, rgba(212, 175, 90, .13), var(--panel2) 58%); }
+.rc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 12px; }
+.rc-top .pg-k { margin: 0; color: #d4af5a; }
+.rc-mois { display: flex; align-items: center; gap: 2px; }
+.rc-mois b { min-width: 118px; font-size: 14px; font-weight: 680; text-align: center; }
+.rc-mois b::first-letter { text-transform: uppercase; }
+.rc-nav { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #d9c48f; transition: background-color .2s, color .2s; }
+.rc-nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.rc-nav:disabled { color: #4b4b5a; cursor: default; }
+.rc-in { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: center; gap: 24px; }
+.rc-g { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.rc-def { position: absolute; }
+.rc-g > small { padding-bottom: 4px; color: var(--mut); font-size: 11.5px; font-weight: 650; text-align: center; text-transform: uppercase; }
+.rc-d { position: relative; display: grid; place-items: center; width: 100%; height: 43px; border-radius: 12px; color: #a3a4b3; font-size: 13.5px;
+  font-variant-numeric: tabular-nums; }
+.rc-d b { position: relative; font-weight: 620; }
+.rc-d svg { position: absolute; top: 50%; left: 50%; width: 46px; height: 46px; margin: -24px 0 0 -23px; fill: none; stroke: rgba(212, 175, 90, .42); stroke-width: 1.1;
+  stroke-linejoin: round; transition: transform .25s var(--spring); }
+.rc-d.win svg { fill: url(#rc-or); stroke: #f8e7ba; stroke-width: .7; }
+.rc-d.win b { color: #2f2204; font-size: 12.5px; font-weight: 800; }
+.rc-d.part b { color: #e3d2a2; font-size: 12.5px; }
+.rc-d.rc-fut { color: #5b5c6b; }
+.rc-d.auj:not(.win) { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(212, 175, 90, .6); }
+.rc-d.auj.win { box-shadow: inset 0 0 0 1.5px rgba(212, 175, 90, .45); }
+.rc-tx { min-width: 0; }
+.rc-n { display: grid; gap: 2px; }
+.rc-n b { color: #fbeec9; font-size: 46px; font-weight: 820; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.rc-n span { color: #c8c8d8; font-size: 14px; font-weight: 600; }
+.rc-l { display: grid; gap: 7px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); list-style: none; }
+.rc-l li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; color: var(--mut); font-size: 13.5px; }
+.rc-l b { color: var(--txt); font-weight: 680; }
+.rc-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 14px; color: var(--mut); font-size: 12.5px; }
+.rc-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.rc-leg svg { width: 15px; height: 15px; fill: none; stroke: rgba(212, 175, 90, .7); stroke-width: 1.6; stroke-linejoin: round; }
+.rc-leg .win svg { fill: #d4af5a; stroke: #f3dca0; }
+.rc-vide { color: #c8c8d8; font-size: 14.5px; line-height: 1.5; }
+.rc-go { min-height: 42px; margin-top: 14px; padding: 0 18px; border: 1px solid rgba(212, 175, 90, .5); border-radius: 13px; color: #f3dca0; font-size: 14px;
+  font-weight: 680; transition: background-color .2s, border-color .2s; }
+
+/* vue Mois de Discipline : l'etoile dans le coin du jour */
+.pl-mcell { position: relative; }
+.pl-mcell > .dj-s { position: absolute; top: 5px; right: 5px; width: 13px; height: 13px; }
+.pl-mcell.is-win:not(.is-today) { border-color: rgba(212, 175, 90, .4); background-color: rgba(212, 175, 90, .07); }
+.pl-legend .dj-s { width: 12px; height: 12px; margin-right: 5px; vertical-align: -1px; }
+
+@media (max-width: 560px) {
+  .rc-mois { justify-content: space-between; width: calc(100% + 16px); margin: 0 -8px; }
+  .rc-in { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .rc-n { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+  .rc-n b { font-size: 38px; }
+  .rc-l { grid-template-columns: 1fr 1fr; gap: 10px 18px; margin-top: 14px; }
+  .rc-l li { flex-direction: column; }
+  .rc-l li:only-child { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; }
+}
+@media (hover: hover) {
+  .rc-nav:not(:disabled):hover { background-color: rgba(212, 175, 90, .13); color: #f3dca0; }
+  .rc-go:hover { border-color: #d4af5a; background-color: rgba(212, 175, 90, .13); }
+  button.rc-d:hover { background-color: rgba(212, 175, 90, .13); }
+  button.rc-d:hover svg { transform: scale(1.1) rotate(8deg); }
+}
+html.perf-mode .rc-d svg { transition: none; }
+html.perf-mode button.rc-d:hover svg { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rc-d svg { transition: none; }
+  button.rc-d:hover svg { transform: none; }
+}
+
+/* fin de recompense.css */

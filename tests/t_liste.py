@@ -91,7 +91,7 @@ try:
         sur(t, 'lTop')
         b.wait(0.2)
     r.check('3 en haut', len(partie('pl-ltop')) == 3 and
-            '3/3' in text(b, P + '.pl-ltop'), partie('pl-ltop'))
+            '0/3' in text(b, P + '.pl-ltop'), partie('pl-ltop'))
     sur('Ranger le bureau', 'lTop')
     b.wait(0.3)
     r.check('la 4e est refusee, avec un message', len(partie('pl-ltop')) == 3 and
@@ -213,8 +213,8 @@ try:
     b.ev("setView('plan');true")
     b.wait(0.5)
     tx = text(b, '#plan-view')
-    r.check('en anglais', all(x in tx for x in ('Top 3', 'Tomorrow', 'Later',
-            'Export my day')), tx[:160])
+    r.check('en anglais', all(x in tx for x in ('Top 3', 'Tomorrow', 'Later')) and
+            'Export my day' in text(b, P + '.dj-menu'), tx[:160])
     r.check('390 px : rien ne deborde', b.ev(
         "document.documentElement.scrollWidth <= window.innerWidth"))
     b.shot('liste-2-tel')

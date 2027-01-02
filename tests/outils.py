@@ -36,6 +36,9 @@ V1120_URL = os.environ.get('JUSTDO_V1120_URL',
 # Copie de la version 1.13.0 (planning sans idees, pause longue mal comptee)
 V1130_URL = os.environ.get('JUSTDO_V1130_URL',
                            'http://127.0.0.1:8775/').rstrip('/') + '/index.html'
+# Copie de la version 1.15.0 (planning sans taches importantes du jour)
+V1150_URL = os.environ.get('JUSTDO_V1150_URL',
+                           'http://127.0.0.1:8776/').rstrip('/') + '/index.html'
 # Site publie (test apres publication)
 LIVE_URL = os.environ.get('JUSTDO_LIVE_URL',
                           'https://metalknight00.github.io/just-do/index.html')
@@ -201,7 +204,10 @@ MOCK_JS = r"""
     // Semaine entre amis (amis.js) : localStorage.__weeks = { 'u-lina': {
     // days, week (sinon celle demandee), since, seen } } ; dernier envoi dans
     // __frweek ; __sbmock.week = 'off' : fonction absente du serveur, weekms :
-    // temps de reponse
+    // temps de reponse. Journees reussies (journees-amis.sql) : absentes du
+    // serveur, sauf __sbmock.wins = 'on' (ou 'down' : en panne) ; celles des
+    // amis dans __weeks (wins, null : ne les montre pas), mon reglage dans
+    // __winson ('0' : non), les miennes dans __winsmoi
     if (path.indexOf('/rest/v1/rpc/fr_') === 0) {
       var fb = JSON.parse(init.body || '{}');
       var fl = JSON.parse(localStorage.getItem('__friends') || '[]');
@@ -252,7 +258,15 @@ MOCK_JS = r"""
         return J(200, fb.p_to.filter(function (x) { return nu[x] !== 'gone'; }).map(function (x) {
           return { user_id: x, status: nu[x] || 'sent', kind: nu[x] ? null : 'go' }; }));
       }
-      if (path === '/rest/v1/rpc/fr_week') {
+      if (path === '/rest/v1/rpc/fr_wins_on' && s.wins === 'on') {
+        if (fb.p_on !== null) localStorage.setItem('__winson', fb.p_on ? '1' : '0');
+        if (fb.p_on === false) localStorage.removeItem('__winsmoi');
+        return J(200, localStorage.getItem('__winson') !== '0');
+      }
+      if (path.indexOf('/rest/v1/rpc/fr_w') === 0 && s.wins === 'down' && path !== '/rest/v1/rpc/fr_week')
+        return J(500, { message: 'erreur de test' });
+      var avecW = path === '/rest/v1/rpc/fr_week_wins' && s.wins === 'on';
+      if (path === '/rest/v1/rpc/fr_week' || avecW) {
         if (s.week === 'off')
           return J(404, { code: 'PGRST202', message: 'fonction absente' });
         localStorage.setItem('__frweek', JSON.stringify(fb));
@@ -265,8 +279,13 @@ MOCK_JS = r"""
             since: w.since || x.since || '2026-01-05T10:00:00Z',
             seen_at: w.seen || x.updated_at,
             streak: x.streak, week_start: w.days == null ? null : (w.week || fb.p_start),
-            days: w.days == null ? null : w.days };
+            days: w.days == null ? null : w.days, wins: w.wins === undefined ? 0 : w.wins };
         }));
+        if (avecW) {
+          var montre = localStorage.getItem('__winson') !== '0';
+          if (montre && fb.p_wins != null) localStorage.setItem('__winsmoi', String(fb.p_wins & rep[0].days));
+          rep[0].wins = montre ? +(localStorage.getItem('__winsmoi') || 0) : null;
+        } else rep.forEach(function (x) { delete x.wins; });
         return new Promise(function (ok) {
           setTimeout(function () { ok(J(200, rep)); }, s.weekms || 0); });
       }
@@ -369,10 +388,11 @@ def plan(b):
 # Premier lancement guide (depart.js) deja fait : un habitue de l'appli
 DEPART_FAIT = ("localStorage.setItem('justdo-depart',JSON.stringify({done:true,goal:null,old:true}));"
                "localStorage.setItem('justdo-voeu-later',String(Date.now()));")
-# Fete de la serie (serie.js) deja vue aujourd'hui : elle a son propre test
-FETE_VUE = ("(function(){var d=new Date();localStorage.setItem('justdo-fete',"
-            "d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+"
-            "String(d.getDate()).padStart(2,'0'));})();")
+# Fetes de la serie (serie.js) et de la journee reussie (recompense.js) deja
+# vues aujourd'hui : elles ont leurs propres tests
+FETE_VUE = ("(function(){var d=new Date(),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+"
+            "String(d.getDate()).padStart(2,'0');localStorage.setItem('justdo-fete',k);"
+            "localStorage.setItem('justdo-jour-fete',k);})();")
 
 
 def start(b, lang='fr', seen='9.9.9', extra='', url=None, depart=True):

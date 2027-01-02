@@ -18,6 +18,48 @@
 
   var NOTES = [
     {
+      v: '1.19.0',
+      hero: 'jour',
+      fr: {
+        title: 'Réussis ta journée',
+        items: [
+          'Ton planning te propose 1 à 3 tâches importantes, et tu en changes ' +
+          'si tu veux. Fais-les, et ta journée est réussie : le reste est du ' +
+          'bonus.',
+          'Chaque journée réussie garde une étoile, dans ta semaine et dans ' +
+          'Progrès. Tes amis la voient aussi, jamais le nom de tes tâches. Tu ' +
+          'peux le refuser dans l\'onglet Amis.',
+          'Rien fait hier ? Aujourd\'hui, 10 minutes suffisent. Ton plan ' +
+          'normal reste à un toucher.',
+          'Un contrôle se note en deux étapes : la matière et la date, puis ' +
+          'un programme déjà prêt.',
+          'Envie de faire simple ? Le mode minimal montre une seule tâche par ' +
+          'jour et un bouton « 5 minutes ». Il est dans Paramètres, partie ' +
+          'Affichage.',
+          'Rappels, export et réglages de la semaine sont rangés dans le ' +
+          'bouton « Plus » du planning.'
+        ]
+      },
+      en: {
+        title: 'Win your day',
+        items: [
+          'Your plan suggests 1 to 3 important tasks, and you can swap them. ' +
+          'Do them and you win the day: the rest is a bonus.',
+          'Every day you win keeps a star, in your week and in Progress. Your ' +
+          'friends see it too, never the names of your tasks. You can say no ' +
+          'in the Friends tab.',
+          'Nothing done yesterday? Today, 10 minutes are enough. Your usual ' +
+          'plan is one tap away.',
+          'A test is added in two steps: the subject and the date, then a ' +
+          'programme that is ready for you.',
+          'Want to keep it simple? Minimal mode shows one task a day and a ' +
+          '"5 minutes" button. Find it in Settings, under Display.',
+          'Reminders, export and week settings now live in the "More" button ' +
+          'of your plan.'
+        ]
+      }
+    },
+    {
       v: '1.15.0',
       fr: {
         title: 'Tes cartes de révision se rangent par thème',
@@ -678,6 +720,23 @@
       '<div class="mjp-g"><span>' + esc(fr ? 'Avec tes amis' : 'With your friends') + '</span><i><u></u></i></div></div>';
   }
 
+  /* Annonce de la journee reussie (v1.16.0) : les trois importantes se
+     cochent, un arc d'or chacune, puis l'etoile. */
+  function jourHero(L) {
+    var fr = L !== 'en';
+    var arcs = ['M69.48 8.87 A52 52 0 0 1 109.53 78.22', 'M100.05 93.33 A52 52 0 0 1 19.95 93.33',
+      'M10.47 78.22 A52 52 0 0 1 50.52 8.87'];
+    var li = (fr ? ['DM de maths', 'Vocabulaire', '20 min de sport'] : ['Maths homework', 'Vocabulary', '20 min workout']);
+    return '<div class="mjr" aria-hidden="true"><svg class="mjr-r" viewBox="0 0 120 120"><defs><linearGradient id="mjr-or" ' +
+      'x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe9b9"/><stop offset=".5" stop-color="#e0bb62"/>' +
+      '<stop offset="1" stop-color="#b98d35"/></linearGradient></defs>' + arcs.map(function (d, i) {
+      return '<path d="' + d + '"/><path class="ok" style="--i:' + i + '" d="' + d + '"/>';
+    }).join('') + '<path class="st" d="M60 33l8.100 16.500 18.100 2.500-13.100 12.800 3.100 18.100L60 74.400l-16.200 8.500 3.100-18.100-13.100-12.800 ' +
+      '18.100-2.500z"/></svg><div class="mjr-l">' + li.map(function (x, i) {
+      return '<span style="--i:' + i + '"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>' + esc(x) + '</span>';
+    }).join('') + '</div></div>';
+  }
+
   /* Annonce des cartes de revision (v1.12.0) : la carte se retourne, puis
      on dit si on s'en souvenait. */
   function cartesHero(L) {
@@ -874,6 +933,7 @@
       list[0].hero === 'stress' ? stressHero(L) :
       list[0].hero === 'cartes' ? cartesHero(L) :
       list[0].hero === 'plage' ? plageHero(L) :
+      list[0].hero === 'jour' ? jourHero(L) :
       '<div class="maj-ico">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<circle cx="12" cy="12" r="9"/>' +
@@ -916,6 +976,8 @@
   function canShow() {
     /* synchro du compte en cours : elle peut recharger la page */
     if (window.JustDoSyncPending) return false;
+    /* mode minimal : rien par-dessus ; elle viendra au retour dans tout Just do */
+    if (document.documentElement.classList.contains('mn-on')) return false;
     var app = document.getElementById('app');
     if (!app || app.classList.contains('hidden')) return false;
     var ls = document.getElementById('lang-screen');

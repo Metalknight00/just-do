@@ -1,7 +1,8 @@
-# @parties-5
+# @parties-6
 # La semaine entre amis (1.14.0) : un objectif commun compte en jours, pas en
 # points, sur l'onglet Amis et sur l'accueil ; et le parcours de quelqu'un de
-# nouveau, du lien d'un ami jusqu'a ses 5 premieres minutes.
+# nouveau, du lien d'un ami jusqu'a ses 5 premieres minutes. Depuis la 1.19.0,
+# une etoile pour les journees reussies, que chacun peut ne pas montrer.
 # Faux serveur (outils.MOCK_JS), prenoms inventes, rien ne part vers le vrai.
 # Sauf indication, la page croit etre le jeudi 7 janvier 2027 a 15:00.
 import sys
@@ -293,14 +294,24 @@ if partie(4):
         r.check('ses 5 premières minutes : le premier jour du groupe', lance and
                 titre(a) == '1 jour sur 8, à deux, à partir d\'aujourd\'hui', (e, titre(a)))
         a.recharge()
-        a.b.until("!!document.querySelector('#voeu-ov.show')", 8)
-        r.check('« C\'est quoi ton but ? » attend le lancement suivant', fenetres(a) == 'voeu-ov', fenetres(a))
+        a.b.until("!!document.querySelector('#dp-ov.show')", 8)
+        r.check('« Simple ou complet ? » attend le lancement suivant', fenetres(a) == 'dp-ov' and
+                'Comment veux-tu commencer ?' in a.t('#dp-ov'), fenetres(a))
+        a.clic('[data-mode="peu"]', 0.9)
+        r.check('« Simple » : sa page, avec son ami, et rien par-dessus', fenetres(a) == '' and
+                grille(a, '#home-view .am-w ')[0] == ('Toi', 'xxx#---', '1') and not has(a.b, '#home-view .am-rule'),
+                (fenetres(a), grille(a, '#home-view .am-w ')))
+        a.recharge()
+        a.b.wait(2)
+        r.check('... et on ne le redemande pas', fenetres(a) == '' and has(a.b, '#home-view .mn'), fenetres(a))
 
     print('[« Découvrir d\'abord »]')
     with inconnu() as a:
         a.b.until("!!document.querySelector('#am-ov.show')", 8)
         a.clic('#am-ov [data-no]', 0.9)
-        r.check('les trois premiers pas suivent, comme d\'habitude', fenetres(a) == 'voeu-ov' and
+        r.check('simple ou complet ?', fenetres(a) == 'dp-ov' and a.tous('.mn-choix b') == ['Simple', 'Complet'], fenetres(a))
+        a.clic('[data-mode="tout"]', 0.9)
+        r.check('« Complet » : les trois premiers pas suivent, comme d\'habitude', fenetres(a) == 'voeu-ov' and
                 'ÉTAPE 1 SUR 3' in a.t('#voeu-ov').upper(), a.t('#voeu-ov')[:60])
         a.clic('#voeu-ov [data-later]', 1)
         a.clic('#dp-ov [data-skip]', 0.8)
@@ -336,13 +347,13 @@ if partie(4):
             "!document.querySelector('#home-view').classList.contains('hidden')"))
         a.b.key('Escape', vk=27)
         a.b.wait(0.9)
-        r.check('Échap : on découvre d\'abord', fenetres(a) == 'voeu-ov', fenetres(a))
+        r.check('Échap : on découvre d\'abord', fenetres(a) == 'dp-ov', fenetres(a))
     with inconnu(tel=False) as a:
         a.b.until("!!document.querySelector('#am-ov.show')", 8)
         a.clic('#am-ov [data-go]', 0.6)
         a.b.ev("document.querySelector('#acc-dlg').close();true")
         a.b.wait(1)
-        r.check('compte fermé tout de suite : les premiers pas prennent la suite', fenetres(a) == 'voeu-ov', fenetres(a))
+        r.check('compte fermé tout de suite : les premiers pas prennent la suite', fenetres(a) == 'dp-ov', fenetres(a))
 
     print('[Lien ouvert par quelqu\'un qui a déjà l\'appli]')
     with appli([], faits=(4, 5)) as a:
@@ -452,6 +463,110 @@ if partie(5):
         a.b.until("!!document.querySelector('#am-ov.show')", 8)
         r.check('l\'invitation aussi', 'A friend is waiting for you on Just do' in a.t('#am-ov') and
                 a.tous('#am-ov .voeu-acts button') == ['Look around first', 'Join my friend'], a.t('#am-ov'))
+
+if partie(6):
+    def reussi(*n):
+        """Mes journees reussies de janvier 2027."""
+        return met(jours={'v': 1, 'd': {'2027-01-%02d' % x: {'n': 2, 'f': 2, 'w': 1, 'ok': 1, 'ts': 1} for x in n}})
+
+    def etoiles(a, ou=CARTE):
+        """Nom, puis les jours etoiles (0 = lundi)."""
+        return dict(a.b.ev("Array.from(document.querySelectorAll(%s)).map(x=>[x.querySelector('th').innerText,"
+                           "Array.from(x.querySelectorAll('.am-d')).map((d,i)=>d.classList.contains('win')&&d.querySelector('svg')?i:-1)"
+                           ".filter(i=>i>=0)])" % J(ou + 'tbody tr')))
+
+    def relit(a):
+        """Un echange avec le serveur, tout de suite."""
+        a.b.ev("JustDoAmis.sync(true).then(()=>true)")
+        a.b.wait(0.3)
+
+    NEUVE, AVANT = 'fr_week_wins', 'fr_week'
+    print('[Une etoile pour une journee reussie]')
+    AMIS = {'u-lina': {'days': LUN | MAR | MER, 'wins': LUN | MER | JEU}, 'u-max': {'days': LUN | MER, 'wins': None}}
+    with appli([LINA, MAX], AMIS, faits=(4, 5), faux={'wins': 'on'}, plus=reussi(4, 6)) as a:
+        r.check('les miennes et celles de Lina, seulement sur un jour fait', etoiles(a) == {'Toi': [0], 'Lina': [0, 2], 'Max': []},
+                etoiles(a))
+        r.check('les jours faits et l\'objectif ne changent pas', titre(a) == '7 jours sur 15, à trois' and grille(a) == [
+            ('Toi', '##.?---', '2'), ('Lina', '###?---', '3'), ('Max', '#.#?---', '2')], (titre(a), grille(a)))
+        r.check('l\'etoile se lit sans la voir, et elle est expliquee', a.b.ev(
+            "document.querySelector('.am-w tbody tr:first-child .am-d').getAttribute('aria-label')") == 'journée réussie' and
+            'L\'étoile, c\'est une journée réussie' in a.t(CARTE + '.am-rule'), a.t(CARTE + '.am-rule'))
+        env = lignes(a.b, NEUVE)
+        r.check('le serveur ne recoit que deux oui / non par jour', env and env[-1] ==
+                {'p_start': '2027-01-04', 'p_days': LUN | MAR, 'p_wins': LUN | MER} and not lignes(a.b, AVANT), env)
+        a.va('home')
+        r.check('l\'accueil complet garde sa ligne', a.t('.am-home').startswith('AVEC TES AMIS 7/15 jours'), a.t('.am-home'))
+
+        print('[Une journee gagnee, ou plus gagnee]')
+        n = len(env)
+        a.b.ev("JustDoJours.ecrire('2027-01-07',{n:1,f:1,w:1,ok:1});document.dispatchEvent(new CustomEvent('justdo:action'));true")
+        ok = a.b.until("JSON.parse(sessionStorage.getItem('__sb')).filter(x=>x.path.indexOf('fr_week_wins')>0).length>%d" % n, 9)
+        r.check('gagnee : le serveur l\'apprend', ok and lignes(a.b, NEUVE)[-1]['p_wins'] == LUN | MER | JEU, lignes(a.b, NEUVE)[-1])
+        n = len(lignes(a.b, NEUVE))
+        a.b.ev("JustDoJours.ecrire('2027-01-07',{n:1,f:0,w:0,ok:1});document.dispatchEvent(new CustomEvent('justdo:action'));true")
+        ok = a.b.until("JSON.parse(sessionStorage.getItem('__sb')).filter(x=>x.path.indexOf('fr_week_wins')>0).length>%d" % n, 9)
+        r.check('decochee : il l\'apprend aussi', ok and lignes(a.b, NEUVE)[-1]['p_wins'] == LUN | MER, lignes(a.b, NEUVE)[-1])
+
+        print('[Ne pas les montrer]')
+        a.va('board')
+        r.check('le reglage est la, avec ce que ca montre', a.t(CARTE + '.am-voir') ==
+                'Tes amis voient tes journées réussies Juste oui ou non, jamais le nom de tes tâches. Activé', a.t(CARTE + '.am-voir'))
+        a.clic(CARTE + '[data-am="voir"]', 0.7)
+        r.check('un toucher : non, et c\'est ecrit', lignes(a.b, 'fr_wins_on') == [{'p_on': False}] and
+                a.t(CARTE + '[data-am="voir"]') == 'Désactivé' and a.b.ev(
+                "document.querySelector('.am-voir button').getAttribute('aria-pressed')") == 'false', lignes(a.b, 'fr_wins_on'))
+        relit(a)
+        r.check('plus rien ne part', lignes(a.b, NEUVE)[-1]['p_wins'] is None, lignes(a.b, NEUVE)[-1])
+        r.check('les amis ne les voient plus, moi si', a.b.ev("localStorage.getItem('__winsmoi')") is None and etoiles(a)['Toi'] == [0] and
+                etoiles(a)['Lina'] == [0, 2], etoiles(a))
+        a.recharge()
+        a.va('board')
+        a.b.wait(0.6)
+        r.check('le choix reste', a.t(CARTE + '[data-am="voir"]') == 'Désactivé')
+        a.clic(CARTE + '[data-am="voir"]', 1)
+        r.check('oui a nouveau : elles repartent', a.t(CARTE + '[data-am="voir"]') == 'Activé' and
+                lignes(a.b, NEUVE)[-1]['p_wins'] == LUN | MER, lignes(a.b, NEUVE)[-1])
+
+    print('[Le serveur ne les connait pas encore]')
+    with appli([LINA], {'u-lina': {'days': 15, 'wins': 15}}, faits=(4,), plus=reussi(4)) as a:
+        r.check('la semaine marche comme avant', titre(a) == '5 jours sur 10, à deux' and len(lignes(a.b, NEUVE)) == 1 and
+                lignes(a.b, AVANT)[-1] == {'p_start': '2027-01-04', 'p_days': LUN}, (titre(a), lignes(a.b, AVANT)))
+        r.check('... sans etoile, ni reglage, ni explication', etoiles(a) == {'Toi': [], 'Lina': []} and not has(a.b, CARTE + '.am-voir') and
+                'étoile' not in a.t(CARTE + '.am-rule'), etoiles(a))
+        relit(a)
+        r.check('il ne le redemande pas a chaque fois', len(lignes(a.b, NEUVE)) == 1 and len(lignes(a.b, AVANT)) >= 2,
+                [len(lignes(a.b, NEUVE)), len(lignes(a.b, AVANT))])
+        a.passe(25 * 3600)
+        a.b.ev("localStorage.setItem('__sbmock',JSON.stringify({wins:'on'}));true")
+        relit(a)
+        a.b.wait(0.4)
+        r.check('le lendemain, le serveur les connait : les etoiles arrivent', etoiles(a) == {'Toi': [0], 'Lina': [0, 1, 2, 3]} and
+                has(a.b, CARTE + '.am-voir'), etoiles(a))
+        r.check('... et mes journees sont parties du premier coup', a.b.ev("localStorage.getItem('__winsmoi')") == str(LUN),
+                a.b.ev("localStorage.getItem('__winsmoi')"))
+
+    print('[Le serveur en panne]')
+    with appli([LINA], AMIS, faits=(4,), faux={'wins': 'on'}, plus=reussi(4)) as a:
+        a.b.ev("localStorage.setItem('__sbmock',JSON.stringify({wins:'down'}));true")
+        a.clic(CARTE + '[data-am="voir"]', 0.5)
+        r.check('le reglage ne change pas, et c\'est dit', 'Pas de réponse du serveur' in a.message('serveur') and
+                a.t(CARTE + '[data-am="voir"]') == 'Activé' and not a.b.ev("document.querySelector('.am-voir button').disabled"), a.message())
+        relit(a)
+        r.check('une panne n\'est pas une vieille version : on garde ce qu\'on sait', not lignes(a.b, AVANT) and
+                etoiles(a) == {'Toi': [0], 'Lina': [0, 2]}, [lignes(a.b, AVANT), etoiles(a)])
+
+    print('[La semaine d\'avant, l\'anglais, le telephone]')
+    with appli([LINA], {'u-lina': {'days': 31, 'wins': 31, 'week': '2027-01-04'}}, faits=(8, 11), jour=11, faux={'wins': 'on'},
+               plus=reussi(8)) as a:
+        r.check('lundi : aucune vieille etoile', etoiles(a) == {'Toi': [], 'Lina': []}, etoiles(a))
+    with appli([LINA, MAX], AMIS, faits=(4, 5), faux={'wins': 'on'}, plus=reussi(4), lang='en', tel=(360, 640)) as a:
+        r.check('en anglais', a.t(CARTE + '.am-voir') == 'Your friends can see the days you win Just yes or no, never the names of '
+                'your tasks. Enabled' and 'A star is a day won' in a.t(CARTE + '.am-rule') and a.b.ev(
+                "document.querySelector('.am-w .am-d.win').getAttribute('aria-label')") == 'day won', a.t(CARTE + '.am-voir'))
+        r.check('a 360 px, rien ne depasse et le reglage se touche au doigt', a.b.ev(
+            "(function(){var W=innerWidth,b=document.querySelector('.am-voir button').getBoundingClientRect();"
+            "return document.documentElement.scrollWidth<=W&&b.right<=W&&b.height>=44&&"
+            "[...document.querySelectorAll('.am-w *')].every(e=>e.getBoundingClientRect().right<=W+1)})()"))
 
 
 class F:
